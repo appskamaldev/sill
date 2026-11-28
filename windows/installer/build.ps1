@@ -24,7 +24,7 @@ Write-Host "Sill $version"
 Push-Location $windows
 try {
     $env:RUSTFLAGS = '-C target-feature=+crt-static'
-    cargo build -p sill-host --release --locked
+    cargo build -p sill-host -p sill-view --release --locked
     if ($LASTEXITCODE) { throw 'cargo build failed' }
 } finally { Remove-Item Env:RUSTFLAGS -ErrorAction SilentlyContinue; Pop-Location }
 
@@ -33,6 +33,7 @@ New-Item -ItemType Directory -Force (Join-Path $stage 'app') | Out-Null
 dotnet publish (Join-Path $windows 'app\Sill\Sill.csproj') -c Release -r win-x64 --self-contained -o (Join-Path $stage 'app') --nologo -v q
 if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 Copy-Item (Join-Path $windows 'target\release\sill-host.exe') $stage
+Copy-Item (Join-Path $windows 'target\release\sill-view.exe') $stage
 Copy-Item (Join-Path $here 'README.txt') $stage
 Copy-Item (Join-Path $windows 'THIRD_PARTY_NOTICES.md') $stage
 

@@ -51,6 +51,7 @@ Name: "firewall"; Description: "Let devices on private networks and Tailscale co
 
 [Files]
 Source: "{#Stage}\sill-host.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Stage}\sill-view.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Stage}\app\*"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Stage}\README.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Stage}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion

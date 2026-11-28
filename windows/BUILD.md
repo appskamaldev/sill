@@ -107,7 +107,7 @@ from the tray (`--flyout`; `--pair` for Pair a device) and lets onto its control
 exe is inside its own folder; `sill-host.exe --control-any-client` lifts that for development.
 The app starts the host if it is not running, keeps one instance (a second launch is handed to the
 first), and exits when its last window closes; the host and the tray icon stay.
-Development flags: `--page status|pair|devices|streaming|network|logs|about`, `--theme light|dark`,
+Development flags: `--page status|pair|devices|computers|streaming|network|logs|about`, `--theme light|dark`,
 `--stay` (the flyout stays open without focus), `--timing` (launch times in app.log; every flyout open logs its draw time anyway). App errors: `%LOCALAPPDATA%\Sill\logs\app.log`.
 
 ## Synthetic clip (macOS, no Xcode project, no simulator: no xcode-lock)

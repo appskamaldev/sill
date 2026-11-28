@@ -79,6 +79,7 @@ public sealed partial class MainWindow : Window
     {
         "pair" => typeof(PairPage),
         "devices" => typeof(DevicesPage),
+        "computers" => typeof(ComputersPage),
         "streaming" => typeof(StreamingPage),
         "network" => typeof(NetworkPage),
         "logs" => typeof(LogsPage),

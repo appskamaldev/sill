@@ -9,6 +9,16 @@ namespace Sill;
 
 static class Demo
 {
+    /// The Computers page's list, as `sill-view list --json` prints it.
+    public static string Computers()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        return $$"""
+            [{"name":"Studio Mac","macID":"DEMO0000MAC00001","key":"AAAAAAAAAA","address":"100.64.0.10:7455","pairedAt":{{now - 3 * 86400}}},
+             {"name":"Office PC","macID":"DEMO0000PC000002","key":"BBBBBBBBBB","address":"192.168.1.20:7455","pairedAt":{{now - 3600}}}]
+            """;
+    }
+
     public static Status Status()
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();

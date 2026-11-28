@@ -32,11 +32,13 @@ jobs:
       # names it so a failure is plain.
       - name: Windows-only code (sill-platform, sill-store)
         run: cargo clippy -p sill-platform -p sill-store --all-targets --locked -- -D warnings
-      - run: cargo build -p sill-host --release --locked
+      - run: cargo build -p sill-host -p sill-view --release --locked
       - uses: actions/upload-artifact@v4
         with:
           name: sill-host-windows-x64
-          path: windows/target/release/sill-host.exe
+          path: |
+            windows/target/release/sill-host.exe
+            windows/target/release/sill-view.exe
           retention-days: 14
 
   macos:
