@@ -271,7 +271,9 @@ default) goes only to a session whose hello lists a codec this host makes (Opus,
 Types (`HostSettings.swift`): `maxFPS`, `bitrate` Int; `captureScale` Double; the three flags Bool;
 `settings.directWireless` and `settings.sendAudio` optional Bools. The MVP form
 `{"settings":{"maxFPS":60,"bitrate":15000000,"captureScale":1,"prioritizeSpeed":true,"virtualDisplay":false},"persistent":false,"virtualDisplayAvailable":false,"softwareEncoder":false}`
-decodes in Swift and is built by `sill-wire` **(vectors)**. Missing `softwareEncoder` or
+decodes in Swift and is built by `sill-wire` **(vectors)**. Since the 2026-11-28 audit the host
+saves each change (kind 17, Streaming page) in its settings and sends `persistent:true`; the
+window list says `locked:true` (and lists nothing) while the PC is locked. Missing `softwareEncoder` or
 `virtualDisplay` fails the whole message.
 
 ## 11. Audio (Phase 4)
@@ -299,7 +301,7 @@ hello lists; today the client lists only `"aac-eld"` (48 kHz stereo, 480/512 fra
   "quiet" or "often"). At the remote door → `closed`, as upstream.
 - **`cancel`:** always `closed` (upstream's answer); there is never a device-opened window to withdraw.
 - **Pairing window:** only `--pair` opens one, for both doors (as the Mac user's own window); it is
-  used once. No `locked` answer (no lock detection until Phase 2).
+  used once. No `locked` answer to kind 21 (the window list does say `locked`, §10).
 - **Admission:** handshake deadline 4 s (10 s for an address that proved a paired key in the last
   24 h), kind 19 within 4 s of ready and 10 s of accept. Upstream's per-source places, back-off and
   failure counting (`DoorPolicy` places/backoff) are not ported yet.

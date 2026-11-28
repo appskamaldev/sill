@@ -27,7 +27,7 @@ devices, a fit near the screen's edge.
 - **Secure desktop / lock screen streaming and password typing:** needs an opt-in SYSTEM helper
   (R6). Not built; Kamal's decision. While the screen is locked the host streams nothing new and
   takes no input, clipboard, sound, pointer or gestures.
-- The list's `locked` / `offConsole` fields, privacy mode, signed host info (kind 18), showing the
+- The list's `offConsole` field, privacy mode, signed host info (kind 18), showing the
   code on a device's request (kind 21), home/away quality, adaptive bitrate, app menus (kinds
   24/25/27), a virtual display (IddCx), a software encoder, a signed installer (MSIX/winget), the
   catalog's icons and thumbnails in a helper (about 50 MB after a first session).

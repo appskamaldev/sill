@@ -86,7 +86,7 @@ Opus audio, clipboard, gestures, the remote pointer with two devices, a fit near
 | Audio (kind 43) | ✅ beta, AAC-ELD | **Fork extension:** Opus (libopus 1.6.1) from WASAPI loopback, 10 ms packets, 128 kbps; only to clients whose hello lists `opus` (Sill Dev); App Store app: none | 4 | Desktop, a window's own app (process loopback) and a Store app's (the CoreWindow's process inside ApplicationFrameHost's frame) tested (Duo and iPad Pro, Sill Dev build 15, 2026-11-28: the Desktop's sound and a window's own; 1028 packets, 0 gaps) |
 | App menus (kinds 24/25/27) | ✅ AX | UI Automation | 5 | not built (optional) |
 | Lock screen streaming + password typing | ✅ | secure desktop needs SYSTEM helper (R6) | 4 | not built: needs the SYSTEM helper (R6), opt-in, Kamal's product decision. While the screen is locked, input, clipboard, sound, pointer and gestures stop |
-| Locked / off-console list (`locked`, `offConsole`) | ✅ | WTS session notifications | 2 | not built (the list does not say `locked`; the features above stop while locked) |
+| Locked / off-console list (`locked`, `offConsole`) | ✅ | input desktop check | 2 | `locked`: implemented (2026-11-28 audit; the list says `locked` and lists nothing while locked), not tested on a device; `offConsole`: not built |
 | Privacy mode (lock after last device leaves) | ✅ | `LockWorkStation`, monitor off | 4 | not built |
 | Direct Wireless (AWDL) | ✅ | not possible on Windows; field omitted | — | n/a |
 | Menu bar / tray app, Settings, Log window | ✅ | tray icon in the host + the WinUI 3 app (ADR-7) | 2–3 | tested on the laptop (tray, quick panel, the WinUI app: Status, Pair a device, Devices, Streaming, Network, Logs) |

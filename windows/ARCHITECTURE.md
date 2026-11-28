@@ -64,8 +64,9 @@ small staging copy every 2–6 s per window.
 ### Instrumentation (from day one)
 
 Per-second log line, local only: capture interval, BGRA→NV12 ms, encode ms (submit→output), AU
-bytes, fps out, mailbox drops, per-client drops/in-flight, process CPU %, working set, GPU engine
-utilisation (PDH `\GPU Engine(*)\Utilization Percentage`). The device's own kind 12 adds frame age
+bytes, fps out, mailbox drops, per-client drops/in-flight, process CPU % and working set (the GPU
+engine counter was dropped in the 2026-11-28 audit: about 7 ms a second for numbers that were always
+empty once capture moved to the helper). The device's own kind 12 adds frame age
 (host encode → device receive), RTT and device fps. A `--stats-csv` flag writes the same to a file
 for long runs. No telemetry leaves the machine.
 

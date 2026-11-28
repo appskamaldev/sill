@@ -52,7 +52,7 @@
             </Border>
 
             <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Margin="0,16,0,0"
-                     Message="These settings last until Sill restarts. A device that changes them changes them for every device." />
+                     Message="These settings are kept when Sill restarts. A device that changes them changes them for every device." />
         </StackPanel>
     </ScrollViewer>
 </local:SillPage>
