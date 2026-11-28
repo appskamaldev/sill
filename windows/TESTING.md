@@ -78,6 +78,7 @@ client reads it as "isn't Sill".
 | 2026-11-28 | laptop + Duo over Tailscale (5G) | taps, window moving, scrolling | pass. Debug log: every tap a LeftDown/LeftUp pair about 300 ms apart, all injected (no "Windows took" lines) |
 | 2026-11-28 | laptop + Duo, 8b53a70a | cursor shape (kind 14) | Kamal: "The cursor changed". Host log (debug), iPhone on the home door, 13:55:45–13:56:05Z: shape at connect `15x20 px, hotspot 2,1, 370 bytes` (arrow), then on hover `13x23 px, hotspot 6,10, 428 bytes` (I-beam), `19x20 px, hotspot 7,1, 638 bytes` (hand), `13x27 px, hotspot 6,12` (another I-beam), back to the arrow; 21 changes in 20 s, each sent once |
 | 2026-11-28 | laptop + iPad Pro (Magic Keyboard), aa28e306 | key repeat (`keyRepeat:1`) | Kamal: "the keys are repeating when long pressing them" (relayed by the Mac session); the iPad app otherwise worked against the host |
+| 2026-11-28 | laptop, loopback test host, sillclient `--pointer` | PC pointer position (kind 26) | the position at connect, then 21 scripted `SetCursorPos` moves 40 ms apart: 21 reports, x 0.1042…0.5208, y 0.2500 on 1920×1200, `seen=0` |
 
 ### Colour regression check: the chart through the rig (2026-11-27, ~19:48–20:10 UTC)
 

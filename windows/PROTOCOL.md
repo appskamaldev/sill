@@ -100,7 +100,7 @@ Caps (close the connection when exceeded):
 | 22 | goodbye | H→D | JSON `{reason, message?, minimumVersion?, reconnect?}` | ✅ |
 | 23 | hello | D→H | JSON `Hello` — first message of every session | ✅ |
 | 24/25/27 | macMenu / pressMenuItem / fetchMenu | both | MacMenu.swift | Later (optional) |
-| 26 | macPointer | H→D | JSON `{x?,y?,inside,seen}` | Phase 3 |
+| 26 | macPointer | H→D | JSON `{x?,y?,inside,seen}` | ✅ |
 | 28 | gesture | D→H | JSON `{gesture, fingers}`; only if list says `gestures ≥ 1` | Phase 4 |
 | 32 | clipboard | both | JSON `{text?, image?, stop?}`; only if list says `clipboard ≥ 1` | Phase 4 |
 | 43 | audio | H→D | type 1 JSON AudioFormat / type 2 binary packets | Phase 4 |
@@ -231,6 +231,13 @@ are refused as IPv4, not taken as names). `sill-pairing` ports these exactly.
   up, another key's down, text, the device leaving, nowhere to land, or the lock screen; it waits
   while the device is quiet (0.5 s) and starts over after the delay; the first repeat needs a word
   from the device no earlier than 0.3 s before it is due.
+- Kind 26 (the PC's pointer, upstream PointerControl): one controller, the PC or the session whose
+  kind 8 the host read last (any kind 8 hands it over; a pointer or scroll event also opens a
+  0.25 s settle in which motion is Sill's own). A read at least 1 px from the last position that
+  counted, outside the settle, is the PC's. Every other session gets `{x,y,inside:true,seen}` (the
+  streamed rectangle's fractions, 4 decimals) or `{inside:false,seen}` when it changed; `seen` is
+  the kind 8 count read on that connection. Nothing while the input desktop is not the user's;
+  a streamed window minimized or on another virtual desktop is not inside.
 
 ## 10. Host settings (kind 16), minimal MVP form
 

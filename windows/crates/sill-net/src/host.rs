@@ -131,6 +131,12 @@ pub struct Host {
     /// The pointer's current shape as kind 14's payload (set by the host binary while a device
     /// streams); `None` while unknown or the computer is locked, when nothing is sent.
     pub cursor: watch::Sender<Option<Arc<Vec<u8>>>>,
+    /// Who moves the PC's pointer (kind 26): sessions note their input here, the host binary's
+    /// sampler reads the pointer.
+    pub pointer: Mutex<crate::pointer::PointerControl>,
+    /// The pointer's last sample over the source (set by the host binary); `None` while nothing
+    /// streams, the pointer is unknown or the computer is locked, when nothing is sent.
+    pub pointer_reading: watch::Sender<Option<crate::pointer::Reading>>,
     /// Connected sessions by the hub's id.
     pub live: Mutex<HashMap<u64, Live>>,
     /// Hosting paused from the app: sessions are closed and new ones turned away.
@@ -205,6 +211,8 @@ impl Host {
             removed: broadcast::channel(16).0,
             kicked: broadcast::channel(16).0,
             cursor: watch::channel(None).0,
+            pointer: Mutex::new(Default::default()),
+            pointer_reading: watch::channel(None).0,
             live: Mutex::new(HashMap::new()),
             paused: std::sync::atomic::AtomicBool::new(false),
             offer: Mutex::new(None),
@@ -216,6 +224,11 @@ impl Host {
 
     /// Monotonic seconds since launch (the pairing window's clock).
     pub fn now(&self) -> f64 {
+        self.started.elapsed().as_secs_f64()
+    }
+
+    /// Seconds on the host's monotonic clock (the pointer's).
+    pub fn now_s(&self) -> f64 {
         self.started.elapsed().as_secs_f64()
     }
 

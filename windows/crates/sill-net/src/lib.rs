@@ -10,6 +10,7 @@ pub mod control;
 pub mod host;
 pub mod input;
 pub mod pairing;
+pub mod pointer;
 pub mod server;
 pub mod session;
 pub mod settings;

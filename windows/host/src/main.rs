@@ -15,6 +15,8 @@ mod desktop;
 #[cfg(windows)]
 mod input;
 #[cfg(windows)]
+mod pointer;
+#[cfg(windows)]
 mod shell;
 mod thumbs;
 
@@ -478,8 +480,10 @@ async fn run(store: Store, args: Args) -> i32 {
         });
         let _ = host.apps.set(catalog.clone());
         let _ = host.windows.set(catalog.clone());
-        let _ = host.input.set(Arc::new(input::DesktopInput::new(host.hub.clone(), catalog.clone())));
+        let desktop_input = Arc::new(input::DesktopInput::new(host.hub.clone(), catalog.clone()));
+        let _ = host.input.set(desktop_input.clone());
         cursor::spawn(host.clone());
+        pointer::spawn(host.clone(), desktop_input);
         let h = host.clone();
         desktop::spawn(
             host.hub.clone(),

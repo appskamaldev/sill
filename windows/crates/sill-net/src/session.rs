@@ -183,6 +183,9 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
     if let Some(shape) = cursor.borrow_and_update().clone() {
         out.send(message(Kind::CursorShape, shape.to_vec()));
     }
+    // Where the PC's pointer is (kind 26), while this device is not the one moving it.
+    let mut pointer = host.pointer_reading.subscribe();
+    let mut last_pointer: Option<sill_wire::MacPointer> = None;
     let video_id = host.hub.join(video.clone());
     host.live.lock().unwrap().insert(
         video_id,
@@ -219,6 +222,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
         picked: None,
         session_id: video_id,
         literal_keys: false,
+        inputs_read: 0,
         settings_arrivals: Vec::new(),
         settings_rx: &mut settings,
     };
@@ -305,6 +309,20 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
                     }
                 }
             }
+            changed = pointer.changed() => {
+                if changed.is_ok() {
+                    let reading = *pointer.borrow_and_update();
+                    // The controller as it is now: this session's input since the sample hands it
+                    // the pointer in this same task, so no report carries the new count with the
+                    // old controller.
+                    let controller = host.pointer.lock().unwrap().controller();
+                    let report = reading.and_then(|r| r.report(video_id, controller, s.inputs_read));
+                    if let Some(m) = report.as_ref().filter(|m| last_pointer.as_ref() != Some(*m)) {
+                        out.send(message(Kind::MacPointer, encode(m)));
+                    }
+                    last_pointer = report;
+                }
+            }
             changed = active_rx.changed() => {
                 // The source changed (this device's pick or another's): the list says it.
                 if changed.is_ok() {
@@ -342,6 +360,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
         }
     };
     host.hub.leave(video_id);
+    host.pointer.lock().unwrap().left(video_id);
     host.live.lock().unwrap().remove(&video_id);
     if let Some(sink) = host.input.get() {
         sink.left(video_id);
@@ -388,6 +407,8 @@ struct SessionState<'a> {
     session_id: u64,
     /// Its hello said `pcKeys` ≥ 1: its keys are literal PC keys (fork extension).
     literal_keys: bool,
+    /// The input messages (kind 8) read from it; every kind 26 it is sent carries the count.
+    inputs_read: i64,
     /// When this session's last settings changes came (at most `settings::PER_SECOND` a second).
     settings_arrivals: Vec<Instant>,
     settings_rx: &'a mut tokio::sync::watch::Receiver<crate::settings::Video>,
@@ -540,18 +561,30 @@ impl SessionState<'_> {
                 (Some(_), Some(_)) => info!("{name} at {peer}: launch refused while the computer is locked."),
                 _ => debug!("{name} at {peer}: a launchApp this host cannot take."),
             },
-            Kind::Input => match decode::<InputEvent>(&m.payload) {
-                Some(e) => match self.host.input.get() {
-                    // Only to the picture this device sees.
-                    Some(sink) if self.video.wants.load(Ordering::Relaxed) => {
-                        debug!("Input from {name}: {e:?}");
-                        sink.event(self.session_id, self.literal_keys, &e);
-                    }
-                    _ => debug!("Input from {name} (not injected): {e:?}"),
-                },
-                None => debug!("Input from {name}: does not decode."),
-            },
+            Kind::Input => {
+                let ev = decode::<InputEvent>(&m.payload);
+                // This device moves the pointer now, whatever it sent (upstream).
+                self.inputs_read += 1;
+                let moves = ev.as_ref().is_some_and(crate::pointer::moves_pointer);
+                self.host.pointer.lock().unwrap().input_arrived(self.session_id, moves, self.host.now_s());
+                self.input(ev);
+            }
             k => debug!("{name} at {peer}: kind {} ({}) skipped.", k.as_u8(), k.name()),
+        }
+    }
+
+    fn input(&mut self, ev: Option<InputEvent>) {
+        let name = self.name;
+        match ev {
+            Some(e) => match self.host.input.get() {
+                // Only to the picture this device sees.
+                Some(sink) if self.video.wants.load(Ordering::Relaxed) => {
+                    debug!("Input from {name}: {e:?}");
+                    sink.event(self.session_id, self.literal_keys, &e);
+                }
+                _ => debug!("Input from {name} (not injected): {e:?}"),
+            },
+            None => debug!("Input from {name}: does not decode."),
         }
     }
 }

@@ -117,6 +117,11 @@ fn cloaked(h: HWND) -> bool {
     }
 }
 
+/// The window is on screen: visible, not minimized, not on another virtual desktop.
+pub fn on_screen(h: HWND) -> bool {
+    unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() && !cloaked(h) }
+}
+
 /// The visible frame (without the drop shadow) in physical pixels.
 pub fn frame_of(h: HWND) -> Option<RECT> {
     let mut r = RECT::default();

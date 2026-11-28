@@ -107,7 +107,7 @@ impl DesktopInput {
     }
 
     /// Where frame fractions land, and the streamed window's HWND if a window streams.
-    fn target(&self) -> Option<(Rect, Option<isize>)> {
+    pub fn target(&self) -> Option<(Rect, Option<isize>)> {
         match self.hub.source() {
             StreamSource::Window(id) => {
                 let h = self.catalog.hwnd(id)?;
