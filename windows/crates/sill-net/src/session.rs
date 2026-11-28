@@ -38,6 +38,7 @@ pub fn window_list(host: &Host) -> WindowList {
     // Fork extension: the client can show Windows keys (PROTOCOL.md §12).
     l.host_platform = Some("windows".into());
     l.key_repeat = host.input.get().and_then(|i| i.key_repeat());
+    l.clipboard = host.clipboard.advertised();
     l
 }
 
@@ -186,6 +187,8 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
     // Where the PC's pointer is (kind 26), while this device is not the one moving it.
     let mut pointer = host.pointer_reading.subscribe();
     let mut last_pointer: Option<sill_wire::MacPointer> = None;
+    // The clipboard's copies (kind 32), sent only while this session subscribes.
+    let mut copies = host.clipboard.copies.subscribe();
     let video_id = host.hub.join(video.clone());
     host.live.lock().unwrap().insert(
         video_id,
@@ -223,6 +226,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
         session_id: video_id,
         literal_keys: false,
         inputs_read: 0,
+        clip_arrivals: Vec::new(),
         settings_arrivals: Vec::new(),
         settings_rx: &mut settings,
     };
@@ -323,6 +327,20 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
                     last_pointer = report;
                 }
             }
+            copy = copies.recv() => {
+                match copy {
+                    Ok((from, payload)) => {
+                        let board_locked = host.clipboard.board.get().is_none_or(|b| b.locked());
+                        if from != Some(video_id) && !board_locked && host.clipboard.subscribed(video_id) {
+                            out.send(message(Kind::Clipboard, payload.to_vec()));
+                        }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                        debug!("{name}: {n} clipboard copies skipped (the newest still comes).");
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => {}
+                }
+            }
             changed = active_rx.changed() => {
                 // The source changed (this device's pick or another's): the list says it.
                 if changed.is_ok() {
@@ -361,6 +379,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
     };
     host.hub.leave(video_id);
     host.pointer.lock().unwrap().left(video_id);
+    host.clipboard.left(video_id);
     host.live.lock().unwrap().remove(&video_id);
     if let Some(sink) = host.input.get() {
         sink.left(video_id);
@@ -409,6 +428,8 @@ struct SessionState<'a> {
     literal_keys: bool,
     /// The input messages (kind 8) read from it; every kind 26 it is sent carries the count.
     inputs_read: i64,
+    /// When this session's last clipboard subscriptions and texts came (`clipboard::PER_SECOND`).
+    clip_arrivals: Vec<f64>,
     /// When this session's last settings changes came (at most `settings::PER_SECOND` a second).
     settings_arrivals: Vec<Instant>,
     settings_rx: &'a mut tokio::sync::watch::Receiver<crate::settings::Video>,
@@ -561,6 +582,15 @@ impl SessionState<'_> {
                 (Some(_), Some(_)) => info!("{name} at {peer}: launch refused while the computer is locked."),
                 _ => debug!("{name} at {peer}: a launchApp this host cannot take."),
             },
+            Kind::Clipboard => {
+                let ask = crate::clipboard::host_receives(&m.payload, &mut self.clip_arrivals, self.host.now_s());
+                if let crate::clipboard::FromDevice::Refuse(why) = &ask {
+                    debug!("{name} at {peer}: a clipboard message ignored ({why:?}).");
+                } else if let Some(bytes) = self.host.clipboard.received(self.session_id, name, ask) {
+                    // Its size only, never the text.
+                    debug!("Clipboard: {bytes} bytes from {name} set on this PC.");
+                }
+            }
             Kind::Input => {
                 let ev = decode::<InputEvent>(&m.payload);
                 // This device moves the pointer now, whatever it sent (upstream).

@@ -102,7 +102,7 @@ Caps (close the connection when exceeded):
 | 24/25/27 | macMenu / pressMenuItem / fetchMenu | both | MacMenu.swift | Later (optional) |
 | 26 | macPointer | H→D | JSON `{x?,y?,inside,seen}` | ✅ |
 | 28 | gesture | D→H | JSON `{gesture, fingers}`; only if list says `gestures ≥ 1` | Phase 4 |
-| 32 | clipboard | both | JSON `{text?, image?, stop?}`; only if list says `clipboard ≥ 1` | Phase 4 |
+| 32 | clipboard | both | JSON `{text?, image?, stop?}`; only if list says `clipboard ≥ 1` | ✅ |
 | 43 | audio | H→D | type 1 JSON AudioFormat / type 2 binary packets | Phase 4 |
 | 44 | keyframeRequest | D→H | empty; ≤1/s honoured | ✅ |
 | 47 | nextDisplay | D→H | empty; only if list says `desktopDisplays ≥ 2` | Phase 4 |
@@ -231,6 +231,14 @@ are refused as IPv4, not taken as names). `sill-pairing` ports these exactly.
   up, another key's down, text, the device leaving, nowhere to land, or the lock screen; it waits
   while the device is quiet (0.5 s) and starts over after the delay; the first repeat needs a word
   from the device no earlier than 0.3 s before it is due.
+- Kind 32 (clipboard, upstream ClipboardPolicy, text only): the list says `clipboard: 1`, left out
+  while the input desktop is not the user's. Any kind 32 subscribes; `stop: true` ends it and wins.
+  Device text (≤ 256 KiB UTF-8, JSON ≤ 1 MiB) becomes the PC's `CF_UNICODETEXT` with the marker
+  format `me.saffer.sill.clipboard` (value: the launch ID) and `CanUploadToCloudClipboard` 0, and
+  goes to every other subscriber. At most 4 subscriptions/texts a second per session; a stop is
+  never limited. PC copies go to every subscriber; the sequence number at the first subscription
+  is taken as seen; the host's own write (its sequence number or marker) is never sent; an emptied
+  clipboard is waited for up to 1 s. `image` is never sent. Contents are never logged.
 - Kind 26 (the PC's pointer, upstream PointerControl): one controller, the PC or the session whose
   kind 8 the host read last (any kind 8 hands it over; a pointer or scroll event also opens a
   0.25 s settle in which motion is Sill's own). A read at least 1 px from the last position that

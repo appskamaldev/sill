@@ -134,6 +134,8 @@ pub struct Host {
     /// Who moves the PC's pointer (kind 26): sessions note their input here, the host binary's
     /// sampler reads the pointer.
     pub pointer: Mutex<crate::pointer::PointerControl>,
+    /// The clipboard (kind 32): its board (set once by the host binary) and the subscribers.
+    pub clipboard: crate::clipboard::ClipboardHub,
     /// The pointer's last sample over the source (set by the host binary); `None` while nothing
     /// streams, the pointer is unknown or the computer is locked, when nothing is sent.
     pub pointer_reading: watch::Sender<Option<crate::pointer::Reading>>,
@@ -212,6 +214,7 @@ impl Host {
             kicked: broadcast::channel(16).0,
             cursor: watch::channel(None).0,
             pointer: Mutex::new(Default::default()),
+            clipboard: Default::default(),
             pointer_reading: watch::channel(None).0,
             live: Mutex::new(HashMap::new()),
             paused: std::sync::atomic::AtomicBool::new(false),

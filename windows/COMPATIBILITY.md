@@ -77,7 +77,7 @@ with the original Mac host (verified by connecting to Sill.app on the Mac).
 | Trackpad gestures (kind 28) | ✅ Mission Control etc. | Win+Tab, Ctrl+Win+←/→, Win+D, Win | 4 | planned |
 | Cursor shape (kind 14) | ✅ | `GetCursorInfo` + `GetIconInfo` → cropped BGRA → PNG (inverting monochrome pixels: black with a white edge) | 3 | tested (Duo, 2026-11-28: "The cursor changed") |
 | Remote pointer position (kind 26) | ✅ | `GetCursorPos` every 30 ms (16 ms while it moves over the source), upstream PointerControl rules (settle 0.25 s, the driver is sent nothing) | 3 | implemented; loopback checked (sillclient `--pointer`: one report per move, fractions right); two-device test pending |
-| Clipboard text (kind 32) | ✅ | Win32 clipboard listener | 4 | planned |
+| Clipboard text (kind 32) | ✅ | Win32 clipboard listener + 250 ms sequence look; own-write marker + sequence number; `CanUploadToCloudClipboard` 0 | 4 | implemented; loopback checked (device text set, not echoed; a PC copy sent once; what was there at subscribe not sent); device test pending |
 | Audio (kind 43) | ✅ beta, AAC-ELD | WASAPI loopback + encoder TBD (R5) | 4 | open |
 | App menus (kinds 24/25/27) | ✅ AX | UI Automation | 5 | optional |
 | Lock screen streaming + password typing | ✅ | secure desktop needs SYSTEM helper (R6) | 4 | planned |

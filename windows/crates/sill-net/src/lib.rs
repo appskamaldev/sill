@@ -5,6 +5,7 @@
 pub mod apps;
 pub mod bind;
 pub mod cert;
+pub mod clipboard;
 pub mod conn;
 pub mod control;
 pub mod host;
