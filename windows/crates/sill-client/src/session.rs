@@ -124,8 +124,9 @@ mod tests {
     fn the_hello_offers_no_fork_extension() {
         let h = hello("Windows PC (Test)");
         let json: serde_json::Value = serde_json::from_slice(&encode(&h)).unwrap();
-        let keys: Vec<&str> = json.as_object().unwrap().keys().map(String::as_str).collect();
-        assert_eq!(keys, ["appVersion", "build", "protocol", "device"]);
+        let mut keys: Vec<&str> = json.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["appVersion", "build", "device", "protocol"]);
         assert!(sill_wire::decode::<Hello>(&encode(&h)).is_some());
     }
 }
