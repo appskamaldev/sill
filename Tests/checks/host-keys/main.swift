@@ -133,5 +133,17 @@ if let e = fk.ended(0xE3) { sent.append(remap(e)) }
 check(keys(sent) == ["E0v4", "06v4", "06^4", "E0^0"], "⌘C from a keyboard to a PC: \(keys(sent))")
 check(HostKeys.hostWord(.windows) == "PC" && HostKeys.hostWord(.mac) == "Mac", "the host's word")
 
+// MARK: Full screen's keys panel (HostKeys.panelChords)
+
+check(HostKeys.panelChords(.windows) == HostKeys.chords(.windows), "a PC's panel lists its Shortcuts menu as it is")
+let macPanel = HostKeys.panelChords(.mac)
+check(macPanel.first == HostKeys.search(.mac), "a Mac's panel starts with Spotlight")
+check(macPanel.map { HostKeys.keysText($0, on: .mac) } == ["⌘Space", "⌘Tab", "⌃↑", "⌥⌘Esc", "⌘W", "⌘Q"],
+      "a Mac's panel: \(macPanel.map { HostKeys.keysText($0, on: .mac) })")
+check(HostKeys.chords(.mac).isEmpty, "a Mac's key row still has no Shortcuts menu")
+check(HostKeys.chords(.windows).allSatisfy { HostKeys.keysText($0, on: .windows) == HostKeys.keysText($0) }, "a PC's keys text unchanged")
+check(Set(macPanel.map(\.title)).count == macPanel.count && Set(macPanel.map(\.label)).count == macPanel.count, "each Mac shortcut its own name")
+check(macPanel[3].events == KeyChord.press(0x29, with: [.option, .command]), "Force Quit is exactly ⌥⌘Esc")
+
 print("host-keys: \(checks - failures) of \(checks) checks pass")
 exit(failures == 0 ? 0 : 1)

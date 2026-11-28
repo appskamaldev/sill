@@ -118,6 +118,15 @@ MUTANTS = {
     "W1 the shake's words without the device": ('static func shakeFootnote(device: String) -> String { "Shaking your \\(device) brings the controls back too." }',
                                                 'static func shakeFootnote(device: String) -> String { "Shaking your device brings the controls back too." }'),
     "L1 Full Screen leads nowhere": ("var afterHide: ChromeLevel { .hidden }", "var afterHide: ChromeLevel { .shown }"),
+    # FullScreenKeys (fork extension): where the keys button shows and sits, its fade, its panel.
+    "K1 the button in the laptop pose": ("hidden && !laptopPose && min(room.width, room.height) >= minRoom", "hidden && min(room.width, room.height) >= minRoom"),
+    "K2 the button with the bars": ("hidden && !laptopPose && min(room.width, room.height) >= minRoom", "!laptopPose && min(room.width, room.height) >= minRoom"),
+    "K3 another default corner": ("    static let defaultCorner = Corner.bottomTrailing\n", "    static let defaultCorner = Corner.topTrailing\n"),
+    "K4 in the swipe in's band": ("let minX = max(room.minX + margin, CGFloat(EdgeSwipe.reach(leftInset: Double(insets.left))) + 4)", "let minX = room.minX + 4"),
+    "K5 over the home indicator": ("let maxY = min(room.maxY, screen.height - insets.bottom) - margin", "let maxY = room.maxY - margin"),
+    "K6 faded while open": ("panelOpen || idle < fadeAfter ? 1 : fadedOpacity", "idle < fadeAfter ? 1 : fadedOpacity"),
+    "K7 a shortcut leaves it open": ("        case .shortcut: return false\n", "        case .shortcut: return wasOpen\n"),
+    "K8 a modifier closes it": ("        case .modifier, .key: return wasOpen\n", "        case .modifier, .key: return false\n"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

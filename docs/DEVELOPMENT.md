@@ -2404,7 +2404,8 @@ simulator:
   in and shake at those seconds; `-SillFullScreenTakeBack 2` plays one taken
   back (it springs back), and `-SillRevealSlow 20` makes the swipe in's own
   animations twenty times slower, so a photo catches them mid-way;
-  `-Sill.shakeToShowControls 0` turns Shake to Show Controls off for one run. The console's `full screen:` lines say what
+  `-Sill.shakeToShowControls 0` turns Shake to Show Controls off for one run; `-SillFullScreenKeys open` opens the
+  keys button's panel as it shows (fork extension). The console's `full screen:` lines say what
   happened, and in a Debug build `reveal:` lines give every touch the swipe in
   judged at the left edge (where it landed, why it was let go, when it began)
   and each lift's travel, speed and verdict; `full screen: Sill's window

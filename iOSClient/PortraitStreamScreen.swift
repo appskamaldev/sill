@@ -1008,9 +1008,11 @@ private enum Key {
 /// The Keyboard button is in row 1, and Spotlight is cmd then space on the keyboard (a latched ⌘ turns
 /// a typed space into ⌘Space). Escape, tab and the arrows are down on the
 /// Mac while a finger holds them, so the Mac repeats them (HeldCap, #162), but for the phone's at the
-/// accessibility text sizes, whose long press shows the cap large (`capsHold`).
+/// accessibility text sizes, whose long press shows the cap large (`capsHold`). In full screen's keys
+/// panel (`.panel`, FullScreenKeys.swift): the modifiers, then the keys that type, then the arrows, a row
+/// each; no Keyboard, Spotlight or Shortcuts cap, the panel lists the shortcuts itself.
 private struct KeyRow: View {
-    enum Keys { case full, phone }
+    enum Keys { case full, phone, panel }
 
     let metrics: PortraitMetrics
     let keys: Keys
@@ -1072,6 +1074,7 @@ private struct KeyRow: View {
             switch keys {
             case .phone: return Self.pcNamed + [.chords] + (arrowKeys ? Self.arrowCaps : [])
             case .full: return Self.pcNamed + Self.arrowCaps + [.keyboard, .chords]
+            case .panel: return Self.pcNamed + Self.arrowCaps
             }
         }
         switch keys {
@@ -1079,6 +1082,7 @@ private struct KeyRow: View {
         // Spotlight, which a phone has elsewhere.
         case .phone: return Array(Self.all.prefix(PhoneKeyRow.capCount(arrowKeys: arrowKeys)))
         case .full: return showSpotlight ? Self.all : Self.all.filter { if case .spotlight = $0 { return false } else { return true } }
+        case .panel: return Self.all.filter { if case .keyboard = $0 { return false } else if case .spotlight = $0 { return false } else { return true } }
         }
     }
 
@@ -1086,6 +1090,11 @@ private struct KeyRow: View {
     /// keyboard and Spotlight. The break falls where the row changes job, not merely where it runs
     /// out of width.
     private var rows: [[Key]] {
+        if keys == .panel {
+            return [shown.filter { if case .modifier = $0 { return true } else { return false } },
+                    shown.filter { if case .press = $0 { return true } else { return false } },
+                    shown.filter { if case .arrow = $0 { return true } else { return false } }]
+        }
         guard metrics.splitKeys else { return [shown] }
         let named = platform == .windows ? Self.pcNamed.count : 6
         return [Array(shown.prefix(named)), Array(shown.dropFirst(named))]
@@ -1119,7 +1128,8 @@ private struct KeyRow: View {
         .onChangeCompat(of: arrowKeys) { _, _ in heldCap.releaseAll().forEach(send) }
         // A Mac's row became a PC's, or back (another host's list): a cap held is in a row that has gone.
         .onChangeCompat(of: platform) { _, _ in heldCap.releaseAll().forEach(send) }
-        .frame(height: metrics.keyBlockHeight)
+        .frame(height: keys == .panel ? CGFloat(rows.count) * metrics.capHeight + CGFloat(rows.count - 1) * metrics.keyRowGap
+                                      : metrics.keyBlockHeight)
         // Gone from the screen (a turn, the stream's end) with a cap held: no release comes, so it
         // comes up here; and hidden under the key row alone, whose caps are now the ones to touch.
         .onDisappear { heldCap.releaseAll().forEach(send) }
@@ -1337,6 +1347,68 @@ private struct ShortcutsMenu: View, Equatable {
                 .contentShape(shape)
         }
         .accessibilityLabel(HostKeys.Copy.shortcutsLabel)
+    }
+}
+
+/// Full screen's keys panel (FullScreen.swift's FullScreenKeysButton; FullScreenKeys): the host's key row (KeyRow's
+/// `.panel`: its modifiers latch in the stream screen's one `latched`, which the bars' row, a hardware keyboard and
+/// the trackpad share, and its Start waits as the bars' does) and the host's Shortcuts (HostKeys.panelChords) as
+/// buttons, each exactly its keys, spending the latch, and closing the panel (`shortcutSent`).
+struct FullScreenKeysPanel: View {
+    let platform: HostPlatform
+    @Binding var latched: KeyModifiers
+    let send: (InputEvent) -> Void
+    let shortcutSent: () -> Void
+
+    static let width: CGFloat = 300
+
+    var body: some View {
+        let chords = HostKeys.panelChords(platform)
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        VStack(alignment: .leading, spacing: 10) {
+            KeyRow(metrics: .compact, keys: .panel, latched: $latched, keyboardShown: false, send: send,
+                   toggleKeyboard: {}, showSpotlight: false, platform: platform)
+            Text(FullScreenKeys.Copy.shortcuts)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.muted)
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                ForEach(chords.indices, id: \.self) { i in
+                    let chord = chords[i]
+                    Button {
+                        chord.events.forEach(send)
+                        latched = []
+                        shortcutSent()
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: chord.symbol)
+                                .font(.system(size: 15))
+                                .foregroundStyle(Palette.text)
+                                .frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(chord.title)
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(Palette.text)
+                                Text(HostKeys.keysText(chord, on: platform))
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Palette.muted)
+                            }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(shape.fill(Palette.control))
+                        .contentShape(shape)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(chord.label)
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: Self.width)
     }
 }
 

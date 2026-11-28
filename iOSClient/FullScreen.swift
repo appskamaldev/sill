@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import StreamProtocol
 
 // Full screen's glue (docs/full-screen-plan.md): the swipe in's recognizer on the window (RevealEdgePan.swift)
 // and the pointer's dwell at the left edge, whether Sill's window covers the screen, the shake, the hint, and
@@ -283,6 +284,142 @@ struct HiddenPictureElement: View {
     }
 }
 
+// MARK: - The keys button (fork extension)
+
+/// FORK EXTENSION (Kamal, 2026-11-28): the key row and the Shortcuts while the interface is hidden. One small glass
+/// button in a corner of the picture's room (FullScreenKeys: where it shows and sits, the corner it is dragged to,
+/// kept per device, its fade), which opens FullScreenKeysPanel beside it. A sibling after the layouts, so the
+/// button and the panel take their touches over the stream's input view and the pad (Use Picture as Trackpad),
+/// and nothing of them reaches the picture; the space around them takes none. Equatable, as the Shortcuts menu
+/// is (build 12): the stream screen re-renders about every second while streaming, and this redraws only when
+/// what it shows changes. `latched` is the latch's value, for that comparison; `latch` is the same state, live,
+/// which the key row's Start reads when its wait ends.
+struct FullScreenKeysButton: View, Equatable {
+    let platform: HostPlatform
+    let latched: KeyModifiers
+    let latch: Binding<KeyModifiers>
+    let room: CGRect
+    let insets: FullScreenPolicy.Insets
+    let screen: CGSize
+    let send: (InputEvent) -> Void
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.platform == b.platform && a.latched == b.latched && a.room == b.room && a.insets == b.insets && a.screen == b.screen
+    }
+
+    @AppStorage(FullScreenKeys.cornerKey) private var storedCorner = FullScreenKeys.defaultCorner.rawValue
+    @State private var open = Self.startsOpen
+    @State private var drag: CGSize = .zero
+    @State private var faded = false
+    /// Each touch on the button: its fade starts again from it.
+    @State private var touches = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let corner = FullScreenKeys.corner(stored: storedCorner)
+        let center = FullScreenKeys.center(corner, room: room, insets: insets, screen: screen)
+        ZStack {
+            if open { panel(corner, center) }
+            button
+                .position(x: center.x + drag.width, y: center.y + drag.height)
+        }
+        .frame(width: screen.width, height: screen.height)
+        .environment(\.colorScheme, .dark)
+        .task(id: touches) {
+            faded = false
+            try? await Task.sleep(nanoseconds: UInt64(FullScreenKeys.fadeAfter * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.4)) { faded = true }
+        }
+    }
+
+    private var button: some View {
+        Image(systemName: "keyboard")
+            .font(.system(size: 17, weight: .medium))
+            .foregroundStyle(open ? Palette.accent : Palette.text)
+            .frame(width: FullScreenKeys.size, height: FullScreenKeys.size)
+            .background(.ultraThinMaterial, in: Circle())
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.15), lineWidth: 1))
+            .contentShape(Circle())
+            .contentShape(.hoverEffect, Circle())
+            .hoverEffect(.lift)
+            .opacity(FullScreenKeys.opacity(idle: faded ? FullScreenKeys.fadeAfter : 0, panelOpen: open))
+            .onTapGesture { tapped(.button) }
+            .gesture(DragGesture(minimumDistance: 8)
+                .onChanged { value in
+                    if drag == .zero { touches += 1 }
+                    drag = value.translation
+                }
+                .onEnded(dropped))
+            .accessibilityElement()
+            .accessibilityLabel(FullScreenKeys.Copy.label)
+            .accessibilityHint(FullScreenKeys.Copy.hint)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { tapped(.button) }
+            .accessibilityAction(named: open ? FullScreenKeys.Copy.closeAction : FullScreenKeys.Copy.openAction) { tapped(.button) }
+    }
+
+    /// The panel beside the button, toward the room's middle: above it in a bottom corner, below it in a top one,
+    /// lined up with its outer side; as tall as the room leaves, its shortcuts scrolling when that is less.
+    private func panel(_ corner: FullScreenKeys.Corner, _ center: CGPoint) -> some View {
+        let half = FullScreenKeys.size / 2, gap: CGFloat = 8
+        let room = corner.top ? self.room.maxY - FullScreenKeys.margin - (center.y + half + gap)
+                              : center.y - half - gap - self.room.minY - FullScreenKeys.margin
+        let content = FullScreenKeysPanel(platform: platform, latched: latch, send: send,
+                                          shortcutSent: { tapped(.shortcut) })
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content }
+        }
+        .frame(maxHeight: max(0, room))
+        .fixedSize(horizontal: true, vertical: false)
+        .background(.ultraThinMaterial, in: shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+        .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
+        .padding(.leading, corner.leading ? center.x - half : 0)
+        .padding(.trailing, corner.leading ? 0 : screen.width - center.x - half)
+        .padding(.top, corner.top ? center.y + half + gap : 0)
+        .padding(.bottom, corner.top ? 0 : screen.height - center.y + half + gap)
+        .frame(width: screen.width, height: screen.height,
+               alignment: corner.top ? (corner.leading ? .topLeading : .topTrailing)
+                                     : (corner.leading ? .bottomLeading : .bottomTrailing))
+        .transition(.opacity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(FullScreenKeys.Copy.label)
+    }
+
+    private func tapped(_ tap: FullScreenKeys.Tap) {
+        touches += 1
+        let now = FullScreenKeys.open(after: tap, wasOpen: open)
+        guard now != open else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { open = now }
+        if now { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
+    }
+
+    /// DEBUG `-SillFullScreenKeys open`: the panel open as the button shows, for a photo.
+    private static var startsOpen: Bool {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "SillFullScreenKeys") == "open"
+        #else
+        return false
+        #endif
+    }
+
+    /// A drag let go: the button snaps to the corner of the room's quarter it was thrown into, kept for next time.
+    private func dropped(_ value: DragGesture.Value) {
+        let corner = FullScreenKeys.corner(stored: storedCorner)
+        let center = FullScreenKeys.center(corner, room: room, insets: insets, screen: screen)
+        let landing = CGPoint(x: center.x + value.predictedEndTranslation.width, y: center.y + value.predictedEndTranslation.height)
+        let next = FullScreenKeys.nearest(landing, in: room)
+        withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.8)) {
+            storedCorner = next.rawValue
+            drag = .zero
+        }
+        touches += 1
+    }
+}
+
 // MARK: - DEBUG
 
 #if DEBUG
@@ -295,7 +432,8 @@ struct HiddenPictureElement: View {
 /// played at those seconds (its progress in steps, then its lift), `-SillFullScreenTakeBack <s>[,<s>…]` one taken
 /// back (in 60 % of the width, then lifted moving back: it springs back), `-SillRevealSlow F` the swipe in's own
 /// animations F times slower (photos mid-way), and `-SillShakeAt <s>[,<s>…]` a shake (the
-/// window's notification) at those seconds.
+/// window's notification) at those seconds. `-SillFullScreenKeys open`: the keys button's panel open as it shows
+/// (FullScreenKeysButton).
 struct FullScreenDebug {
     enum Hint { case off, every, hold }
     var startHidden = false
