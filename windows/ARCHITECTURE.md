@@ -154,6 +154,13 @@ Added in Phase 5 (the oneVPL encoder, `sill-encode::vpl`):
 | oneVPL API headers 2.17 (Intel, `crates/sill-encode/vpl/api`, vendored headers only) | MIT | The structures the shim (`vpl/sill_vpl.c`) passes to oneVPL. Nothing of libvpl is linked: the driver's `System32\libvpl.dll` (VPL 2.16 here) is loaded at run time. Notice in `THIRD_PARTY_NOTICES.md`. |
 | `cc` (build only) | MIT/Apache-2.0 | Compiles the shim with MSVC. |
 
+The installer (Phase 5, Kamal's choice of 2026-11-28: per-user, unsigned, one elevated step for the
+firewall rule):
+
+| Tool | Licence | Why |
+|---|---|---|
+| Inno Setup 6.7.3 (Jordan Russell, Martijn Laan; build tool, installed per user with winget) | Inno Setup License (permissive: use and redistribution allowed, copyright notices kept) | Compiles `installer\Sill.iss` into `Sill-Setup-<version>.exe`. Its setup and uninstaller runtime ship inside that exe and `unins000.exe`; the notice is in `THIRD_PARTY_NOTICES.md`. |
+
 ## 4. Architecture decisions (ADR log)
 
 | # | Date | Decision | Status |

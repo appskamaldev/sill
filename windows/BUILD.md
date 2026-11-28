@@ -78,6 +78,21 @@ Flags: `--name`, `--data-dir`, `--pair`, `--list-devices`, `--unpair NAME|FP`, `
 `--list-devices` and `--unpair` act on the files and exit; a running host notices within a second
 and sends the unpaired device goodbye `removed`.
 
+## The installer (Setup.exe)
+
+`powershell -ExecutionPolicy Bypass -File windows\installer\build.ps1` builds the static host,
+publishes the app, and compiles `windows\installer\Output\Sill-Setup-<version>.exe` with Inno
+Setup 6 (`winget install JRSoftware.InnoSetup --scope user`; no admin). The setup is per user and
+needs no administrator rights: `%LOCALAPPDATA%\Programs\Sill`, a Start menu entry, and the tasks
+"Start Sill when I sign in" (HKCU Run `Sill`, as the app sets it) and the firewall rule, its one
+elevated step (one UAC prompt; a fixed `netsh` command line, no script file a user-level program
+could change): rule "Sill host (private networks and Tailscale)", inbound TCP to `sill-host.exe`,
+Private profile only, never Public. It stops this user's host and app before changing files.
+Uninstall (Settings › Apps, or `unins000.exe`): files, Start menu entry, the sign-in entry, and the
+rule (elevated, only if it is there); `%LOCALAPPDATA%\Sill` (identity, paired devices) stays unless
+the user answers yes to removing it (a silent uninstall keeps it). Unsigned for now: SmartScreen
+warns on first run. Silent: `Sill-Setup-<v>.exe /VERYSILENT /TASKS="autostart,firewall"`.
+
 ## The Sill app (WinUI 3)
 
 Needs the .NET 8 SDK (8.0.4xx); NuGet fetches the Windows App SDK 1.6. No Visual Studio needed.

@@ -41,7 +41,8 @@ resize → pipeline restart), window commands, cursor shape + remote pointer, ke
 Multiple monitors (kind 47), clipboard, gestures, audio (after R5 decision), home/away + adaptive
 bitrate, automatic reconnection hardening, lock/off-console states, privacy mode, unattended
 (SYSTEM helper on secure desktop, opt-in), virtual display investigation (IddCx).
-Done in Phase 5: the oneVPL encoder (ADR-9), the capture helper process (ADR-10). Possible next for
+Done in Phase 5: the oneVPL encoder (ADR-9), the capture helper process (ADR-10), the per-user
+installer (`installer/`, unsigned for now). Possible next for
 idle memory: the session catalog's icons and thumbnails (about 50 MB after a first session) in a
 helper too.
 
