@@ -5,3 +5,5 @@ pub mod annexb;
 #[cfg(windows)]
 pub mod mf;
 pub mod sps;
+#[cfg(windows)]
+pub mod vpl;

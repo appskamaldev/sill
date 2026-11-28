@@ -58,6 +58,8 @@ const USAGE: &str = "usage: sill-host [options]
   --probe-encoder          list the hardware HEVC encoders and exit
   --no-tray                no notification-area icon
   --control-any-client     DEV ONLY: let any process of this user use the control pipe
+  --encoder auto|vpl|mf     the HEVC encoder (default auto: Intel oneVPL when this PC has it,
+                           else Media Foundation's hardware encoder)
   --encoder-input bgra|nv12  what the encoder gets at full size (default bgra: the capture as
                            is, the encoder converts; nv12: converted on the GPU's video processor
                            first, as a scaled stream always is)
@@ -81,6 +83,7 @@ struct Args {
     bitrate_mbps: f64,
     probe_encoder: bool,
     bgra_input: bool,
+    encoder: desktop::EncoderChoice,
     tray: bool,
     control_any_client: bool,
 }
@@ -104,6 +107,7 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         bitrate_mbps: 15.0,
         probe_encoder: false,
         bgra_input: true,
+        encoder: desktop::EncoderChoice::Auto,
         tray: true,
         control_any_client: false,
     };
@@ -134,6 +138,14 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
             "--probe-encoder" => a.probe_encoder = true,
             "--no-tray" => a.tray = false,
             "--control-any-client" => a.control_any_client = true,
+            "--encoder" => {
+                a.encoder = match value("--encoder")?.as_str() {
+                    "auto" => desktop::EncoderChoice::Auto,
+                    "vpl" => desktop::EncoderChoice::Vpl,
+                    "mf" => desktop::EncoderChoice::Mf,
+                    v => return Err(format!("--encoder: auto, vpl or mf, not {v}")),
+                };
+            }
             "--encoder-input" => {
                 a.bgra_input = match value("--encoder-input")?.as_str() {
                     "bgra" => true,
@@ -500,7 +512,7 @@ async fn run(store: Store, args: Args) -> i32 {
             host.stats.clone(),
             stop_desktop.clone(),
             move || h.now_us(),
-            desktop::Options { capture_scale: args.capture_scale, bgra_input: args.bgra_input },
+            desktop::Options { capture_scale: args.capture_scale, bgra_input: args.bgra_input, encoder: args.encoder },
         );
     }
     let quit = Arc::new(tokio::sync::Notify::new());

@@ -37,6 +37,72 @@ pub struct Options {
     /// video processor). On Intel Arc at 1920×1200 this cut capture → sent from about 37 ms to 22 ms
     /// and freed the video processor (2026-11-27); `--encoder-input nv12` turns it off.
     pub bgra_input: bool,
+    /// Which encoder (`--encoder`): oneVPL when this PC has it, else Media Foundation's.
+    pub encoder: EncoderChoice,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EncoderChoice {
+    /// oneVPL (Intel), else Media Foundation.
+    Auto,
+    Vpl,
+    Mf,
+}
+
+/// The encoder a pipeline drives: Intel oneVPL directly (up to `vpl::DEPTH` frames in flight), or
+/// Media Foundation's hardware MFT (one at a time; the Intel MFT's cycle held the stream near 30 fps,
+/// TESTING 2026-11-28).
+enum Enc {
+    Vpl(sill_encode::vpl::Encoder),
+    Mf(mf::Encoder),
+}
+
+impl Enc {
+    fn name(&self) -> &str {
+        match self {
+            Enc::Vpl(e) => &e.name,
+            Enc::Mf(e) => &e.name,
+        }
+    }
+    fn bitrate(&self) -> u32 {
+        match self {
+            Enc::Vpl(e) => e.settings.bitrate,
+            Enc::Mf(e) => e.settings.bitrate,
+        }
+    }
+    /// More than one frame may be in flight: the step does not wait for the output after a submit.
+    fn pipelined(&self) -> bool {
+        matches!(self, Enc::Vpl(_))
+    }
+    fn ready(&mut self) -> Result<bool, String> {
+        match self {
+            Enc::Vpl(e) => e.ready(Duration::ZERO),
+            Enc::Mf(e) => e.ready(Duration::ZERO).map_err(|e| e.to_string()),
+        }
+    }
+    fn force_keyframe(&mut self) {
+        match self {
+            Enc::Vpl(e) => e.force_keyframe(),
+            Enc::Mf(e) => e.force_keyframe(),
+        }
+    }
+    fn submit(
+        &mut self,
+        t: &windows::Win32::Graphics::Direct3D11::ID3D11Texture2D,
+        at: i64,
+        d: i64,
+    ) -> Result<(), String> {
+        match self {
+            Enc::Vpl(e) => e.submit(t, at, d),
+            Enc::Mf(e) => e.submit(t, at, d).map_err(|e| e.to_string()),
+        }
+    }
+    fn output(&mut self, wait: Duration) -> Result<Option<mf::Output>, String> {
+        match self {
+            Enc::Vpl(e) => e.output(wait),
+            Enc::Mf(e) => e.output(wait).map_err(|e| e.to_string()),
+        }
+    }
 }
 
 /// What is captured.
@@ -228,7 +294,7 @@ pub fn spawn(
                     std::thread::sleep(Duration::from_millis(100));
                     continue;
                 }
-                match Pipeline::new(&monitor, target, fraction, fps, bitrate, o.bgra_input) {
+                match Pipeline::new(&monitor, target, fraction, fps, bitrate, o.bgra_input, o.encoder) {
                     Ok(p) => {
                         let what = match target {
                             Target::Monitor => format!(
@@ -244,8 +310,8 @@ pub fn spawn(
                             p.size.0,
                             p.size.1,
                             fps,
-                            p.encoder.settings.bitrate / 1000,
-                            p.encoder.name,
+                            p.encoder.bitrate() / 1000,
+                            p.encoder.name(),
                             p.gpu.adapter,
                             if p.bgra { ", BGRA input" } else { "" }
                         );
@@ -294,7 +360,7 @@ struct Pipeline {
     capture: Capture,
     wake: mpsc::Receiver<()>,
     converter: Converter,
-    encoder: mf::Encoder,
+    encoder: Enc,
     size: (u32, u32),
     fps: u32,
     /// Bits per second at 60 fps, as set (the encoder gets `bitrate × fps / 60`).
@@ -323,6 +389,7 @@ impl Pipeline {
         fps: u32,
         bitrate: u32,
         bgra: bool,
+        choice: EncoderChoice,
     ) -> Result<Pipeline, String> {
         let gpu = Gpu::new().map_err(|e| format!("no D3D11 hardware device ({e})"))?;
         let (tx, wake) = mpsc::sync_channel::<()>(1);
@@ -338,13 +405,31 @@ impl Pipeline {
         let size = sill_capture::stream_size(capture.width, capture.height, fraction);
         let converter = Converter::new(&gpu, capture.width, capture.height, size.0, size.1)
             .map_err(|e| format!("the GPU video processor refused BGRA to NV12 ({e})"))?;
-        let bgra_ok = bgra && size == (capture.width, capture.height);
         let per_stream = (u64::from(bitrate) * u64::from(fps) / 60).clamp(500_000, u64::from(u32::MAX)) as u32;
-        let encoder = mf::Encoder::new(
-            &gpu.device,
-            mf::Settings { width: size.0, height: size.1, fps, bitrate: per_stream, bgra_input: bgra_ok },
-        )
-        .map_err(|e| format!("no hardware HEVC encoder took {}×{} at {fps} fps ({e})", size.0, size.1))?;
+        let nv12 = mf::Settings { width: size.0, height: size.1, fps, bitrate: per_stream, bgra_input: false };
+        let vpl = if choice == EncoderChoice::Mf {
+            None
+        } else {
+            match sill_encode::vpl::Encoder::new(&gpu.device, nv12) {
+                Ok(e) => Some(e),
+                Err(e) if choice == EncoderChoice::Vpl => {
+                    return Err(format!("oneVPL refused {}×{} at {fps} fps ({e})", size.0, size.1));
+                }
+                Err(e) => {
+                    info!("oneVPL is not available ({e}); Media Foundation's encoder instead.");
+                    None
+                }
+            }
+        };
+        // oneVPL takes NV12 (converted on the video processor); Media Foundation's may take BGRA.
+        let bgra_ok = vpl.is_none() && bgra && size == (capture.width, capture.height);
+        let encoder = match vpl {
+            Some(e) => Enc::Vpl(e),
+            None => Enc::Mf(
+                mf::Encoder::new(&gpu.device, mf::Settings { bgra_input: bgra_ok, ..nv12 })
+                    .map_err(|e| format!("no hardware HEVC encoder took {}×{} at {fps} fps ({e})", size.0, size.1))?,
+            ),
+        };
         Ok(Pipeline {
             _timer: sill_capture::FineTimer::new(),
             gpu,
@@ -420,7 +505,7 @@ impl Pipeline {
         if !due || !(self.fresh || self.keyframe_wanted) {
             return Ok(());
         }
-        if !self.encoder.ready(Duration::ZERO).map_err(|e| format!("encoder: {e}"))? {
+        if !self.encoder.ready().map_err(|e| format!("encoder: {e}"))? {
             return Ok(());
         }
         if self.keyframe_wanted {
@@ -437,9 +522,11 @@ impl Pipeline {
         self.keyframe_wanted = false;
         let slot = Duration::from_secs_f64(1.0 / f64::from(self.fps));
         self.next_slot = (self.next_slot + slot).max(Instant::now() + slot / 2);
-        // Low-latency mode: one AU per input, some milliseconds later; what is not out within
-        // 40 ms is taken by a later step.
-        self.drain(hub, stats, now_us, Duration::from_millis(40))
+        // Media Foundation's low-latency mode: one AU per input, some milliseconds later; what is
+        // not out within 40 ms is taken by a later step. oneVPL keeps another frame in flight: the
+        // 2 ms steps take its outputs.
+        let wait = if self.encoder.pipelined() { Duration::ZERO } else { Duration::from_millis(40) };
+        self.drain(hub, stats, now_us, wait)
     }
 
     /// Takes every output the encoder has, waiting up to `first` for one.

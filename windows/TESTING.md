@@ -86,6 +86,7 @@ client reads it as "isn't Sill".
 | 2026-11-28 | laptop, loopback test host, sillclient `--audio` with `SILL_AUDIO_CODECS=opus,aac-eld` | Opus audio (kind 43) | settings `audio=0` after the hello, `audio=1` after `sendAudio:true`; a 440 Hz tone played: format `epoch 1 opus 48000 Hz 2 ch, 480 frames (priming 120), 128000 bps, desktop, cookie 0`, then 211 packets, 1 segment start, 0 seq gaps, 0 before their format, age p50 32.5 ms; host `Audio: stopped after 211 packets (0 gaps)`. Unit: an Opus round trip of a 1 kHz tone (error < 1 %) |
 | 2026-11-28 | laptop, loopback test host, sillclient `--audio` | Opus audio: a window's app | `examples/loopback <pid>`: the tone player's tree peak 0.049, another process (pid 4) silent while the tone played (isolation). A test form playing the tone on a loop, streamed as a window: format `epoch 1 … app powershell`, packets; `--pick=desktop`: `epoch 2 … desktop`; 493 packets in all, 0 seq gaps, 0 before their format, age p50 17 ms |
 | 2026-11-28 | laptop, loopback test host | Opus audio: a Store app | Calculator streamed as a window: `a Store app's frame (ApplicationFrameHost 16280); its app's process is 25976 (CalculatorApp.exe)`, format `app Calculator` |
+| 2026-11-28 | laptop, loopback test host, sillclient `--fps=60`, a 1200×800 window of moving bars and noise | encoder cap (ADR-9) | Intel MFT (`--encoder mf`): capture 59 fps, encode 33 fps 14.5 ms, capture → sent 23 ms; traced: submit → AU 15.5 ms, then 15.8 ms before NeedInput with nothing in flight (low-latency off and CBR/VBR/LowDelayVBR/Quality the same). oneVPL (`--encoder vpl`): depth 1 encode 60 fps 14.7 ms, capture → sent 16.1 ms; depth 2 59 fps but 27 ms. A 1186×792 window: 60 fps, 14 ms. SPS says full range BT.709 (`mfxExtVideoSignalInfo`) |
 
 ### Colour regression check: the chart through the rig (2026-11-27, ~19:48–20:10 UTC)
 
@@ -210,7 +211,7 @@ Against the MVP targets (WINDOWS_PORT.md §8):
 |---|---|
 | LAN median frame age ≤ 20 ms | **Missed** (a stretch target). Host capture → sent is 40 ms median, glass to glass 40–55 ms median: within the Mac host's documented 40–60 ms. The encoder (32 ms) is most of it. |
 | RTT ≤ 15 ms | **Met:** 5–7 ms median. |
-| 60 fps at 1080p, ≤ 15 Mbps | **Missed.** The Intel MF encoder takes one frame in flight, at about 30 ms at 1920×1200: 30–35 fps at most (R3). |
+| 60 fps at 1080p, ≤ 15 Mbps | **Missed** with the Intel MF encoder (one frame in flight, a 31 ms cycle: 30–35 fps, R3). **Met on loopback with oneVPL** (2026-11-28, ADR-9): 57–60 fps at 1920×1200 with motion, 6–12 Mbps. |
 | Host CPU ≤ 10 % of one core, static desktop | **Met:** 0 % (WGC sends no frames when nothing changes). |
 | Idle ≈ 0 % CPU, < 40 MB | **Met** before any viewer (17.8 MB; with Phase 3 and the tray, 29.9 MB after the lazy apps scan). **Missed** after one (63 MB; 88 MB private with Phase 3): a Phase 5 item (unload the pipeline's DLLs, or a separate capture process). |
 

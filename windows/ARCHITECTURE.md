@@ -147,6 +147,13 @@ Added in Phase 4 (the PC's sound, `sill-audio`; **accepted by Kamal on 2026-11-2
 
 The audio capture itself is WASAPI (`windows`), no other crate. The build needs CMake (BUILD.md).
 
+Added in Phase 5 (the oneVPL encoder, `sill-encode::vpl`):
+
+| Component | Licence | Why |
+|---|---|---|
+| oneVPL API headers 2.17 (Intel, `crates/sill-encode/vpl/api`, vendored headers only) | MIT | The structures the shim (`vpl/sill_vpl.c`) passes to oneVPL. Nothing of libvpl is linked: the driver's `System32\libvpl.dll` (VPL 2.16 here) is loaded at run time. Notice in `THIRD_PARTY_NOTICES.md`. |
+| `cc` (build only) | MIT/Apache-2.0 | Compiles the shim with MSVC. |
+
 ## 4. Architecture decisions (ADR log)
 
 | # | Date | Decision | Status |
@@ -159,3 +166,4 @@ The audio capture itself is WASAPI (`windows`), no other crate. The build needs 
 | ADR-6 | 2026-11-27 | Golden vectors generated from upstream Swift are the conformance oracle | Accepted |
 | ADR-7 | 2026-11-27 | Tray flyout and settings window as a separate small C#/WinUI 3 app (Mica, Fluent), started on demand from the tray; the Rust host stays the engine; they talk over a local named pipe. Modern look outweighs ~60–80 MB on disk, paid only while the window is open | Accepted (Kamal) |
 | ADR-8 | 2026-11-27 | From Phase 2 the Windows test session on Kamal's laptop is the only code writer for `windows/`; the Mac session coordinates and owns the iOS client | Accepted (Kamal) |
+| ADR-9 | 2026-11-28 | Intel oneVPL directly for HEVC when the PC has it (`--encoder auto`), Media Foundation's MFT otherwise. Measured with motion at 1920×1200 on Arc: the MFT asks for its next frame only as long after an output as the encode took, a 31 ms cycle (29–34 fps) whatever its low-latency or rate-control setting; oneVPL with one frame in flight streams 57–60 fps at 14.7 ms an encode, capture → sent 16 ms (the MFT: 23 ms at 30 fps). libvpl.dll is loaded at run time, so a PC without it keeps Media Foundation | Accepted |

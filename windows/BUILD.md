@@ -47,6 +47,9 @@ libopus (the sound, `sill-audio`) is built from source by CMake. CI runners have
 without it, `python -m pip install --user cmake` (no admin) and point the build at it:
 `$env:CMAKE = (python -c "import cmake;print(cmake.CMAKE_BIN_DIR)") + '\cmake.exe'`. The static
 host build (`RUSTFLAGS=-C target-feature=+crt-static`) links it statically as well.
+The oneVPL shim (`crates/sill-encode/vpl/sill_vpl.c`) is compiled by `cc` with the MSVC the Rust
+toolchain uses; libvpl.dll is not needed to build, only at run time (`--encoder auto|vpl|mf`;
+`SILL_VPL_DEPTH=1..4` sets the frames in flight, for measuring).
 CI also builds `sill-host.exe` on `windows-latest` and keeps it 14 days as the artifact
 `sill-host-windows-x64` of each run (Actions → the run → Artifacts).
 

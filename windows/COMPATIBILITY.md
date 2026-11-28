@@ -64,7 +64,7 @@ with the original Mac host (verified by connecting to Sill.app on the Mac).
 | Covered window keeps streaming | ❌ on Mac (SCK freezes covered windows) | ✅ WGC captures occluded windows | 3 | planned |
 | Minimized window streaming | ❌ | ❌ (WGC gives no frames) — same | — | — |
 | Virtual display | ✅ optional, private API | IddCx driver (signing needed) | 4+ | planned |
-| Hardware HEVC encode | ✅ VideoToolbox | MF hardware MFT (NVENC/AMF/QSV) | 2 | tested (Intel Arc MFT; about 30 ms per 1920×1200 frame, R3) |
+| Hardware HEVC encode | ✅ VideoToolbox | Intel oneVPL directly (default when present), else the MF hardware MFT (NVENC/AMF/QSV) | 2, 5 | tested on loopback: oneVPL 57–60 fps at 1920×1200 with motion, capture → sent 16 ms; the Intel MFT 30 fps (ADR-9). Device test pending |
 | Software encoder fallback | ✅ VT software, 60 fps max | open (x265 GPL); MVP: hardware required | 5 | open |
 | Device stream settings (kind 17: frame rate limit, quality preset, Retina/Standard) | ✅ | same choices, answered with `answering` | 2 | tested (Duo, 2026-11-27) |
 | Adaptive bitrate | ❌ (report only) | optional improvement, host-side | 4 | planned |

@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
+build = "build.rs"
+
+[build-dependencies]
+cc = "1"
 
 [dependencies]
 sill-wire = { path = "../sill-wire" }
