@@ -367,16 +367,14 @@ struct FullScreenKeysButton: View, Equatable {
                               : center.y - half - gap - self.room.minY - FullScreenKeys.margin
         let content = FullScreenKeysPanel(platform: platform, latched: latch, send: send,
                                           shortcutSent: { tapped(.shortcut) })
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        // The glass on each of the two, not on the frame: the frame is as tall as the room leaves, the panel only
+        // as tall as its contents, against the button's side of it.
         return ViewThatFits(in: .vertical) {
-            content
-            ScrollView { content }
+            glass(content)
+            glass(ScrollView { content })
         }
-        .frame(maxHeight: max(0, room))
+        .frame(maxHeight: max(0, room), alignment: corner.top ? .top : .bottom)
         .fixedSize(horizontal: true, vertical: false)
-        .background(.ultraThinMaterial, in: shape)
-        .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-        .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
         .padding(.leading, corner.leading ? center.x - half : 0)
         .padding(.trailing, corner.leading ? 0 : screen.width - center.x - half)
         .padding(.top, corner.top ? center.y + half + gap : 0)
@@ -387,6 +385,14 @@ struct FullScreenKeysButton: View, Equatable {
         .transition(.opacity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(FullScreenKeys.Copy.label)
+    }
+
+    private func glass(_ panel: some View) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return panel
+            .background(.ultraThinMaterial, in: shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
     }
 
     private func tapped(_ tap: FullScreenKeys.Tap) {
