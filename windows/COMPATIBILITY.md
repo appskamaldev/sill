@@ -46,10 +46,10 @@ recorded in TESTING.md; **loopback** / **on the rig** = on the laptop with the P
 the Mac session's simulator rig, not yet on a device; **implemented** = built and unit-tested,
 waiting for a device test; **not built** = left out (the reason given).
 
-Waiting for Kamal's devices: multiple displays (one monitor here), Opus audio (Sill Dev build 15),
-oneVPL 60 fps on the device, the clipboard and gestures, the remote pointer with two devices, the
-installer's UAC path (the firewall rule) and its uninstall question, and the Public-network path
-(changing a network's category needs administrator rights).
+Waiting for Kamal's devices: multiple displays (one monitor here), the installer's UAC path (the
+firewall rule) and its uninstall question, the R1 "Not paired" re-run, and the Public-network path
+(changing a network's category needs administrator rights). Tested on 2026-11-28: oneVPL at 60 fps,
+Opus audio, clipboard, gestures, the remote pointer with two devices, a fit near the screen's edge.
 
 | Feature | Mac host (upstream) | Windows approach | Phase | Windows status |
 |---|---|---|---|---|
@@ -69,12 +69,12 @@ installer's UAC path (the firewall rule) and its uninstall question, and the Pub
 | Multiple displays (kind 47 cycle) | ✅ | primary first, then each monitor to its right, wrapping (upstream `candidates`); friendly names from DisplayConfig; choice kept 30 s after the last device; pointer to the new monitor's centre; primary while locked | 4 | implemented, not tested (one monitor here; 5 unit tests) |
 | Individual window streaming | ✅ (primary feature) | WGC window capture | 3 | tested on the rig (the Mac's simulator over Tailscale streamed a Photos window, colour check 2026-11-28); used on the Duo, no recorded checkpoint |
 | Window list, thumbnails, icons, app list, launch app | ✅ | EnumWindows, WGC snapshot/JPEG, shell icons, Start-menu apps; `bundleID` = AppUserModelID or exe path | 3 | implemented (3372c83b, 168423cb); device checkpoint not recorded |
-| Fit window to device (viewport scale) | ✅ (AX resize) | `SetWindowPos`, kept inside its monitor's work area (upstream `keep`), restore on stop | 3 | implemented; loopback checked (a 400×300 window at 1500,800 fitted to 1000×700 moved to stay on screen, put back after) |
+| Fit window to device (viewport scale) | ✅ (AX resize) | `SetWindowPos`, kept inside its monitor's work area (upstream `keep`), restore on stop | 3 | tested (iPad Pro, 2026-11-28: moved to stay on screen, put back after) |
 | Window commands close/minimize/full screen | ✅ | `WM_SYSCOMMAND` | 3 | implemented (3372c83b); device checkpoint not recorded |
 | Covered window keeps streaming | ❌ on Mac (SCK freezes covered windows) | ✅ WGC captures occluded windows | 3 | implemented (WGC); not separately recorded |
 | Minimized window streaming | ❌ | ❌ (WGC gives no frames) — same | — | — |
 | Virtual display | ✅ optional, private API | IddCx driver (signing needed) | 4+ | not built |
-| Hardware HEVC encode | ✅ VideoToolbox | Intel oneVPL directly (default when present), else the MF hardware MFT (NVENC/AMF/QSV) | 2, 5 | tested on loopback: oneVPL 57–60 fps at 1920×1200 with motion, capture → sent 16 ms; the Intel MFT 30 fps (ADR-9). Device test pending |
+| Hardware HEVC encode | ✅ VideoToolbox | Intel oneVPL directly (default when present), else the MF hardware MFT (NVENC/AMF/QSV) | 2, 5 | tested (Duo and iPad Pro, Sill Dev 15, 2026-11-28: up to 61 fps, colours right; on loopback 57–60 fps at 1920×1200 with motion, capture → sent 16 ms; the Intel MFT 30 fps, ADR-9) |
 | Software encoder fallback | ✅ VT software, 60 fps max | open (x265 GPL); MVP: hardware required | 5 | not built (hardware HEVC required) |
 | Device stream settings (kind 17: frame rate limit, quality preset, Retina/Standard) | ✅ | same choices, answered with `answering` | 2 | tested (Duo, 2026-11-27) |
 | Adaptive bitrate | ❌ (report only) | optional improvement, host-side | 4 | not built |
@@ -84,11 +84,11 @@ installer's UAC path (the firewall rule) and its uninstall question, and the Pub
 | Scroll with phases / momentum | ✅ (trackpad-like) | high-resolution wheel deltas, 1.2 units per point (measured in Edge); `ended`/`momentumEnded` flush the remainder; precision touchpad later | 2 | tested (Duo, LAN and Tailscale 5G, 2026-11-28: "works like a charm") |
 | Text and keys, modifiers | ✅ | SendInput Unicode + scan codes, Cmd→Ctrl; literal PC keys with `pcKeys` (fork extension) | 2 | tested (Notepad, copy/paste, Windows key row, Duo Sill Dev 11, 2026-11-27) |
 | Key repeat (`keyRepeat:1`) | ✅ | system delay/rate (`SPI_GETKEYBOARDDELAY/SPEED`), upstream KeyRepeat rules | 3 | tested (iPad Pro, Magic Keyboard): "the keys are repeating when long pressing them" |
-| Trackpad gestures (kind 28) | ✅ Mission Control etc. | swipeUp Win+Tab; swipeDown closes Task view only (no App Exposé); swipeLeft/Right Ctrl+Win+→/←; pinch Win; spread Win+D; opposite closes (GestureChords) | 4 | implemented (6 tests); device test pending |
+| Trackpad gestures (kind 28) | ✅ Mission Control etc. | swipeUp Win+Tab; swipeDown closes Task view only (no App Exposé); swipeLeft/Right Ctrl+Win+→/←; pinch Win; spread Win+D; opposite closes (GestureChords) | 4 | tested (Duo, 2026-11-28: all six) |
 | Cursor shape (kind 14) | ✅ | `GetCursorInfo` + `GetIconInfo` → cropped BGRA → PNG (inverting monochrome pixels: black with a white edge) | 3 | tested (Duo, 2026-11-28: "The cursor changed") |
-| Remote pointer position (kind 26) | ✅ | `GetCursorPos` every 30 ms (16 ms while it moves over the source), upstream PointerControl rules (settle 0.25 s, the driver is sent nothing) | 3 | implemented; loopback checked (sillclient `--pointer`: one report per move, fractions right); two-device test pending |
-| Clipboard text (kind 32) | ✅ | Win32 clipboard listener + 250 ms sequence look; own-write marker + sequence number; `CanUploadToCloudClipboard` 0; **deviation:** copies marked `ExcludeClipboardContentFromMonitorProcessing` stay on the PC (upstream sends them) | 4 | implemented; loopback checked (device text set, not echoed; a PC copy sent once; what was there at subscribe not sent); device test pending |
-| Audio (kind 43) | ✅ beta, AAC-ELD | **Fork extension:** Opus (libopus 1.6.1) from WASAPI loopback, 10 ms packets, 128 kbps; only to clients whose hello lists `opus` (Sill Dev); App Store app: none | 4 | Desktop, a window's own app (process loopback) and a Store app's (the CoreWindow's process inside ApplicationFrameHost's frame) loopback-checked (window → epoch 1 `app`, Desktop → epoch 2 `desktop`, 493 packets, 0 gaps, ~17 ms old); device test pending (Sill Dev build 14) |
+| Remote pointer position (kind 26) | ✅ | `GetCursorPos` every 30 ms (16 ms while it moves over the source), upstream PointerControl rules (settle 0.25 s, the driver is sent nothing) | 3 | tested (Duo and iPad Pro together, 2026-11-28) |
+| Clipboard text (kind 32) | ✅ | Win32 clipboard listener + 250 ms sequence look; own-write marker + sequence number; `CanUploadToCloudClipboard` 0; **deviation:** copies marked `ExcludeClipboardContentFromMonitorProcessing` stay on the PC (upstream sends them) | 4 | tested (Duo and iPad Pro, both ways, 2026-11-28) |
+| Audio (kind 43) | ✅ beta, AAC-ELD | **Fork extension:** Opus (libopus 1.6.1) from WASAPI loopback, 10 ms packets, 128 kbps; only to clients whose hello lists `opus` (Sill Dev); App Store app: none | 4 | Desktop, a window's own app (process loopback) and a Store app's (the CoreWindow's process inside ApplicationFrameHost's frame) tested (Duo and iPad Pro, Sill Dev build 15, 2026-11-28: the Desktop's sound and a window's own; 1028 packets, 0 gaps) |
 | App menus (kinds 24/25/27) | ✅ AX | UI Automation | 5 | not built (optional) |
 | Lock screen streaming + password typing | ✅ | secure desktop needs SYSTEM helper (R6) | 4 | not built: needs the SYSTEM helper (R6), opt-in, Kamal's product decision. While the screen is locked, input, clipboard, sound, pointer and gestures stop |
 | Locked / off-console list (`locked`, `offConsole`) | ✅ | WTS session notifications | 2 | not built (the list does not say `locked`; the features above stop while locked) |

@@ -18,9 +18,10 @@ left out is below; COMPATIBILITY.md's matrix has it feature by feature, TESTING.
 | 5 Optimisation and distribution | oneVPL encoder, 60 fps at 1920×1200 (ADR-9; colour checked on the rig); capture helper process (ADR-10); per-user installer (unsigned); security review (SECURITY.md, one fix). Waiting: oneVPL on a device, the installer's UAC path and uninstall question, the Public-network path (needs administrator rights to stage) |
 
 ### Waiting for Kamal's hardware
-Multiple displays (kind 47), Opus audio on Sill Dev, 60 fps through oneVPL on the Duo, clipboard
-both ways, trackpad gestures, the remote pointer with two devices, a fit near the screen's edge,
-the installer run with its firewall task and the uninstall question, and the R1 "Not paired" re-run.
+Multiple displays (kind 47), the installer run with its firewall task and the uninstall question,
+and the R1 "Not paired" re-run. Tested on the Duo and the iPad Pro on 2026-11-28 ("flawlessly"):
+60 fps through oneVPL, Opus audio, clipboard both ways, gestures, the remote pointer with two
+devices, a fit near the screen's edge.
 
 ### Left out (product decisions, not scheduled)
 - **Secure desktop / lock screen streaming and password typing:** needs an opt-in SYSTEM helper

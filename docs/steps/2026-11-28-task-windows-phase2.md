@@ -36,10 +36,13 @@ result), ROADMAP.md (where it stands), BUILD.md.
   window on screen, clipboard both ways, Opus audio (Desktop, a window's app, a Store app), oneVPL at 60 fps, the
   capture helper's memory, the installer's silent install, uninstall and reinstall, and the security review (45
   fuzz targets, about 722 million inputs, no panic; every refusal path; TLS 1.3 only, no tickets or resumption).
-- **Untested, for Kamal** (the Mac session relays): multiple displays (needs a second monitor), Opus audio on Sill
-  Dev build 15, 60 fps through oneVPL on the Duo, clipboard and gestures on a device, the remote pointer with two
-  devices, a fit near the screen's edge, Setup's UAC step (the firewall rule) and its uninstall question, the R1
-  "Not paired" re-run, and the Public-network path (staging it needs administrator rights). Kamal also decides
+- **Tested on the Duo and the iPad Pro on 2026-11-28** (Sill Dev build 15; Kamal: "all from 1 to 6 are done,
+  flawlessly!"): 60 fps through oneVPL with the colours right, Opus audio (the Desktop's and a window's own),
+  clipboard both ways, all six gestures, the remote pointer with both devices connected, a fit near the screen's
+  edge moved on screen and put back.
+- **Untested, for Kamal** (the Mac session relays): multiple displays (needs a second monitor), Setup's UAC step
+  (the firewall rule) and its uninstall question, the R1 "Not paired" re-run, and the Public-network path (staging
+  it needs administrator rights). Kamal also decides
   whether to remove two older hand-made firewall rules ("sill-host.exe", "sill-host", Private only).
 - **Left out** (product decisions, ROADMAP.md): the opt-in SYSTEM helper for the lock screen and password typing,
   the list's `locked`/`offConsole`, privacy mode, signed host info (kind 18), kind 21, home/away quality, adaptive
