@@ -206,7 +206,7 @@ pub fn vui(nal: &[u8]) -> Option<Vui> {
     }
     b.ue()?;
     b.ue()?; // bit depths
-    let log2_max_poc_lsb = b.ue()? + 4;
+    let log2_max_poc_lsb = b.ue()?.checked_add(4).filter(|v| *v <= 16)?; // 4..=16 (H.265 7.4.3.2.1)
     let all = b.flag()?;
     for _ in (if all { 0 } else { max_sub })..=max_sub {
         b.ue()?;

@@ -9,6 +9,8 @@
 #[cfg(windows)]
 mod audio;
 #[cfg(windows)]
+mod awake;
+#[cfg(windows)]
 mod catalog;
 #[cfg(windows)]
 mod clipboard;
@@ -49,7 +51,8 @@ const USAGE: &str = "usage: sill-host [options]
                            prints it and log lines begin it) starts with KEY, and exit
   --require-pairing on|off the home door's Require pairing (saved), then run
   --remote-port N          the remote door's port (default 7455)
-  --home-port N            the home door's port (default: a free one)
+  --home-port N            the home door's port (default 7456, or a free one when it is taken;
+                           0: always a free one)
   --bind IP                listen on this address (repeatable; default loopback, private LAN, Tailscale)
   --allow-internet         also listen on public addresses
   --no-bonjour             do not advertise the home door
@@ -57,8 +60,9 @@ const USAGE: &str = "usage: sill-host [options]
   --test-clip              stream the bundled test picture instead of the desktop
   --capture-scale X        stream at most X (0.1-1) of the monitor's pixels (default 1; devices
                            choose Retina = all of them, or Standard = Windows' points)
-  --bitrate MBPS           starting megabits per second at 60 fps (default 15; devices can change
-                           it; the stream gets bitrate x fps / 60)
+  --bitrate MBPS           starting megabits per second at 60 fps (default: the saved setting, else
+                           15; devices can change it, and their changes are saved; the stream gets
+                           bitrate x fps / 60)
   --probe-encoder          list the hardware HEVC encoders and exit
   --no-tray                no notification-area icon
   --control-any-client     DEV ONLY: let any process of this user use the control pipe
@@ -84,7 +88,7 @@ struct Args {
     log_level: String,
     test_clip: bool,
     capture_scale: f64,
-    bitrate_mbps: f64,
+    bitrate_mbps: Option<f64>,
     probe_encoder: bool,
     bgra_input: bool,
     encoder: desktop::EncoderChoice,
@@ -100,15 +104,15 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         list: false,
         unpair: None,
         require_pairing: None,
-        remote_port: 7455,
-        home_port: 0,
+        remote_port: sill_net::server::DEFAULT_REMOTE_PORT,
+        home_port: sill_net::server::DEFAULT_HOME_PORT,
         bind: Vec::new(),
         allow_internet: false,
         bonjour: true,
         log_level: "info".into(),
         test_clip: !cfg!(windows),
         capture_scale: 1.0,
-        bitrate_mbps: 15.0,
+        bitrate_mbps: None,
         probe_encoder: false,
         bgra_input: true,
         encoder: desktop::EncoderChoice::Auto,
@@ -165,11 +169,13 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
                     .ok_or("--capture-scale: a number from 0.1 to 1")?
             }
             "--bitrate" => {
-                a.bitrate_mbps = value("--bitrate")?
-                    .parse()
-                    .ok()
-                    .filter(|x: &f64| (0.5..=200.0).contains(x))
-                    .ok_or("--bitrate: megabits per second, 0.5 to 200")?
+                a.bitrate_mbps = Some(
+                    value("--bitrate")?
+                        .parse()
+                        .ok()
+                        .filter(|x: &f64| (0.5..=200.0).contains(x))
+                        .ok_or("--bitrate: megabits per second, 0.5 to 200")?,
+                )
             }
             "--help" | "-h" => return Err(String::new()),
             f => return Err(format!("unknown option {f}")),
@@ -347,7 +353,7 @@ fn open_pairing(host: &Arc<Host>, running: &sill_net::Running) -> Result<Vec<Str
 }
 
 /// Twice a second: a `sill-host --pair` from another process (its `pair.request`) opens a window
-/// here, logged as at launch, and the lines go back in `pair.response`.
+/// here, and the lines go back in `pair.response` only (never into the log).
 async fn answer_pair_requests(host: Arc<Host>, running: Arc<sill_net::Running>, dir: PathBuf) {
     let mut every = tokio::time::interval(std::time::Duration::from_millis(500));
     loop {
@@ -361,22 +367,27 @@ async fn answer_pair_requests(host: Arc<Host>, running: Arc<sill_net::Running>, 
         {
             continue;
         }
-        info!("Another sill-host asked for a pairing window.");
+        // The code and link go back to the asker only, never into the log.
+        info!("Another sill-host asked for a pairing window; its code goes back to that process only.");
         let text = match open_pairing(&host, &running) {
-            Ok(lines) => {
-                for l in &lines {
-                    info!("{l}");
-                }
-                lines.join("\n") + "\n"
-            }
+            Ok(lines) => lines.join("\n") + "\n",
             Err(e) => {
                 error!("Could not open a pairing window: {e}");
                 format!("Could not open a pairing window: {e}\n")
             }
         };
-        if let Err(e) = write_private(&dir.join(PAIR_RESPONSE), &format!("{nonce}\n{text}")) {
+        let response = dir.join(PAIR_RESPONSE);
+        if let Err(e) = write_private(&response, &format!("{nonce}\n{text}")) {
             warn!("Could not answer the pairing request: {e}");
         }
+        // The asker reads and deletes it within 5 s; with nobody left to read it, it must not linger.
+        let nonce = nonce.to_string();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+            if std::fs::read_to_string(&response).is_ok_and(|t| t.starts_with(&format!("{nonce}\n"))) {
+                let _ = std::fs::remove_file(response);
+            }
+        });
     }
 }
 
@@ -461,8 +472,10 @@ async fn run(store: Store, args: Args) -> i32 {
             return 1;
         }
     };
-    let bitrate = (args.bitrate_mbps * 1e6) as i64;
-    host.hub.settings.send_modify(|v| v.bitrate = bitrate);
+    // The saved stream settings apply (Host::new); --bitrate, when given, overrides for this run.
+    if let Some(mbps) = args.bitrate_mbps {
+        host.hub.settings.send_modify(|v| v.bitrate = (mbps * 1e6) as i64);
+    }
     if !args.test_clip {
         host.hub.set_picture("the desktop starts when a device views it");
     }
@@ -493,11 +506,21 @@ async fn run(store: Store, args: Args) -> i32 {
     tokio::spawn(answer_pair_requests(host.clone(), running.clone(), dir));
     if args.pair {
         match open_pairing(&host, &running) {
-            Ok(lines) => lines.iter().for_each(|l| info!("{l}")),
+            // The code and link go to the console only, never into the log file.
+            Ok(lines) => {
+                info!("Pairing window open; its code is printed in the console only.");
+                let mut out = std::io::stdout().lock();
+                for l in &lines {
+                    let _ = writeln!(out, "{l}");
+                }
+                let _ = out.flush();
+            }
             Err(e) => error!("Could not open a pairing window: {e}"),
         }
     }
     let stop_desktop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    #[cfg(windows)]
+    awake::spawn(host.clone());
     #[cfg(windows)]
     if !args.test_clip {
         let h = host.clone();

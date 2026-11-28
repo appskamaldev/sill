@@ -96,6 +96,11 @@ fn bind_both(host: &Arc<Host>, ip: IpAddr, home_port: u16, remote_port: u16) -> 
     any
 }
 
+/// The remote door's port (upstream's 7455) and the home door's on Windows (upstream takes a free
+/// one; a fixed one lets the installer's firewall rule name both ports).
+pub const DEFAULT_REMOTE_PORT: u16 = 7455;
+pub const DEFAULT_HOME_PORT: u16 = 7456;
+
 /// Starts every listener and background task. `remote_port` or `home_port` 0: a free port.
 pub async fn start(host: Arc<Host>) -> io::Result<Running> {
     let c = &host.config;
@@ -115,7 +120,15 @@ pub async fn start(host: Arc<Host>) -> io::Result<Running> {
     let first = wanted[0];
     let remote = listen(first, c.remote_port)?;
     let remote_port = remote.local_addr()?.port();
-    let home = listen(first, c.home_port)?;
+    // The default home port, when taken, gives way to a free one (Bonjour tells devices the port;
+    // the installer's firewall rule then does not cover it, so say so).
+    let home = match listen(first, c.home_port) {
+        Err(e) if c.home_port == DEFAULT_HOME_PORT => {
+            warn!("Home door port {DEFAULT_HOME_PORT} is taken ({e}); a free port instead (the Setup firewall rule does not cover it).");
+            listen(first, 0)?
+        }
+        r => r?,
+    };
     let home_port = home.local_addr()?.port();
     spawn_accept(host.clone(), Door::Remote, remote);
     spawn_accept(host.clone(), Door::Home, home);
@@ -163,6 +176,22 @@ pub async fn start(host: Arc<Host>) -> io::Result<Running> {
 
     let bonjour = bonjour_slot;
     advertise(&host, home_port, &bonjour, &bound.lock().unwrap().clone());
+
+    // Every stream settings change (a device's kind 17, the app's) is saved for the next start.
+    {
+        let h = host.clone();
+        let mut changed = host.hub.settings.subscribe();
+        let mut stop = host.shutdown.subscribe();
+        tokio::spawn(async move {
+            loop {
+                tokio::select! { r = changed.changed() => if r.is_err() { return }, _ = stop.changed() => return }
+                let v = *changed.borrow_and_update();
+                if let Err(e) = h.save_stream_settings(&v) {
+                    warn!("Could not save the stream settings: {e}");
+                }
+            }
+        });
+    }
 
     if let Some(clip) = host.clip.clone() {
         let hub = host.hub.clone();

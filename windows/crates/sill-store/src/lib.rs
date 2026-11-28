@@ -76,12 +76,27 @@ impl PairedDevice {
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub require_pairing: bool,
+    /// The stream settings a device or the app chose last, kept across restarts (absent until the
+    /// first change, and in files from before).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream: Option<StreamPrefs>,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { require_pairing: true }
+        Settings { require_pairing: true, stream: None }
     }
+}
+
+/// Saved stream settings (checked against what the host takes when read back).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamPrefs {
+    pub max_fps: i64,
+    pub bitrate: i64,
+    pub capture_scale: f64,
+    pub prioritize_speed: bool,
+    pub send_audio: bool,
 }
 
 /// The directory and its files.
@@ -273,7 +288,7 @@ mod tests {
             app: Some("Sill 0.6.2 (1607)".into()),
         };
         s.save_paired(std::slice::from_ref(&d)).unwrap();
-        s.save_settings(&Settings { require_pairing: false }).unwrap();
+        s.save_settings(&Settings { require_pairing: false, stream: None }).unwrap();
         assert_eq!(s.paired().unwrap(), vec![d.clone()]);
         assert!(!s.settings().unwrap().require_pairing);
         let mut list = vec![d.clone()];

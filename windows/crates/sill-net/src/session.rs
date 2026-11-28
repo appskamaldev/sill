@@ -45,6 +45,11 @@ pub fn window_list(host: &Host) -> WindowList {
     l.key_repeat = host.input.get().and_then(|i| i.key_repeat());
     l.clipboard = host.clipboard.advertised();
     l.gestures = host.input.get().and_then(|i| i.gestures());
+    // Locked (upstream LockPolicy): the list has no windows and no clipboard, and says so, so a
+    // device explains the still picture ("… is locked. Unlock it to see its windows.").
+    if host.apps.get().is_some_and(|a| a.locked()) {
+        l.locked = Some(true);
+    }
     // The Desktop's stops, with two or more; none while locked (LockPolicy).
     if let Some(d) = host.displays.get().filter(|d| !d.locked()) {
         let stops = d.stops();

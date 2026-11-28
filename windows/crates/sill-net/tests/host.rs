@@ -286,7 +286,7 @@ async fn session_catalog_order_then_a_keyframe() {
     let second = s.next().await.unwrap().unwrap();
     assert_eq!(second.kind, Kind::HostSettings);
     let hs = decode::<sill_wire::HostSettingsState>(&second.payload).unwrap();
-    assert!(!hs.persistent && !hs.virtual_display_available && !hs.software_encoder);
+    assert!(hs.persistent && !hs.virtual_display_available && !hs.software_encoder);
     // The picture on join: parameter sets, then a keyframe, before any delta.
     let mut kinds = Vec::new();
     loop {
@@ -405,4 +405,34 @@ async fn a_silent_remote_client_is_dropped() {
     assert!(started.elapsed() >= Duration::from_millis(900));
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(host.sessions(), (0, 0));
+}
+
+#[tokio::test]
+async fn stream_settings_survive_a_restart() {
+    let dir = temp_dir();
+    let mut c = Config::new("Test PC");
+    c.bind = vec![IpAddr::V4(Ipv4Addr::LOCALHOST)];
+    c.remote_port = 0;
+    c.bonjour = false;
+    let host = Host::new(c.clone(), Store::open(&dir).unwrap(), Clip::bundled()).unwrap();
+    let r = sill_net::start(host.clone()).await.unwrap();
+    host.hub.settings.send_modify(|v| {
+        v.max_fps = 120;
+        v.capture_scale = 1.0;
+    });
+    let mut saved = None;
+    for _ in 0..100 {
+        saved = Store::open(&dir).unwrap().settings().unwrap().stream;
+        if saved.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(saved.is_some(), "the change was saved");
+    host.set_require_pairing(false).unwrap();
+    r.quit().await;
+    let again = Host::new(c, Store::open(&dir).unwrap(), Clip::bundled()).unwrap();
+    let v = again.hub.video();
+    assert_eq!((v.max_fps, v.capture_scale, v.bitrate), (120, 1.0, 15_000_000));
+    assert!(!again.require_pairing(), "Require pairing kept beside the stream settings");
 }

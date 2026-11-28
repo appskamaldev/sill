@@ -3,8 +3,9 @@
 ; Installs to %LOCALAPPDATA%\Programs\Sill (sill-host.exe, app\Sill.exe), a Start menu entry, and,
 ; if ticked, start at sign-in (HKCU Run "Sill", the same value the app's Network page sets). The
 ; Windows Firewall rule is the one elevated step (one UAC prompt, a fixed netsh command line, no
-; script file): inbound TCP to sill-host.exe on the Private profile only, which is where home Wi-Fi
-; and Tailscale are; never Public. The uninstaller removes the files, the Start menu entry, the
+; script file): inbound TCP to sill-host.exe on its two default ports only (7455 the remote door,
+; 7456 the home door) and on the Private profile only, which is where home Wi-Fi and Tailscale are;
+; never Public. The ports keep a user-writable sill-host.exe path from opening any other port. The uninstaller removes the files, the Start menu entry, the
 ; sign-in entry and that rule (elevated, only if it is there; decided at uninstall), and keeps %LOCALAPPDATA%\Sill (the
 ; identity and paired devices) unless asked to remove it.
 ;
@@ -73,7 +74,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 ; The one elevated step: replace this rule by name, then add it.
-Filename: "{sys}\cmd.exe"; Parameters: "/c netsh advfirewall firewall delete rule name=""{#RuleName}"" >nul & netsh advfirewall firewall add rule name=""{#RuleName}"" dir=in action=allow program=""{app}\sill-host.exe"" protocol=TCP profile=private enable=yes"; Verb: runas; Flags: shellexec waituntilterminated runhidden; Tasks: firewall; StatusMsg: "Adding the Windows Firewall rule (private networks and Tailscale)..."
+Filename: "{sys}\cmd.exe"; Parameters: "/c netsh advfirewall firewall delete rule name=""{#RuleName}"" >nul & netsh advfirewall firewall add rule name=""{#RuleName}"" dir=in action=allow program=""{app}\sill-host.exe"" protocol=TCP localport=7455,7456 profile=private enable=yes"; Verb: runas; Flags: shellexec waituntilterminated runhidden; Tasks: firewall; StatusMsg: "Adding the Windows Firewall rule (private networks and Tailscale)..."
 Filename: "{app}\sill-host.exe"; Description: "Start Sill now"; Flags: postinstall nowait skipifsilent
 
 [Code]

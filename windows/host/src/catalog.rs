@@ -11,8 +11,9 @@
 //!   is kept in first-seen order and sent only on a change; thumbnails only while a device is
 //!   connected. A streamed window that left the list
 //!   makes the source None. A launched app's first window is picked (upstream `pendingLaunch`).
-//! - Locked (the input desktop is not the user's): nothing is read, sent or launched. At the unlock
-//!   the list and the icons go again, to the devices that connected while it was locked.
+//! - Locked (the input desktop is not the user's): nothing is read, sent or launched; the devices
+//!   get a list without windows that says `locked`. At the unlock the list and the icons go again,
+//!   to the devices that connected while it was locked.
 
 use sill_catalog::windows_list::{self, Win};
 use sill_net::apps::{AppEvent, AppSource, Icon};
@@ -102,6 +103,11 @@ impl Catalog {
                 let now_locked = locked();
                 if was_locked && !now_locked {
                     m.resend_after_unlock();
+                }
+                if !was_locked && now_locked {
+                    // The devices' lists go again, now empty and saying `locked`.
+                    info!("Locked: the devices are told; nothing is read or sent until the unlock.");
+                    let _ = m.win_tx.send(WindowEvent::List(Arc::new(Vec::new())));
                 }
                 was_locked = now_locked;
                 if now_locked {

@@ -188,13 +188,17 @@ impl Host {
         }
         let stats = Arc::new(Stats::default());
         let paired_fps = paired.iter().filter_map(|d| d.fingerprint_bytes()).collect();
+        let hub = Arc::new(Hub::new(stats.clone()));
+        if let Some(p) = &settings.stream {
+            hub.settings.send_replace(crate::settings::from_prefs(p));
+        }
         Ok(Arc::new(Host {
             mac_id: spki::mac_id(&fingerprint),
             fingerprint,
             identity,
             launch_id: uuid_like(launch),
             cert,
-            hub: Arc::new(Hub::new(stats.clone())),
+            hub,
             clip,
             input: std::sync::OnceLock::new(),
             apps: std::sync::OnceLock::new(),
@@ -250,9 +254,20 @@ impl Host {
     }
 
     pub fn set_require_pairing(&self, on: bool) -> io::Result<()> {
-        self.store.save_settings(&sill_store::Settings { require_pairing: on })?;
-        self.state.lock().unwrap().require_pairing = on;
+        let mut s = self.state.lock().unwrap();
+        let mut saved = self.store.settings().unwrap_or_default();
+        saved.require_pairing = on;
+        self.store.save_settings(&saved)?;
+        s.require_pairing = on;
         Ok(())
+    }
+
+    /// Saves the stream settings (every change, so a restart keeps them).
+    pub fn save_stream_settings(&self, v: &crate::settings::Video) -> io::Result<()> {
+        let _s = self.state.lock().unwrap();
+        let mut saved = self.store.settings().unwrap_or_default();
+        saved.stream = Some(crate::settings::prefs(v));
+        self.store.save_settings(&saved)
     }
 
     pub fn paired(&self) -> Vec<PairedDevice> {

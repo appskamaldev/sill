@@ -74,6 +74,30 @@ pub fn accept(current: &Video, c: &HostSettingsChange) -> (Video, Vec<String>) {
     (v, refused)
 }
 
+/// What the store keeps of `v`.
+pub fn prefs(v: &Video) -> sill_store::StreamPrefs {
+    sill_store::StreamPrefs {
+        max_fps: v.max_fps,
+        bitrate: v.bitrate,
+        capture_scale: v.capture_scale,
+        prioritize_speed: v.prioritize_speed,
+        send_audio: v.send_audio,
+    }
+}
+
+/// Saved settings as a change to the defaults, so a value this host no longer takes stays default.
+pub fn from_prefs(p: &sill_store::StreamPrefs) -> Video {
+    let c = HostSettingsChange {
+        max_fps: Some(p.max_fps),
+        bitrate: Some(p.bitrate),
+        capture_scale: Some(p.capture_scale),
+        prioritize_speed: Some(p.prioritize_speed),
+        send_audio: Some(p.send_audio),
+        ..Default::default()
+    };
+    accept(&Video::default(), &c).0
+}
+
 /// "frame rate limit 60 → 120, bitrate 15 → 25 Mbps"; empty when nothing changed.
 pub fn changes(before: &Video, after: &Video) -> String {
     let mut parts = Vec::new();
@@ -127,7 +151,8 @@ pub fn state(v: &Video, answering: Option<i64>, audio: bool) -> HostSettingsStat
             direct_wireless: None,
             send_audio: audio.then_some(v.send_audio),
         },
-        persistent: false,
+        // Saved in settings.json on every change (Host::save_stream_settings).
+        persistent: true,
         virtual_display_available: false,
         virtual_display_note: None,
         software_encoder: false,
@@ -143,6 +168,16 @@ pub fn state(v: &Video, answering: Option<i64>, audio: bool) -> HostSettingsStat
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_settings_round_trip_and_bad_values_stay_default() {
+        let v =
+            Video { max_fps: 120, bitrate: 25_000_000, capture_scale: 1.0, prioritize_speed: false, send_audio: true };
+        assert_eq!(from_prefs(&prefs(&v)), v);
+        let bad = sill_store::StreamPrefs { max_fps: 7, bitrate: 1, capture_scale: 3.0, ..prefs(&v) };
+        let w = from_prefs(&bad);
+        assert_eq!((w.max_fps, w.bitrate, w.capture_scale), (60, 15_000_000, 2.0));
+    }
 
     fn change(f: impl FnOnce(&mut HostSettingsChange)) -> HostSettingsChange {
         let mut c = HostSettingsChange::default();

@@ -12,7 +12,7 @@ use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tracing::{debug, info, warn};
 use windows::core::{w, HSTRING, PCWSTR, PWSTR};
@@ -281,9 +281,24 @@ pub async fn serve_control(control: Arc<Control>, any_client: bool) {
         let c = control.clone();
         tokio::spawn(async move {
             let (r, mut w) = tokio::io::split(server);
-            let mut lines = BufReader::new(r).lines();
-            while let Ok(Some(line)) = lines.next_line().await {
-                let reply = c.handle(&line);
+            // A line is read only up to MAX_LINE (+ its newline): a longer one ends the connection
+            // before it is all in memory.
+            let mut r = BufReader::new(r);
+            let mut buf = Vec::new();
+            loop {
+                buf.clear();
+                let limit = (sill_net::control::MAX_LINE + 2) as u64;
+                match (&mut r).take(limit).read_until(b'\n', &mut buf).await {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {}
+                }
+                if !buf.ends_with(b"\n") && buf.len() as u64 >= limit {
+                    warn!("Control pipe: a line over {} bytes; the client is dropped.", sill_net::control::MAX_LINE);
+                    break;
+                }
+                let line = String::from_utf8_lossy(&buf);
+                let line = line.trim_end_matches(['\r', '\n']);
+                let reply = c.handle(line);
                 let mut out = serde_json::to_vec(&reply).unwrap_or_default();
                 out.push(b'\n');
                 if w.write_all(&out).await.is_err() {
@@ -367,11 +382,12 @@ fn show_menu(hwnd: HWND) {
     let paused = t.control.host.paused.load(Ordering::Relaxed);
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
-        let _ = AppendMenuW(menu, MF_STRING, ID_OPEN, w!("Open Sill"));
-        let _ = AppendMenuW(menu, MF_STRING, ID_PAIR, w!("Pair a Device…"));
-        let _ = AppendMenuW(menu, MF_STRING, ID_PAUSE, if paused { w!("Resume Hosting") } else { w!("Pause Hosting") });
+        let _ = AppendMenuW(menu, MF_STRING, ID_OPEN, w!("&Open Sill"));
+        let _ = AppendMenuW(menu, MF_STRING, ID_PAIR, w!("&Pair a device…"));
+        let _ =
+            AppendMenuW(menu, MF_STRING, ID_PAUSE, if paused { w!("&Resume hosting") } else { w!("Pa&use hosting") });
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        let _ = AppendMenuW(menu, MF_STRING, ID_QUIT, w!("Quit Sill"));
+        let _ = AppendMenuW(menu, MF_STRING, ID_QUIT, w!("&Quit Sill"));
         let _ = SetMenuDefaultItem(menu, ID_OPEN as u32, 0);
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);
