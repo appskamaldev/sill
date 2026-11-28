@@ -33,7 +33,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Border x:Name="QrBox" Width="204" Height="204" Background="White" CornerRadius="8" Padding="14" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" VerticalAlignment="Center">
+                    <Border x:Name="QrBox" AutomationProperties.Name="Pairing QR code: scan it with Sill on your iPhone or iPad" Width="204" Height="204" Background="White" CornerRadius="8" Padding="14" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" VerticalAlignment="Center">
                         <Viewbox Stretch="Uniform">
                             <Canvas x:Name="QrCanvas" Width="21" Height="21">
                                 <Path x:Name="QrPath" Fill="Black" />
@@ -43,7 +43,7 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="12">
                         <TextBlock Text="Scan this code with Sill on your iPhone or iPad" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
                         <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
-                                   Text="Or, in Sill on your device, tap Add Computer › Type address and code, and enter:" />
+                                   Text="Or, in Sill on your device, tap Add a Mac › Type address and code, and enter:" />
                         <TextBlock x:Name="CodeText" FontFamily="{StaticResource MonoFont}" FontSize="32" CharacterSpacing="80" IsTextSelectionEnabled="True" />
                         <StackPanel Spacing="6" MaxWidth="320" HorizontalAlignment="Left">
                             <ProgressBar x:Name="ExpiresBar" Maximum="300" Width="320" AutomationProperties.Name="Time left to pair" />

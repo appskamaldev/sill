@@ -114,7 +114,9 @@ The other direction: the PC views and controls an unmodified Sill host as a devi
 | Mouse and keyboard (kind 8) | tested by protocol | `sill-view testinput` on the Mac; the window's own mouse and keyboard paths are not yet tested on the Mac |
 | Clipboard both ways (kind 32) | tested by protocol | `sill-view testclipboard` on the Mac; the window's path is not yet tested on the Mac |
 | App's Computers page | implemented | checked with `--demo` |
-| Windows and apps, other displays, settings, audio, cursor shapes, discovery | planned | Desktop only in v1 |
+| Cursor shapes (kind 14) | tested | the Mac's shapes applied over the picture; kind 26 (someone else moving the Mac's pointer) not drawn |
+| Full screen (F11) | implemented | loopback |
+| Windows and apps, other displays, settings, audio, discovery | planned | Desktop only in v1 |
 
 ## 4. Compatibility rules the Windows host keeps (from upstream `docs/COMPATIBILITY.md`)
 
