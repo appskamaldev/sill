@@ -1364,6 +1364,8 @@ struct ConnectScreen: View {
             // in the top half), so Pair stays above the keyboard. The screen ignores the keyboard's
             // safe area below, so nothing else moves (the footer stays under the keyboard).
             let toTop = editing && !layout.topHalf
+            // The pinned toolbar's 44 pt and its 4 pt above, out of the scroll view's room.
+            let bar: CGFloat = galleryShown ? 48 : 0
             // The column where it sat before there was a footer, and the footer along the bottom:
             // the footer never moves the title. Only a column that would come within the gap of the
             // footer rises to keep it; one too tall for that even at the top (many Macs on a phone
@@ -1372,6 +1374,13 @@ struct ConnectScreen: View {
             // (the card's words folding while a field has the keyboard, a row more) never builds
             // the column anew: the card keeps its fields and its camera.
             VStack(spacing: 0) {
+                if galleryShown {
+                    toolbar
+                        .frame(width: galleryWidth(layout))
+                        .padding(.leading, galleryX(layout))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 4)
+                }
                 ScrollView(.vertical) {
                     ColumnOverFooter(
                         // The Duo half-folded: centred above the fold, at most 500 pt tall, so nothing
@@ -1380,8 +1389,8 @@ struct ConnectScreen: View {
                         // fold (iOS 27.1) the room above it is the scroll view's, so a long list
                         // scrolls there rather than run onto it. Elsewhere centred in the whole
                         // height, as before.
-                        centreHeight: layout.topRoom.map { min($0, 500) } ?? geo.size.height,
-                        visibleHeight: geo.size.height, scrollHeight: layout.roomAboveFold,
+                        centreHeight: layout.topRoom.map { min($0, 500) - bar } ?? geo.size.height - bar,
+                        visibleHeight: geo.size.height - bar, scrollHeight: layout.roomAboveFold.map { $0 - bar },
                         // The gallery starts at the top under its large title; the first run's welcome and
                         // the cards are centred as before.
                         gap: Self.footerGap, atTop: toTop || (galleryShown && !firstRun)) {
@@ -1395,9 +1404,13 @@ struct ConnectScreen: View {
                             .padding(.leading, galleryShown ? galleryX(layout) : layout.columnX)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         // The footer's height, measured here; the one shown is the one below.
-                        footer(layout)
-                            .hidden()
-                            .accessibilityHidden(true)
+                        if footerShown {
+                            footer(layout)
+                                .hidden()
+                                .accessibilityHidden(true)
+                        } else {
+                            Color.clear.frame(height: 0)   // ColumnOverFooter places two
+                        }
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -1414,9 +1427,9 @@ struct ConnectScreen: View {
                     }
                 }
                 // The laptop pose: the room above the fold, and nothing between it and the footer.
-                .frame(height: layout.roomAboveFold)
+                .frame(height: layout.roomAboveFold.map { $0 - bar })
                 if layout.roomAboveFold != nil { Spacer(minLength: 0) }
-                footer(layout)
+                if footerShown { footer(layout) }
             }
             .duoLog(posture, size: geo.size, screen: "connect screen")
         }
@@ -1529,8 +1542,8 @@ struct ConnectScreen: View {
         VStack(alignment: .leading, spacing: galleryShown ? 16 : 6) {
             if galleryShown {
                 // Add Computer and the ⋯ menu (List or Tiles, Search Nearby, Settings): the list/tiles
-                // switch always shows (Noah, 2026-10-27), now in the menu.
-                toolbar
+                // switch always shows (Noah, 2026-10-27), now in the menu. Pinned above the scroll view, so it
+                // never scrolls away with a long list (FORK EXTENSION, the audit's M3).
                 if !firstRun {
                     Text("Computers")
                         .font(.largeTitle.bold())
@@ -1543,11 +1556,12 @@ struct ConnectScreen: View {
             } else {
                 // Leading, so the title never jumps sideways when the card widens the column. It wraps,
                 // never truncates, under the home card ("Pair with" and a long name).
+                // The gallery's title size and inset, so opening Add Computer does not jump (the audit's M4).
                 Text(title)
-                    .font(.headline)
-                    .foregroundStyle(Palette.text)
+                    .font(.title2.bold())
+                    .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 4)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($titleFocused)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1562,17 +1576,17 @@ struct ConnectScreen: View {
                     adding = true
                     client.confirmPendingLink()
                 }, cancel: { client.cancelPendingLink() })
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 4)
                 .padding(.top, 4)
             } else if adding {
                 AddMacCard(client: client, layout: layout, typed: $typed, scannerMode: scannerMode, close: fold, editing: $editing)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 4)
                     .padding(.top, 4)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             } else if let mac = homeCard {
                 AddMacCard(client: client, layout: layout, typed: $typed, scannerMode: scannerMode, close: fold, editing: $editing,
                            home: mac)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 4)
                     .padding(.top, 4)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             } else {
@@ -1583,6 +1597,10 @@ struct ConnectScreen: View {
 
     // MARK: The gallery (direction A, Kamal, 2026-11-27; HomeGallery)
 
+    /// The footer ("Needs the free Sill app…", its links, the version): on the first run and while a card is open;
+    /// otherwise its links are in the ⋯ menu (FORK EXTENSION, the audit's M10).
+    private var footerShown: Bool { firstRun || !galleryShown }
+
     /// No computer saved yet: the first run's welcome, with the computers nearby under it.
     private var firstRun: Bool {
         client.savedMacs.isEmpty && !client.macs.contains { $0.savedID != nil }
@@ -1591,7 +1609,9 @@ struct ConnectScreen: View {
     /// The gallery's width: the screen less 20 pt margins, at most 640 pt (the Duo open flat), and on the
     /// book pose's leading page where it fits there (the column never crosses the fold).
     private func galleryWidth(_ layout: ConnectLayout) -> CGFloat {
-        var width = min(layout.size.width - 2 * Self.margin, 640)
+        // A wide iPad or Mac window (not the Duo, whose open screen is 951 pt) takes three columns across 960 pt
+        // instead of a phone's column in the middle (the audit's M6).
+        var width = min(layout.size.width - 2 * Self.margin, layout.size.width >= 1000 && layout.leadingPage == nil ? 960 : 640)
         if let page = layout.leadingPage, page - 2 * Self.margin >= 320 { width = min(width, page - 2 * Self.margin) }
         return max(200, width)
     }
@@ -1810,7 +1830,7 @@ struct ConnectScreen: View {
                                                macID: { ConnectionList.tileMac(macID: $0.macID, savedByName: $0.savedByName) },
                                                groups: client.macGroups)
         if let hero, let mac = client.macs.first(where: { $0.id == hero }) {
-            heroCard(mac)
+            heroCard(mac, pictureHeight: heroPictureHeight(layout))
         }
         ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
             if let sectionTitle = section.title {
@@ -1824,7 +1844,8 @@ struct ConnectScreen: View {
             if rows {
                 ForEach(section.items) { mac in listRow(mac) }
             } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gutter), count: 2), spacing: Self.gutter) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gutter), count: galleryWidth(layout) >= 900 ? 3 : 2),
+                          spacing: Self.gutter) {
                     ForEach(section.items) { mac in tile(mac) }
                 }
             }
@@ -1887,6 +1908,8 @@ struct ConnectScreen: View {
             }
             .shadow(color: .black.opacity(shadow && colorScheme == .light ? 0.08 : 0), radius: 8, y: 6)
             .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .hoverEffect(.highlight)
     }
 
     private func cancelButton(_ mac: FoundMac) -> some View {
@@ -1904,12 +1927,18 @@ struct ConnectScreen: View {
         .accessibilityHint("Stops connecting to \(mac.name).")
     }
 
-    private func heroCard(_ mac: FoundMac) -> some View {
+    /// The hero's picture: 16:10 across the card, but never more than a third of the screen's height (at most
+    /// 260 pt), so the Duo's screens show the tiles under it (the audit's H2).
+    private func heroPictureHeight(_ layout: ConnectLayout) -> CGFloat {
+        min(galleryWidth(layout) * 10 / 16, max(140, min(260, layout.size.height * 0.32)))
+    }
+
+    private func heroCard(_ mac: FoundMac, pictureHeight: CGFloat) -> some View {
         let s = state(mac)
         let dialing = connecting(mac)
         return Button { tap(mac) } label: {
             cardChrome(VStack(alignment: .leading, spacing: 12) {
-                thumbnail(mac, height: nil, radius: Self.thumbRadius, symbol: heroSymbol)
+                thumbnail(mac, height: pictureHeight, radius: Self.thumbRadius, symbol: heroSymbol)
                     .overlay(alignment: .topLeading) {
                         stateLine(mac, font: .footnote.weight(.semibold))
                             .padding(.horizontal, 10)
@@ -2039,7 +2068,7 @@ struct ConnectScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 24)
                 .accessibilityAddTraits(.isHeader)
-            Text("Open Sill on your Mac or PC and show its pairing code.")
+            Text("Open Sill on your Mac and show its pairing code, or start pairing on your PC and enter its address and code.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -2069,8 +2098,7 @@ struct ConnectScreen: View {
             if !client.macs.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Nearby")
-                        .font(.footnote)
-                        .textCase(.uppercase)
+                        .font(.footnote.weight(.semibold))   // as the group titles (the audit's L2)
                         .foregroundStyle(.secondary)
                         .padding(.leading, 4)
                         .accessibilityAddTraits(.isHeader)
@@ -2142,9 +2170,28 @@ struct ConnectScreen: View {
                 if !client.searchingNearby {
                     Button(action: searchNearby) { Label("Search Nearby", systemImage: "antenna.radiowaves.left.and.right") }
                 }
-                Button {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                } label: { Label("Settings", systemImage: "gear") }
+                // A Mac has no Settings app page for an iPad app (the audit's L13).
+                if !ProcessInfo.processInfo.isiOSAppOnMac {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    } label: { Label("Settings", systemImage: "gear") }
+                }
+                // The footer's links, once a computer is saved: the footer shows on the first run only (the
+                // audit's M10).
+                if !footerShown {
+                    Section {
+                        Button { openURL(SillLinks.download) } label: {
+                            Label("Get Sill for Mac or Windows", systemImage: "arrow.down.circle")
+                        }
+                        Button { openURL(SillLinks.support) } label: { Label("Support", systemImage: "questionmark.circle") }
+                        Button { openURL(SillLinks.privacy) } label: { Label("Privacy Policy", systemImage: "hand.raised") }
+                        if let version = VersionLabel.shown {
+                            Button { UIPasteboard.general.string = version.text } label: {
+                                Label("Copy \(version.text)", systemImage: "doc.on.doc")
+                            }
+                        }
+                    }
+                }
             } label: { toolbarCircle("ellipsis") }
             .accessibilityLabel("More")
         }
@@ -2157,6 +2204,9 @@ struct ConnectScreen: View {
             .frame(width: 44, height: 44)
             .background(Circle().fill(Color(.secondarySystemBackground)))
             .contentShape(Circle())
+            // A pointer (iPad trackpad, Mac) lifts it (the audit's M7).
+            .contentShape(.hoverEffect, Circle())
+            .hoverEffect(.lift)
     }
 
     /// A saved Mac's row or tile: Connect (a Remote row) or Connect Remotely (its network row, to

@@ -142,7 +142,7 @@ struct PairingOverlay: View {
     private func linkProgress(_ name: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Pair with \(name)")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.headline)
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -158,14 +158,14 @@ struct PairingOverlay: View {
         VStack(alignment: .leading, spacing: 4) {
             // The typed path is all a device without the scanner gets: it says what to do there.
             Text(typed ? "Enter the Code from \(mac)" : "Scan the Code on \(mac)")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.headline)
                 .foregroundStyle(Palette.text)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
             // Over a door that speaks TLS, what the Mac answered this overlay's ask; over a plain
             // one, which always opens a window for kind 21, that a code is showing.
             Text(client.overlayAskLine ?? DiscoveryPolicy.HomeCopy.overlayShowing(mac: mac))
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -182,11 +182,10 @@ struct PairingOverlay: View {
                 }
             Button(action: pairTyped) {
                 Text("Pair")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.headline)
                     .foregroundStyle(Color.black)
-                    .frame(minWidth: 88, minHeight: 44)
-                    .padding(.horizontal, 12)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.accent.opacity(working ? 0.4 : 1)))
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(Capsule(style: .continuous).fill(Palette.accent.opacity(working ? 0.4 : 1)))
             }
             .buttonStyle(.plain)
             .disabled(working)
@@ -209,12 +208,12 @@ struct PairingOverlay: View {
                 ProgressView().controlSize(.small).tint(Palette.muted)
                 Text(text)
             }
-            .font(.system(size: 13))
+            .font(.footnote)
             .foregroundStyle(Palette.muted)
             .accessibilityElement(children: .combine)
         case .paired(let name):
             Label("Paired with \(name).", systemImage: "checkmark.circle.fill")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Palette.text)
                 .onAppear { UIAccessibility.post(notification: .announcement, argument: "Paired with \(name).") }
         case .failed(let p):
@@ -232,7 +231,7 @@ struct PairingOverlay: View {
                     codeFocused = false
                     typed.toggle()
                 }
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Palette.accent)
                 .frame(minHeight: 44)
             }
@@ -243,7 +242,7 @@ struct PairingOverlay: View {
 
     private var cancelButton: some View {
         Button("Cancel", action: cancel)
-            .font(.system(size: 15, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(Palette.accent)
             .frame(minHeight: 44)
             .keyboardShortcut(.cancelAction)

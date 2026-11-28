@@ -109,21 +109,21 @@ struct AddMacCard: View {
             // The home card has one line, the same whether or not the code has the keyboard: the
             // Mac shows its code now, and the typed path needs no address.
             Text(typed ? DiscoveryPolicy.HomeCopy.typeCode(mac: mac) : DiscoveryPolicy.HomeCopy.showing(mac: mac, device: device))
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
         } else if editing && (layout.compactPortrait || layout.short) {
             Text("Type the address and code from your Mac or PC.")
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundStyle(Palette.muted)
         } else {
             Text("Pair once, and Sill reaches your computer from anywhere, through your VPN or the internet.")
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Text(typed ? "Type the address and code that Sill shows on your Mac or PC."
                        : "On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this \(device) at the code. On a PC, enter the code instead.")
-                .font(.system(size: 13))
+                .font(.subheadline)
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -150,12 +150,12 @@ struct AddMacCard: View {
                 }
             if let problem, problem.field == .code { ProblemLine(text: problem.text) }
             Button(action: pair) {
+                // The Welcome screen's primary pill, across the card (the audit's M5).
                 Text("Pair")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.headline)
                     .foregroundStyle(Color(.systemBackground))   // on the accent, in light and dark
-                    .frame(minWidth: 88, minHeight: 44)
-                    .padding(.horizontal, 12)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.accent.opacity(working ? 0.4 : 1)))
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(Capsule(style: .continuous).fill(Palette.accent.opacity(working ? 0.4 : 1)))
             }
             .buttonStyle(.plain)
             .disabled(working)
@@ -183,13 +183,13 @@ struct AddMacCard: View {
                 ProgressView().controlSize(.small).tint(Palette.muted)
                 Text(text)
             }
-            .font(.system(size: 13))
+            .font(.footnote)
             .foregroundStyle(Palette.muted)
             .frame(minHeight: 24)
             .accessibilityElement(children: .combine)
         case .paired(let name):
             Label("Paired with \(name).", systemImage: "checkmark.circle.fill")
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundStyle(Palette.text)
         case .failed(let p) where p.field == .card || !typed:
             ProblemLine(text: p.text)
@@ -217,7 +217,7 @@ struct AddMacCard: View {
                 focus = nil
                 typed.toggle()
             }
-            .font(.system(size: 15, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(Palette.accent)
             .frame(minHeight: 44)
             .disabled(working)
@@ -226,7 +226,7 @@ struct AddMacCard: View {
 
     private var cancelButton: some View {
         Button("Cancel", action: close)
-            .font(.system(size: 15, weight: .semibold))
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(Palette.accent)
             .frame(minHeight: 44)
             .keyboardShortcut(.cancelAction)
@@ -244,7 +244,7 @@ struct PairingField: View {
 
     var body: some View {
         TextField("", text: $text, prompt: Text(prompt).foregroundColor(Palette.muted))
-            .font(.system(size: 15).monospacedDigit())
+            .font(monospaced ? .title3.monospaced() : .body.monospacedDigit())
             .foregroundStyle(Palette.text)
             .textFieldStyle(.plain)
             .keyboardType(keyboard)
@@ -284,7 +284,7 @@ struct ProblemLine: View {
             Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
             Text(text).fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(size: 13))
+        .font(.footnote)
         .foregroundStyle(Color.orange)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .combine)
@@ -401,26 +401,26 @@ struct LinkConfirmation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Pair with \(link.name) at \(at)?")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Text("Only pair with a code your own computer shows.")
-                .font(.system(size: 13))
+                .font(.footnote)
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 18) {
                 Button(action: pair) {
                     Text("Pair")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.headline)
                         .foregroundStyle(Color(.systemBackground))   // on the accent, in light and dark
-                        .frame(minWidth: 88, minHeight: 44)
+                        .frame(minWidth: 120, minHeight: 50)
                         .padding(.horizontal, 12)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.accent))
+                        .background(Capsule(style: .continuous).fill(Palette.accent))
                 }
                 .buttonStyle(.plain)
                 Button("Cancel", action: cancel)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Palette.accent)
                     .frame(minHeight: 44)
                     .buttonStyle(.plain)

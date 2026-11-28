@@ -231,6 +231,9 @@ struct HostSettingsPanel: View {
         // top bar's runs; the content keeps to the safe area.
         .background(Palette.bar.ignoresSafeArea())
         .tint(Palette.accent)
+        // The switches on the light accent, saturated: the dark accent's pale track left on and off alike under
+        // a white knob (the audit's M2). Text and links keep the pale accent.
+        .toggleStyle(SwitchToggleStyle(tint: Palette.switchOn))
         // VoiceOver stays inside while it is open, the escape gesture closes it, and focus starts
         // on the Mac's name.
         .accessibilityElement(children: .contain)

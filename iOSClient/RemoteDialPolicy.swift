@@ -321,6 +321,10 @@ enum RemoteCopy {
         case .localNetwork:
             return "To reach \(at), allow Local Network for Sill in Settings."
         case .notSill:
+            // Over a VPN address the home's internet address is not the cause (the audit's m10).
+            if let c = candidate, c.kind == MacAddress.vpn || RemoteDialPolicy.isVPNAddress(c.host) {
+                return "Something answered at \(at), but it isn’t Sill. Check that the address is \(mac)’s."
+            }
             return "Something answered at \(at), but it isn’t Sill. Your home’s internet address may have changed."
         case .noAnswer:
             if let c = candidate, c.kind == MacAddress.internet, !c.isName {

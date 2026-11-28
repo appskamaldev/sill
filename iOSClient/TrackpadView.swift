@@ -39,7 +39,7 @@ struct Trackpad: View {
             VStack {
                 Spacer(minLength: 0)
                 Text("Drag to move the pointer. Tap to click; tap, then drag to drag. Two fingers scroll.")
-                    .font(.system(size: 13))
+                    .font(.footnote)
                     .foregroundStyle(Palette.muted)
                     .multilineTextAlignment(.center)
             }

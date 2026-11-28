@@ -734,7 +734,11 @@ struct PortraitStreamScreen: View {
             .tourTarget(.trackpad)
     }
 
-    private var drawer: some View { AppDrawer(client: client, drawerOpen: $drawerOpen) }
+    /// The escape gesture closes it, as it closes Add Computer and Settings (the audit's m8).
+    private var drawer: some View {
+        AppDrawer(client: client, drawerOpen: $drawerOpen)
+            .accessibilityAction(.escape) { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
+    }
 
     /// The drawer's dim: a tap on it closes the drawer instead of clicking the Mac.
     private var dim: some View {
@@ -1277,7 +1281,7 @@ private struct KeyRow: View {
         let start = platform == .windows && flag == .command
         return cap(open: on,
                    label: on ? "\(label), held. Tap to release."
-                       : start ? "Start. Opens the Start menu, or holds Windows for the next key" : "\(label), hold for the next key",
+                       : start ? "Windows key. Opens the Start menu, or holds the Windows key for the next key" : "\(label), hold for the next key",
                    largeContent: title, action: { tap(key) }) {
             Text(title)
                 .font(.system(size: 13, weight: .medium))

@@ -33,6 +33,8 @@ enum Palette {
     static let controlOpen = Color(hex: 0x2C3550)  // a bar button whose thing is showing
     /// The asset SillAccent: #2D5BD6 light, #9BB7FF dark (the stream screen's, always).
     static let accent = Color("SillAccent")
+    /// A switch's on track over the dark bars: the light appearance's SillAccent (#2D5BD6) in both (FORK EXTENSION).
+    static let switchOn = Color(red: 0x2D / 255, green: 0x5B / 255, blue: 0xD6 / 255)
     static let text = Color(light: 0x000000, dark: 0xEEF0F3)
     static let barLabel = Color(hex: 0xC4C9D1)     // the 11pt labels under the bar icons
     static let muted = Color(light: 0x6C6C70, dark: 0xA4ABB5)  // section headers, window counts, placeholder
@@ -1488,7 +1490,7 @@ struct StreamScreen: View {
                          room: CGRect, preview: Bool = false) -> some View {
         switch duo {
         case .innerLandscape:
-            landscape(bar: .regular, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
+            landscape(bar: .standard, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
                       room: room, preview: preview)
         case .outerLandscape:
             landscape(bar: .compact, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
@@ -2136,6 +2138,10 @@ struct BarMetrics {
                                     thumbSpacing: 16, thumbPad: 10, thumbFade: 0.86,
                                     showsTextSize: true)
 
+    /// The bar where nothing else picks one: `regular`, or on a Mac, under its own title bar, `compact` (FORK
+    /// EXTENSION, the audit's M9: two layers of tall chrome).
+    static var standard: BarMetrics { ProcessInfo.processInfo.isiOSAppOnMac ? .compact : .regular }
+
     static let compact = BarMetrics(height: 78, padding: 14, gap: 12,
                                     buttonWidth: 64, buttonHeight: 58, buttonSpacing: 3,
                                     thumbWidth: 92, thumbHeight: 58, thumbRadius: 9,
@@ -2299,6 +2305,8 @@ struct BarButton<Content: View>: View {
                 .frame(width: width, height: height)
                 .background(RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(open ? Palette.controlOpen : Palette.control))
+                .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .hoverEffect(.highlight)   // a pointer's feedback (the audit's M7)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
@@ -2820,11 +2828,13 @@ struct WindowLightsMenu: View {
                         .foregroundStyle(.black.opacity(0.65))
                 }
                 Text(label)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(.system(size: 11, weight: .medium))   // 11 pt at least (the audit's L8)
                     .foregroundStyle(Palette.barLabel)
                     .lineLimit(1)
             }
             .frame(width: 60)
+            .frame(minHeight: 44)   // a 44 pt target (the audit's L9)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(label) window")
@@ -2832,6 +2842,7 @@ struct WindowLightsMenu: View {
 }
 
 private struct WindowThumbnail: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let window: WindowInfo
     let image: UIImage?
     let icon: UIImage?
@@ -2879,9 +2890,10 @@ private struct WindowThumbnail: View {
             // so it only shrinks once, to 22 pt, on the outer display's smallest bar.
             .overlay(alignment: .bottomLeading) { appBadge.offset(x: -6, y: 6) }
             // Held: the Home Screen wiggle, until the submenu is dismissed. Lifted: bigger, with a shadow.
-            .rotationEffect(.degrees(menuOpen ? 1.8 : 0))
-            .offset(y: menuOpen ? -1 : 0)
-            .animation(menuOpen ? .easeInOut(duration: 0.13).repeatForever(autoreverses: true) : .easeOut(duration: 0.15),
+            // Reduce Motion: no wiggle, the lift and shadow alone (the audit's m6).
+            .rotationEffect(.degrees(menuOpen && !reduceMotion ? 1.8 : 0))
+            .offset(y: menuOpen && !reduceMotion ? -1 : 0)
+            .animation(menuOpen && !reduceMotion ? .easeInOut(duration: 0.13).repeatForever(autoreverses: true) : .easeOut(duration: 0.15),
                        value: menuOpen)
             .scaleEffect(lifted ? 1.08 : (menuOpen ? 1.04 : 1))
             .shadow(color: .black.opacity(lifted ? 0.45 : 0), radius: 10, y: 4)
