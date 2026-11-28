@@ -51,7 +51,12 @@ mod imp {
         }
     }
 
-    pub fn register(instance_name: &str, port: u16, txt: &[(&str, &str)]) -> std::io::Result<Registration> {
+    pub fn register(
+        instance_name: &str,
+        port: u16,
+        txt: &[(&str, &str)],
+        interface: u32,
+    ) -> std::io::Result<Registration> {
         let host = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "windows".into());
         let service = HSTRING::from(format!("{instance_name}.{}.local", super::SERVICE_TYPE));
         let host = HSTRING::from(format!("{host}.local"));
@@ -80,7 +85,7 @@ mod imp {
         let status: &'static AtomicU32 = Box::leak(Box::new(AtomicU32::new(PENDING)));
         let request = Box::new(DNS_SERVICE_REGISTER_REQUEST {
             Version: DNS_QUERY_REQUEST_VERSION1.0,
-            InterfaceIndex: 0,
+            InterfaceIndex: interface,
             pServiceInstance: instance,
             pRegisterCompletionCallback: Some(completed),
             pQueryContext: status as *const AtomicU32 as *mut core::ffi::c_void,
@@ -124,7 +129,12 @@ mod imp {
     /// Never made: `register` returns an error on this platform.
     pub struct Registration;
 
-    pub fn register(_instance_name: &str, _port: u16, _txt: &[(&str, &str)]) -> std::io::Result<Registration> {
+    pub fn register(
+        _instance_name: &str,
+        _port: u16,
+        _txt: &[(&str, &str)],
+        _interface: u32,
+    ) -> std::io::Result<Registration> {
         Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "Bonjour registration is Windows-only in this build"))
     }
 
@@ -137,10 +147,11 @@ mod imp {
 
 pub use imp::Registration;
 
-/// Advertises `instance_name` (the host's name) on `port` with these TXT pairs, until the returned
-/// value is dropped. Unsupported off Windows.
-pub fn register(instance_name: &str, port: u16, txt: &[(&str, &str)]) -> std::io::Result<Registration> {
-    imp::register(instance_name, port, txt)
+/// Advertises `instance_name` (the host's name) on `port` with these TXT pairs, on the network
+/// interface `interface` only (never 0, every interface: a public network's would hear it too),
+/// until the returned value is dropped. Unsupported off Windows.
+pub fn register(instance_name: &str, port: u16, txt: &[(&str, &str)], interface: u32) -> std::io::Result<Registration> {
+    imp::register(instance_name, port, txt, interface)
 }
 
 /// Whether this build can advertise at all.

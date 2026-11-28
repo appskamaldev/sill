@@ -6,7 +6,7 @@ use crate::conn;
 use crate::host::Host;
 use sill_pairing::tag;
 use sill_policy::door::Door;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
@@ -19,7 +19,8 @@ pub struct Running {
     pub remote_port: u16,
     pub host: Arc<Host>,
     bound: Arc<Mutex<Vec<IpAddr>>>,
-    bonjour: Arc<Mutex<Option<sill_platform::bonjour::Registration>>>,
+    /// One registration per interface advertised on (`bind::bonjour_interfaces`).
+    bonjour: Bonjour,
 }
 
 impl Running {
@@ -39,7 +40,9 @@ impl Running {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         // The condition's temporaries (the registration, the guard) are dropped before the block.
-        if self.bonjour.lock().unwrap().take().is_some() {
+        let withdrawn = std::mem::take(&mut *self.bonjour.lock().unwrap());
+        if !withdrawn.is_empty() {
+            drop(withdrawn);
             // Windows sends the withdrawal off this thread: a moment for it before the process ends.
             tokio::time::sleep(Duration::from_millis(250)).await;
             info!("Bonjour: withdrawn.");
@@ -133,10 +136,12 @@ pub async fn start(host: Arc<Host>) -> io::Result<Running> {
     }
     host.set_bound(bound.clone(), remote_port);
     let bound = Arc::new(Mutex::new(bound));
+    let bonjour_slot: Bonjour = Arc::new(Mutex::new(HashMap::new()));
 
-    // New addresses (Tailscale coming up after launch, a new Wi-Fi) are picked up every 10 s.
+    // New addresses (Tailscale coming up after launch, a new Wi-Fi) are picked up every 10 s, and
+    // Bonjour follows the LAN interfaces (a network that became Public is no longer announced on).
     if !explicit {
-        let (h, b) = (host.clone(), bound.clone());
+        let (h, b, bj) = (host.clone(), bound.clone(), bonjour_slot.clone());
         let mut stop = host.shutdown.subscribe();
         tokio::spawn(async move {
             let mut every = tokio::time::interval(Duration::from_secs(10));
@@ -150,12 +155,14 @@ pub async fn start(host: Arc<Host>) -> io::Result<Running> {
                         h.set_bound(b.lock().unwrap().clone(), remote_port);
                     }
                 }
+                let now: Vec<IpAddr> = b.lock().unwrap().clone();
+                advertise(&h, home_port, &bj, &now);
             }
         });
     }
 
-    let bonjour = Arc::new(Mutex::new(None));
-    advertise(&host, home_port, &bonjour);
+    let bonjour = bonjour_slot;
+    advertise(&host, home_port, &bonjour, &bound.lock().unwrap().clone());
 
     if let Some(clip) = host.clip.clone() {
         let hub = host.hub.clone();
@@ -169,14 +176,42 @@ pub async fn start(host: Arc<Host>) -> io::Result<Running> {
 /// Registers the home door; the registration lives until `Running::quit` drops it (Windows
 /// deregisters on drop). `r` is a fresh tag from the stored recognition key, so a device that
 /// paired before a restart still recognizes this host.
-fn advertise(host: &Arc<Host>, home_port: u16, slot: &Arc<Mutex<Option<sill_platform::bonjour::Registration>>>) {
+///
+/// One registration per LAN interface the doors listen on (`bind::bonjour_interfaces`), never all
+/// interfaces at once: a network Windows classes as Public is never told this PC is here. Called
+/// again every 10 s: interfaces that went are withdrawn, new ones registered.
+fn advertise(host: &Arc<Host>, home_port: u16, slot: &Bonjour, bound: &[IpAddr]) {
     if !host.config.bonjour {
         return;
     }
     if !sill_platform::bonjour::SUPPORTED {
-        info!("Bonjour: not advertised (this is not a Windows build); type the address on the device.");
+        if slot.lock().unwrap().is_empty() && !BONJOUR_SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            info!("Bonjour: not advertised (this is not a Windows build); type the address on the device.");
+        }
         return;
     }
+    let wanted = bind::bonjour_interfaces(host.config.allow_internet, bound);
+    {
+        let mut regs = slot.lock().unwrap();
+        let gone: Vec<u32> = regs.keys().copied().filter(|i| !wanted.contains(i)).collect();
+        for i in gone {
+            regs.remove(&i);
+            info!("Bonjour: withdrawn from interface {i}.");
+        }
+    }
+    for interface in wanted {
+        if slot.lock().unwrap().contains_key(&interface) {
+            continue;
+        }
+        advertise_on(host, home_port, slot, interface);
+    }
+}
+
+static BONJOUR_SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+type Bonjour = Arc<Mutex<HashMap<u32, sill_platform::bonjour::Registration>>>;
+
+fn advertise_on(host: &Arc<Host>, home_port: u16, slot: &Bonjour, interface: u32) {
     let p = tag::door_value(host.require_pairing());
     let Some(r) = tag::make_tag(&host.identity.recognition_key, sill_store::random) else {
         warn!("Bonjour: no tag (random generator failed); not advertised.");
@@ -186,18 +221,19 @@ fn advertise(host: &Arc<Host>, home_port: u16, slot: &Arc<Mutex<Option<sill_plat
         &host.config.name,
         home_port,
         &[(tag::DOOR_TXT_KEY, p), (tag::TAG_TXT_KEY, &r)],
+        interface,
     ) {
         Ok(reg) => {
             info!(
-                "Bonjour: advertising \"{}\" as {} on port {home_port} (p={p}).",
+                "Bonjour: advertising \"{}\" as {} on port {home_port} (p={p}), interface {interface}.",
                 host.config.name,
                 sill_platform::bonjour::SERVICE_TYPE
             );
-            *slot.lock().unwrap() = Some(reg);
+            slot.lock().unwrap().insert(interface, reg);
             let slot = slot.clone();
             tokio::spawn(async move {
                 tokio::time::sleep(Duration::from_secs(3)).await;
-                let Some(status) = slot.lock().unwrap().as_ref().map(|r| r.status()) else { return };
+                let Some(status) = slot.lock().unwrap().get(&interface).map(|r| r.status()) else { return };
                 match status {
                     sill_platform::bonjour::Status::Registered => info!("Bonjour: registered."),
                     sill_platform::bonjour::Status::Pending => {

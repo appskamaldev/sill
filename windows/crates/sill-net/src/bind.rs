@@ -75,19 +75,50 @@ pub fn allowed(ip: IpAddr, allow_internet: bool) -> bool {
     }
 }
 
-/// This machine's addresses the doors may listen on now, loopback first.
-pub fn default_addresses(allow_internet: bool) -> Vec<IpAddr> {
-    let mut out: Vec<IpAddr> = vec![IpAddr::V4(Ipv4Addr::LOCALHOST)];
+/// This machine's addresses the doors may listen on now, loopback first, each with the index of
+/// its interface (0 for loopback). Never a LAN address on a network Windows classes as Public (a
+/// café's or an airport's Wi-Fi, which hands out private addresses too): the firewall rule is
+/// Private only, and Bonjour must not announce this PC there either (SECURITY.md). Tailscale's
+/// addresses are kept whatever the category: Tailscale's peers are the person's own devices.
+pub fn default_interfaces(allow_internet: bool) -> Vec<(IpAddr, u32)> {
+    let mut out: Vec<(IpAddr, u32)> = vec![(IpAddr::V4(Ipv4Addr::LOCALHOST), 0)];
     if let Ok(ifs) = if_addrs::get_if_addrs() {
         let virtual_guids = sill_platform::adapters::virtual_adapter_guids();
+        let public_guids = sill_platform::adapters::public_adapter_guids();
         for i in ifs {
             let ip = i.ip();
-            if allowed(ip, allow_internet) && !out.contains(&ip) && !on_virtual_adapter(&i, &virtual_guids) {
-                out.push(ip);
+            if allowed(ip, allow_internet)
+                && !out.iter().any(|(a, _)| *a == ip)
+                && !on_virtual_adapter(&i, &virtual_guids)
+                && !(classify(ip) == AddrClass::Lan && on_public_network(&i, &public_guids))
+            {
+                out.push((ip, i.index.unwrap_or(0)));
             }
         }
     }
     out
+}
+
+/// The addresses of `default_interfaces`.
+pub fn default_addresses(allow_internet: bool) -> Vec<IpAddr> {
+    default_interfaces(allow_internet).into_iter().map(|(ip, _)| ip).collect()
+}
+
+/// The interfaces Bonjour advertises the home door on: those of the bound LAN addresses (never
+/// loopback, Tailscale, which has no multicast, or a public network's).
+pub fn bonjour_interfaces(allow_internet: bool, bound: &[IpAddr]) -> Vec<u32> {
+    let mut v: Vec<u32> = default_interfaces(allow_internet)
+        .into_iter()
+        .filter(|(ip, idx)| *idx != 0 && classify(*ip) == AddrClass::Lan && bound.contains(ip))
+        .map(|(_, idx)| idx)
+        .collect();
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+
+fn on_public_network(i: &if_addrs::Interface, public_guids: &std::collections::HashSet<String>) -> bool {
+    public_guids.iter().any(|g| g.eq_ignore_ascii_case(&i.adapter_name))
 }
 
 #[cfg(windows)]

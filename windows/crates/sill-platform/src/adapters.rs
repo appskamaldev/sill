@@ -78,6 +78,66 @@ pub fn virtual_adapter_guids() -> std::collections::HashSet<String> {
     std::collections::HashSet::new()
 }
 
+/// The GUIDs (`adapter_name`, `{…}` upper case) of the adapters whose network Windows classes as
+/// Public (a café, an airport: Settings › Network › "Public network"). The doors do not listen
+/// there by default and Bonjour does not advertise there (SECURITY.md). Empty outside Windows and
+/// when Network List Manager cannot be read.
+#[cfg(windows)]
+pub fn public_adapter_guids() -> std::collections::HashSet<String> {
+    use windows::Win32::Networking::NetworkListManager::{
+        INetworkConnection, INetworkListManager, NetworkListManager, NLM_NETWORK_CATEGORY_PUBLIC,
+    };
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
+    let mut out = std::collections::HashSet::new();
+    // SAFETY: COM calls on interfaces Windows returned; each is released when dropped.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let Ok(nlm) = CoCreateInstance::<_, INetworkListManager>(&NetworkListManager, None, CLSCTX_ALL) else {
+            return out;
+        };
+        let Ok(conns) = nlm.GetNetworkConnections() else { return out };
+        loop {
+            let mut one: [Option<INetworkConnection>; 1] = [None];
+            let mut n = 0u32;
+            if conns.Next(&mut one, Some(&mut n)).is_err() || n == 0 {
+                break;
+            }
+            let Some(c) = one[0].take() else { break };
+            let public =
+                c.GetNetwork().and_then(|net| net.GetCategory()).is_ok_and(|k| k == NLM_NETWORK_CATEGORY_PUBLIC);
+            if public {
+                if let Ok(g) = c.GetAdapterId() {
+                    out.insert(guid_text(&g));
+                }
+            }
+        }
+    }
+    out
+}
+
+#[cfg(windows)]
+fn guid_text(g: &windows::core::GUID) -> String {
+    format!(
+        "{{{:08X}-{:04X}-{:04X}-{:02X}{:02X}-{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}}}",
+        g.data1,
+        g.data2,
+        g.data3,
+        g.data4[0],
+        g.data4[1],
+        g.data4[2],
+        g.data4[3],
+        g.data4[4],
+        g.data4[5],
+        g.data4[6],
+        g.data4[7]
+    )
+}
+
+#[cfg(not(windows))]
+pub fn public_adapter_guids() -> std::collections::HashSet<String> {
+    std::collections::HashSet::new()
+}
+
 #[cfg(test)]
 mod tests {
     use super::is_virtual;
