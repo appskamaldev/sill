@@ -686,7 +686,7 @@ struct PortraitStreamScreen: View {
         .overlay { LockedMacShade(client: client) }
         .overlay(alignment: .top) { LinkLineView(text: linkLine, lines: linkLineLines) }
         // Full screen: the picture as one element for VoiceOver, Switch Control and Voice Control.
-        .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? "The Mac" : client.macName, show: showChrome) }
+        .overlay { HiddenPictureElement(hidden: hidden, mac: client.hostLabelCapitalized, show: showChrome) }
         .clipShape(streamShape)
         .overlay(streamShape.strokeBorder(Color.white.opacity(hidden ? 0 : 0.09), lineWidth: 1))
         .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { if measured { onPanelSize($0) } })
@@ -734,7 +734,11 @@ struct PortraitStreamScreen: View {
             .tourTarget(.trackpad)
     }
 
-    private var drawer: some View { AppDrawer(client: client, drawerOpen: $drawerOpen) }
+    /// The escape gesture closes it, as it closes Add Computer and Settings (the audit's m8).
+    private var drawer: some View {
+        AppDrawer(client: client, drawerOpen: $drawerOpen)
+            .accessibilityAction(.escape) { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
+    }
 
     /// The drawer's dim: a tap on it closes the drawer instead of clicking the Mac.
     private var dim: some View {
@@ -768,7 +772,7 @@ struct PortraitStreamScreen: View {
     /// Leave's old slot: Disconnect is the Settings panel's pinned last row now.
     private func settingsButton(width: CGFloat? = nil) -> some View {
         barButton(open: settingsOpen, symbol: "gearshape", label: "Settings", width: width,
-                  accessibilityLabel: settingsOpen ? "Close settings" : "Settings for \(client.macName.isEmpty ? "the Mac" : client.macName)",
+                  accessibilityLabel: settingsOpen ? "Close settings" : "Settings for \(client.hostLabel)",
                   action: { setSettings(!settingsOpen, true) })
             .tourTarget(.settings)
     }
@@ -1277,7 +1281,7 @@ private struct KeyRow: View {
         let start = platform == .windows && flag == .command
         return cap(open: on,
                    label: on ? "\(label), held. Tap to release."
-                       : start ? "Start. Opens the Start menu, or holds Windows for the next key" : "\(label), hold for the next key",
+                       : start ? "Windows key. Opens the Start menu, or holds the Windows key for the next key" : "\(label), hold for the next key",
                    largeContent: title, action: { tap(key) }) {
             Text(title)
                 .font(.system(size: 13, weight: .medium))
@@ -1359,6 +1363,9 @@ struct FullScreenKeysPanel: View {
     @Binding var latched: KeyModifiers
     let send: (InputEvent) -> Void
     let shortcutSent: () -> Void
+    /// Show Controls (FORK EXTENSION, the audit's M3): the way back from full screen with a mouse, a trackpad or
+    /// on a Mac, where the swipe in from the left edge cannot be made.
+    var showControls: (() -> Void)? = nil
 
     static let width: CGFloat = 300
 
@@ -1366,6 +1373,19 @@ struct FullScreenKeysPanel: View {
         let chords = HostKeys.panelChords(platform)
         let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
         VStack(alignment: .leading, spacing: 10) {
+            if let showControls {
+                Button(action: showControls) {
+                    Label(FullScreenPolicy.Copy.action, systemImage: "arrow.down.right.and.arrow.up.left")
+                        .labelStyle(.titleAndIcon)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Palette.text)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(shape.fill(Palette.control))
+                        .contentShape(shape)
+                }
+                .buttonStyle(.plain)
+                .hoverEffect(.highlight)
+            }
             KeyRow(metrics: .compact, keys: .panel, latched: $latched, keyboardShown: false, send: send,
                    toggleKeyboard: {}, showSpotlight: false, platform: platform)
             Text(FullScreenKeys.Copy.shortcuts)
@@ -1387,10 +1407,10 @@ struct FullScreenKeysPanel: View {
                                 .frame(width: 20)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(chord.title)
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(.subheadline.weight(.medium))
                                     .foregroundStyle(Palette.text)
                                 Text(HostKeys.keysText(chord, on: platform))
-                                    .font(.system(size: 11))
+                                    .font(.caption)
                                     .foregroundStyle(Palette.muted)
                             }
                             .lineLimit(1)

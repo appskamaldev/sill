@@ -7,5 +7,6 @@
 #   Tests/checks/audio-opus/run.sh
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
+if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
 swiftc -O iOSClient/AudioDecoder.swift "$here/main.swift" -o "$out/check"
 "$out/check" "$here"

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 @main
 struct SillApp: App {
@@ -11,6 +12,14 @@ struct SillApp: App {
             // before iOS 27.1 or on a device without a hinge.
             ContentView()
                 .readsDuoPosture()
+                // FORK EXTENSION: on a Mac the window can be dragged small; never below what the layouts are made
+                // for (the audit's M8: under 600 pt they take the phone's and the outer display's arrangements).
+                .onAppear {
+                    guard ProcessInfo.processInfo.isiOSAppOnMac else { return }
+                    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                        scene.sizeRestrictions?.minimumSize = CGSize(width: 760, height: 560)
+                    }
+                }
         }
     }
 }

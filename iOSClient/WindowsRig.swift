@@ -123,10 +123,17 @@ enum WindowsRig {
         let stamp = stampFormatter.string(from: Date())
         let line = "\(stamp) \(text)"
         print("rig: \(line)")
-        logger.notice("\(text, privacy: .public)")
+        logger.notice("\(text, privacy: .private)")   // window titles and addresses: not in the public log
         logQueue.async {
             guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
             let url = dir.appendingPathComponent(logName)
+            // A log past 1 MB from earlier runs starts again, once a launch: it never grows for good.
+            if !checkedSize {
+                checkedSize = true
+                if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 1_000_000 {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
             let data = Data((line + "\n").utf8)
             if let handle = try? FileHandle(forWritingTo: url) {
                 handle.seekToEndOfFile()
@@ -140,6 +147,8 @@ enum WindowsRig {
 
     private static let logger = Logger(subsystem: "sill.rig", category: "rig")
     private static let logQueue = DispatchQueue(label: "sill.rig.log")
+    /// Whether this launch has looked at the log's size yet. On `logQueue` alone.
+    private static var checkedSize = false
     private static let stampFormatter: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

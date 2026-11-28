@@ -59,13 +59,13 @@ struct CodeScanner: View {
                 if denied {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Sill can’t use the camera. Enter the code instead, or allow the camera in Settings.")
-                            .font(.system(size: 15))
+                            .font(.subheadline)
                             .foregroundStyle(Palette.text)
                             .fixedSize(horizontal: false, vertical: true)
                         Button("Open Settings") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                         }
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Palette.accent)
                         .frame(minHeight: 44)
                     }
@@ -86,11 +86,11 @@ struct CodeScanner: View {
                 }
             }
             .accessibilityElement(children: denied ? .contain : .ignore)
-            .accessibilityLabel(denied ? "" : mac.map(DiscoveryPolicy.HomeCopy.viewfinderLabel) ?? "Camera. Point it at the code on your Mac.")
+            .accessibilityLabel(denied ? "" : mac.map(DiscoveryPolicy.HomeCopy.viewfinderLabel) ?? "Camera. Point it at the code on your computer.")
             if !denied {
                 Text(notSill ? "That’s not a Sill code." : retryNeedsTap ? "Tap the code to try again."
-                     : mac.map(DiscoveryPolicy.HomeCopy.viewfinderCaption) ?? "Point at the code on your Mac")
-                    .font(.system(size: 13))
+                     : mac.map(DiscoveryPolicy.HomeCopy.viewfinderCaption) ?? "Point at the code on your computer")
+                    .font(.footnote)
                     .foregroundStyle(notSill ? Color.orange : Palette.muted)
                     .accessibilityHidden(!notSill && !retryNeedsTap)
             }

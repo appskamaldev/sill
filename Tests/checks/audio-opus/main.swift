@@ -88,5 +88,22 @@ for n in [240, 480, 960] { check((try? AudioDecoder(codec: "opus", framesPerPack
 for n in [0, 512, 1920] { check((try? AudioDecoder(codec: "opus", framesPerPacket: n, cookie: Data())) == nil, "Opus at \(n) frames refused") }
 check((try? AudioDecoder(codec: "vorbis", framesPerPacket: 480, cookie: Data())) == nil, "an unknown codec refused")
 
+// A packet whose own length is not the format's (RFC 6716's TOC byte): refused whole, never half decoded.
+check(packets[60].first.map { $0 >> 3 } == 30 && AudioDecoder.opusFrames(packets[60]) == 480, "the fixture's packets are CELT 10 ms, one frame (TOC \(packets[60].first ?? 0))")
+var twenty = packets[60]   // the same packet relabelled config 31 (CELT 20 ms), stereo kept
+twenty[twenty.startIndex] = (31 << 3) | (packets[60][packets[60].startIndex] & 0x04)
+check(AudioDecoder.opusFrames(twenty) == 960, "a 20 ms packet holds 960 frames")
+check(dec.decode(twenty) == nil, "a 960-frame packet to a decoder at 480 is refused")
+check(dec.decode(packets[61])?.left.count == 480, "and the packet after it still decodes whole")
+if let dec960 = try? AudioDecoder(codec: "opus", framesPerPacket: 960, cookie: Data()) {
+    check(dec960.decode(packets[61]) == nil, "a 480-frame packet to a decoder at 960 is refused")
+} else { check(false, "the Opus decoder at 960") }
+for (toc, frames) in [(UInt8(0 << 3), 480), (1 << 3, 960), (2 << 3, 1920), (3 << 3, 2880), (12 << 3, 480), (13 << 3, 960),
+                      (16 << 3, 120), (17 << 3, 240), (18 << 3, 480), (19 << 3, 960), (31 << 3 | 1, 1920), (30 << 3 | 2, 960)] {
+    check(AudioDecoder.opusFrames(Data([toc, 0])) == frames, "TOC \(toc >> 3)/\(toc & 3): \(frames) frames (\(AudioDecoder.opusFrames(Data([toc, 0])) ?? -1))")
+}
+check(AudioDecoder.opusFrames(Data([30 << 3 | 3, 3])) == 1440, "code 3: the next byte's count (3 × 480)")
+check(AudioDecoder.opusFrames(Data([30 << 3 | 3])) == nil, "code 3 with no count byte")
+
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

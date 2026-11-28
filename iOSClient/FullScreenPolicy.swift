@@ -529,15 +529,24 @@ enum FullScreenPolicy {
         /// Settings › This iPad › Full Screen.
         static let rowTitle = "Full Screen"
         static let rowHint = "Hides Sill’s controls."
-        static let footnote = "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge to bring them back."
+        static let footnote = "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge, or choose Show Controls in the keys button, to bring them back."
         /// Settings › This iPad › Shake to Show Controls, and the line under it.
         static let shakeTitle = "Shake to Show Controls"
         static func shakeFootnote(device: String) -> String { "Shaking your \(device) brings the controls back too." }
         /// Settings › This iPad › Use Picture as Trackpad, and the line under it.
         static let trackpadTitle = "Use Picture as Trackpad"
-        static let trackpadFootnote = "The whole picture works as a trackpad, with the controls shown or in full screen: drag to move the pointer, tap to click, tap with two fingers to right-click, tap, then drag to drag, and drag two fingers to scroll. Pauses while a mouse or trackpad is connected."
-        /// VoiceOver, while the switch is on, when a mouse or trackpad connects and when the last one goes.
-        static let trackpadPaused = "Picture as Trackpad paused while a mouse or trackpad is connected."
+        /// The line under it, by device (FORK EXTENSION, the audit of 2026-11-28): the gestures, then on an iPad that
+        /// it pauses for a mouse or trackpad (an iPhone never pauses; a Mac shows no row, its pointer always points).
+        static func trackpadFootnote(isPad: Bool) -> String {
+            "Drag on the picture to move the pointer. Tap to click, tap with two fingers to right-click, tap then drag to drag, and drag with two fingers to scroll. Works with the controls shown or in full screen."
+                + (isPad ? " Pauses while a mouse or trackpad is connected to this iPad." : "")
+        }
+        static let trackpadHint = "The whole picture works as a trackpad."
+        /// Under the footnote, in the warning style, while the switch is on and paused.
+        static let trackpadPausedNow = "Paused now: a mouse or trackpad is connected."
+        /// VoiceOver, and a short notice over the stream, while the switch is on, when a mouse or trackpad connects
+        /// and when the last one goes.
+        static let trackpadPaused = "Picture as Trackpad paused: mouse or trackpad connected."
         static let trackpadResumed = "Picture as Trackpad is back."
         /// Under the row while Sill's window does not fill the screen.
         static let notOffered = "Full Screen works while Sill fills the screen."

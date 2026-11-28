@@ -53,15 +53,16 @@ enum HostKeys {
                     Modifier(title: "cmd", label: "Command", flag: .command),
                     Modifier(title: "shift", label: "Shift", flag: .shift)]
         case .windows:
-            return [Modifier(title: startTitle, label: "Start", flag: .command),
+            return [Modifier(title: startTitle, label: "Windows key", flag: .command),
                     Modifier(title: "Ctrl", label: "Control", flag: .control),
                     Modifier(title: "Alt", label: "Alt", flag: .option),
                     Modifier(title: "Shift", label: "Shift", flag: .shift)]
         }
     }
 
-    /// The Start cap's text: a neutral four-pane glyph and the word (there is no Windows logo symbol).
-    static let startTitle = "⊞ Start"
+    /// The Windows key's cap: a neutral four-pane glyph and "Win", as the shortcuts' "Win+D" name it (the audit's
+    /// m3: one name for the key; there is no Windows logo symbol).
+    static let startTitle = "⊞ Win"
 
     /// A modifier's name for a host, VoiceOver's and the copy's: Win is "Start" on a PC, ⌘ "Command" on a Mac.
     static func name(of flag: KeyModifiers, on platform: HostPlatform) -> String {
@@ -123,13 +124,13 @@ enum HostKeys {
         case .mac: return []
         case .windows: return [
             search(.windows),
-            Chord(title: "Switch apps", label: "Switch apps, Alt Tab", symbol: "rectangle.on.rectangle", usage: 0x2B, modifiers: .option),
-            Chord(title: "Show desktop", label: "Show desktop, Start D", symbol: "menubar.dock.rectangle", usage: 0x07, modifiers: .command),
-            Chord(title: "Task view", label: "Task view, Start Tab", symbol: "square.grid.2x2", usage: 0x2B, modifiers: .command),
-            Chord(title: "File Explorer", label: "File Explorer, Start E", symbol: "folder", usage: 0x08, modifiers: .command),
-            Chord(title: "Task Manager", label: "Task Manager, Control Shift Escape", symbol: "list.bullet.rectangle",
+            Chord(title: "Switch Apps", label: "Switch apps, Alt Tab", symbol: "rectangle.on.rectangle", usage: 0x2B, modifiers: .option),
+            Chord(title: "Show Desktop", label: "Show desktop, Windows key D", symbol: "rectangle.dashed", usage: 0x07, modifiers: .command),
+            Chord(title: "Task View", label: "Task view, Windows key Tab", symbol: "square.grid.2x2", usage: 0x2B, modifiers: .command),
+            Chord(title: "File Explorer", label: "File Explorer, Windows key E", symbol: "folder", usage: 0x08, modifiers: .command),
+            Chord(title: "Task Manager", label: "Task Manager, Control Shift Escape", symbol: "gauge.with.dots.needle.33percent",
                   usage: 0x29, modifiers: [.control, .shift]),
-            Chord(title: "Lock", label: "Lock the PC, Start L", symbol: "lock", usage: 0x0F, modifiers: .command),
+            Chord(title: "Lock", label: "Lock the PC, Windows key L", symbol: "lock", usage: 0x0F, modifiers: .command),
             Chord(title: "Close", label: "Close the window, Alt F4", symbol: "xmark.square", usage: 0x3D, modifiers: .option),
         ]
         }
@@ -142,12 +143,12 @@ enum HostKeys {
         case .windows: return chords(.windows)
         case .mac: return [
             search(.mac),
-            Chord(title: "Switch apps", label: "Switch apps, Command Tab", symbol: "rectangle.on.rectangle", usage: 0x2B, modifiers: .command),
+            Chord(title: "Switch Apps", label: "Switch apps, Command Tab", symbol: "rectangle.on.rectangle", usage: 0x2B, modifiers: .command),
             Chord(title: "Mission Control", label: "Mission Control, Control Up arrow", symbol: "square.grid.2x2", usage: 0x52, modifiers: .control),
-            Chord(title: "Force Quit", label: "Force Quit, Option Command Escape", symbol: "list.bullet.rectangle",
+            Chord(title: "Force Quit", label: "Force Quit, Option Command Escape", symbol: "xmark.octagon",
                   usage: 0x29, modifiers: [.option, .command]),
             Chord(title: "Close", label: "Close the window, Command W", symbol: "xmark.square", usage: 0x1A, modifiers: .command),
-            Chord(title: "Quit app", label: "Quit the app, Command Q", symbol: "power", usage: 0x14, modifiers: .command),
+            Chord(title: "Quit App", label: "Quit the app, Command Q", symbol: "power", usage: 0x14, modifiers: .command),
         ]
         }
     }
@@ -220,7 +221,7 @@ enum HostKeys {
 
     enum Copy {
         static let commandAsControlTitle = "Use ⌘ as Ctrl on PCs"
-        static let commandAsControlFootnote = "A keyboard's ⌘ works as Ctrl on a Windows PC, so ⌘C copies and ⌘V pastes."
+        static let commandAsControlFootnote = "A keyboard's ⌘ works as Ctrl on a Windows PC, so ⌘C copies and ⌘V pastes. For the Windows key, use Win in the key row."
         /// The Shortcuts cap, on a PC.
         static let shortcuts = "Shortcuts"
         static let shortcutsLabel = "PC shortcuts"

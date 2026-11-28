@@ -70,17 +70,17 @@ enum PairingProblem: Equatable {
         case .address: return "That doesn’t look like an address. Try 100.101.102.103 or mac.example.net."
         case .zone: return "Remove the part after %: it only works on this network."
         case .codeLength: return "A code has 12 digits."
-        case .codeTypo: return "That code has a typo. Check it against your Mac."
+        case .codeTypo: return "That code has a typo. Check it against the one on your computer."
         case .wrongCode(let left):
             // A no-break space keeps the count with its word when the line wraps ("4 / tries left").
-            return "That code didn’t work. Check the code on your Mac. \(left)\u{00A0}tr\(left == 1 ? "y" : "ies") left."
-        case .notPairing(let mac): return "\(mac) isn’t pairing right now. On your Mac, choose Pair iPhone or iPad… first."
+            return "That code didn’t work. Check the code on your computer. \(left)\u{00A0}tr\(left == 1 ? "y" : "ies") left."
+        case .notPairing(let mac): return "\(mac) isn’t pairing right now. Open pairing in Sill on that computer first."
         case .stopped(let mac):
-            return "\(mac) stopped pairing after too many wrong codes. Choose Pair iPhone or iPad… on your Mac for a new code."
-        case .expired: return "This code expired. Choose Pair iPhone or iPad… on your Mac for a new one."
+            return "\(mac) stopped pairing after too many wrong codes. Open pairing again in Sill on that computer for a new code."
+        case .expired: return "That code expired. Open pairing again in Sill on your computer for a new one."
         case .proofFailed(let host):
-            return "Pairing didn’t finish: the Mac at \(host) couldn’t show it knows the code. Pair from the same network as your Mac, or scan the code instead."
-        case .nothingAnswered(let host): return "Nothing answered at \(host). Check the address, and that Sill is open on your Mac."
+            return "Pairing didn’t finish: \(host) couldn’t confirm the code. Try again on the same network as your computer, or scan the code instead."
+        case .nothingAnswered(let host): return "Nothing answered at \(host). Check the address, and that Sill is open on your computer."
         case .notSill(let host): return "Something answered at \(host), but it isn’t Sill, or its Sill is too old to pair."
         case .localNetwork(let host): return "To reach \(host), allow Local Network for Sill in Settings."
         case .notALink: return "That’s not a Sill code."
@@ -98,8 +98,10 @@ enum PairingProblem: Equatable {
 }
 
 extension StreamClient {
-    /// "iPhone" or "iPad", for copy about this device.
-    static var deviceWord: String { UIDevice.current.userInterfaceIdiom == .phone ? "iPhone" : "iPad" }
+    /// "iPhone" or "iPad", for copy about this device; "Mac" for the iPad app on a Mac (FORK EXTENSION).
+    static var deviceWord: String {
+        ProcessInfo.processInfo.isiOSAppOnMac ? "Mac" : UIDevice.current.userInterfaceIdiom == .phone ? "iPhone" : "iPad"
+    }
 
     /// DEBUG builds keep 127.0.0.1 for the simulator's tests against a host on this Mac.
     static var keepsLoopback: Bool {

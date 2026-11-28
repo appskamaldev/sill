@@ -139,6 +139,15 @@ check(!bare.contains("hostVersion") && !bare.contains("protocol"), "nil keys are
 let oldList = #"{"macName":"Mac mini","windows":[],"active":{"desktop":{}},"launchID":"L"}"#
 let decodedOld = Wire.decode(WindowList.self, from: Data(oldList.utf8))
 check(decodedOld != nil && decodedOld?.hostVersion == nil && decodedOld?.protocol == nil, "an older host's list decodes, both nil")
+// FORK EXTENSION (the audit's W4): a hello with `pcKeys` and a list with a `hostPlatform` no build knows both
+// decode, the unknown value kept as it came (HostKeys maps anything but "windows" to a Mac).
+let forkHello = Wire.decode(Hello.self, from: Data(#"{"appVersion":"1.2","protocol":1,"pcKeys":1}"#.utf8))
+check(forkHello?.pcKeys == 1 && forkHello?.appVersion == "1.2", "a hello with pcKeys decodes")
+check(Wire.decode(Hello.self, from: Data(#"{"pcKeys":7}"#.utf8))?.pcKeys == 7, "a later pcKeys generation decodes")
+check(!json(Hello(appVersion: "1.2", protocol: 1)).contains("pcKeys"), "a hello without pcKeys leaves the key out")
+let oddList = Wire.decode(WindowList.self, from: Data(#"{"macName":"Box","windows":[],"active":{"desktop":{}},"launchID":"L","hostPlatform":"linux"}"#.utf8))
+check(oddList != nil && oddList?.hostPlatform == "linux", "a list with an unknown hostPlatform decodes, the value kept")
+check(!bare.contains("hostPlatform"), "a Mac's list leaves hostPlatform out")
 check(StreamMessageKind.hello.rawValue == 23 && StreamMessageKind(rawValue: 23) == .hello, "kind 23 is hello")
 let helloMessage = StreamMessage(kind: .hello, timestamp: 1, isKeyframe: false, payload: Wire.encode(hello)).serialized()
 check(StreamMessage.parseHeader(helloMessage)?.kind == .hello, "the hello's header parses")

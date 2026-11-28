@@ -304,7 +304,7 @@ check("#309: another name not found: as before",
         == "This iPhone can’t look up home.example.net.")
 check("#309: no answer over Tailscale: the Mac's end, as before",
       RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: vpnC, vpnName: "Tailscale", device: "iPhone")
-        == "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac.")
+        == "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on it.")
 
 // #140: the launch, a pairing, a SIGKILL and the next launch with each Keychain and UserDefaults fault, in launch.swift.
 launchModel()

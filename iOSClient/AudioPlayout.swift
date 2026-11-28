@@ -341,12 +341,15 @@ struct AudioPlayout {
 
     /// A format message (kind 43, type 1). True for a new epoch (a new decoder); false for the epoch
     /// playing with the same cookie, as a move's new connection sends it again (rule 7): ignored.
+    /// The longest priming taken, 100 ms (Opus's lookahead is 6.5 ms, AAC-ELD's 10 to 20 ms).
+    static let maxPrimingFrames = 4800
+
     mutating func format(epoch: Int, framesPerPacket: Int, primingFrames: Int, cookie: Data) -> Bool {
         if self.epoch == epoch, self.cookie == cookie, self.framesPerPacket == framesPerPacket,
            self.primingFrames == primingFrames { return false }
         self.epoch = epoch
         self.framesPerPacket = max(1, framesPerPacket)
-        self.primingFrames = max(0, primingFrames)
+        self.primingFrames = min(max(0, primingFrames), Self.maxPrimingFrames)   // FORK EXTENSION: a host's Int.max would silence the epoch
         self.cookie = cookie
         // The new epoch starts clean (its first packet carries the flag); a packet in hand of the old
         // one fades out when that packet comes, since it does not follow it.

@@ -1036,8 +1036,8 @@ check(texts(words(.touch, L, features: with { $0.gestures = false })) == [T1, T2
 check(texts(words(.touch, F, device: "iPhone", features: allOff)) == [T1, T2, T3, T5], "the pinch row whatever the Mac")
 check(texts(words(.touch, P, mac: "Studio")).contains("New: Pinch to zoom the picture here, up to 5×. Zoomed in, two fingers move it, and one finger still taps, holds and drags on Studio."),
       "the Mac's name in the pinch row")
-check(words(.touch, L, mac: "").subtitle == "What you do here happens on your Mac." && words(.touch, P, mac: "").hint == "The picture of your Mac fills the top half of the screen.",
-      "the “your Mac” fallback")
+check(words(.touch, L, mac: "").subtitle == "What you do here happens on your computer." && words(.touch, P, mac: "").hint == "The picture of your computer fills the top half of the screen.",
+      "the “your computer” fallback")
 // Hold, Then Drag (TouchHold, PR #292): the hold's row follows this device's switch, on unless turned off (Noah,
 // 2026-11-20: the drag beside the right click, what a new person sees), off the right click alone, as before; the
 // same symbol and place, never "New:", read whole; nothing else on any card changes with it, in every layout, on
@@ -1127,8 +1127,8 @@ check(words(.sharing, L, voiceOver: true) == sharingL && words(.sharing, F, devi
       "the same words under VoiceOver")
 check(texts(words(.sharing, L, mac: "Studio")).contains("New: Copy on this iPad, then come back to Sill: Paste on Studio, on the note Sill shows then or in Settings, puts it where Studio’s cursor is."),
       "the Mac's name in Paste's row")
-check(texts(words(.sharing, L, mac: "")).contains("New: Copy on this iPad, then come back to Sill: Paste on your Mac, on the note Sill shows then or in Settings, puts it where your Mac’s cursor is."),
-      "the “your Mac” fallback in Paste's row")
+check(texts(words(.sharing, L, mac: "")).contains("New: Copy on this iPad, then come back to Sill: Paste on your computer, on the note Sill shows then or in Settings, puts it where your computer’s cursor is."),
+      "the “your computer” fallback in Paste's row")
 for f in everyFeatures {
     let s = words(.sharing, L, features: f)
     check(s.rows.contains { $0.symbol == "doc.on.clipboard" } == f.clipboard && s.rows.contains { $0.symbol == "doc.on.doc" } == f.clipboard

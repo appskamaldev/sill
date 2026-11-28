@@ -215,7 +215,7 @@ enum HomeGallery {
         case .removed:
             title = "\(mac) removed this \(device)"; line = "Pair again to use it."; action = .pairAgain
         case .revoked:
-            title = "\(mac) no longer accepts this \(device)"; line = "Pair it again from Sill\u{2019}s Settings on the Mac."
+            title = "\(mac) no longer accepts this \(device)"; line = "Pair again from this \(device)."
             action = .pairAgain
         case .wrongMac:
             title = "This isn\u{2019}t the \(mac) this \(device) paired with"
@@ -223,7 +223,7 @@ enum HomeGallery {
         case .newKey:
             title = "\(mac) has a new key since this \(device) paired"; line = "Pair again to use it."; action = .pairAgain
         case .remoteOff:
-            title = "\(mac) turned off Remote Access"; line = "Connect at home, or turn it on again in Sill on the Mac."
+            title = "\(mac) turned off Remote Access"; line = "Connect at home, or turn it on again in Sill on that computer."
             action = nil
         case .updateNeeded:
             title = "Update Sill on this \(device)"

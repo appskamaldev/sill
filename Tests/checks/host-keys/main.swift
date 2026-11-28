@@ -58,7 +58,7 @@ let mac = HostKeys.modifiers(.mac)
 check(mac.map(\.title) == ["ctrl", "opt", "cmd", "shift"], "a Mac's caps: \(mac.map(\.title))")
 check(mac.map(\.label) == ["Control", "Option", "Command", "Shift"], "a Mac's names")
 let pc = HostKeys.modifiers(.windows)
-check(pc.map(\.label) == ["Start", "Control", "Alt", "Shift"], "a PC's names: \(pc.map(\.label))")
+check(pc.map(\.label) == ["Windows key", "Control", "Alt", "Shift"], "a PC's names: \(pc.map(\.label))")
 check(pc.map(\.title) == [HostKeys.startTitle, "Ctrl", "Alt", "Shift"], "a PC's caps")
 check(!pc.contains { $0.title.contains("cmd") || $0.title.contains("opt") || $0.label.contains("Command") || $0.label.contains("Option") },
       "no Mac names on a PC's caps")
@@ -66,7 +66,7 @@ check(pc.map(\.usage) == [0xE3, 0xE0, 0xE2, 0xE1], "Win 0xE3, Ctrl 0xE0, Alt 0xE
 check(pc.map(\.flag) == [.command, .control, .option, .shift], "with command, control, option, shift")
 check(pc.map(\.flag.rawValue) == [1 << 20, 1 << 18, 1 << 19, 1 << 17], "the flags' bits")
 check(mac.map(\.usage) == [0xE0, 0xE2, 0xE3, 0xE1], "a Mac's keys unchanged")
-check(HostKeys.name(of: .command, on: .windows) == "Start" && HostKeys.name(of: .command, on: .mac) == "Command", "⌘'s name per host")
+check(HostKeys.name(of: .command, on: .windows) == "Windows key" && HostKeys.name(of: .command, on: .mac) == "Command", "⌘'s name per host")
 check(HostKeys.name(of: .option, on: .windows) == "Alt" && HostKeys.name(of: .option, on: .mac) == "Option", "⌥'s name per host")
 // Win then D, latched from the row: Win's own key around D.
 check(keys(KeyChord.press(0x07, with: .command)) == ["E3v10", "07v10", "07^10", "E3^0"], "Win+D from the latch")
@@ -82,7 +82,7 @@ check(HostKeys.deleteKey == 0x4C && HostKeys.winKey == 0xE3, "Del is forward del
 
 check(HostKeys.chords(.mac).isEmpty, "a Mac's row has no Shortcuts menu")
 let chords = HostKeys.chords(.windows)
-let expected: [(String, String)] = [("Search", "Win+S"), ("Switch apps", "Alt+Tab"), ("Show desktop", "Win+D"), ("Task view", "Win+Tab"),
+let expected: [(String, String)] = [("Search", "Win+S"), ("Switch Apps", "Alt+Tab"), ("Show Desktop", "Win+D"), ("Task View", "Win+Tab"),
                                     ("File Explorer", "Win+E"), ("Task Manager", "Ctrl+Shift+Esc"), ("Lock", "Win+L"), ("Close", "Alt+F4")]
 check(chords.map(\.title) == expected.map(\.0), "a PC's shortcuts: \(chords.map(\.title))")
 check(chords.map(HostKeys.keysText) == expected.map(\.1), "their keys: \(chords.map(HostKeys.keysText))")

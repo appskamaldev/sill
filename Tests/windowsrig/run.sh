@@ -12,7 +12,8 @@
 # Environment: RIG_NO_BUILD=1 (reuse the last build), RIG_WAIT=<s> (how long to wait for the result;
 # default 60, input 90), RIG_KEEP_BOOTED=1 (leave Sill-Duo booted: only for a run straight after),
 # RIG_HOST=<name|address> (window and cmd: the saved computer, default 100.90.47.26), RIG_INPUT=1 (window:
-# also send the Windows input sequence, which types into whatever streams).
+# also send the Windows input sequence, which types into whatever streams), RIG_ARGS='<-SillX v …>' (more
+# launch arguments, split on spaces, after the mode's: e.g. RIG_ARGS='-SillSettings 1' for the Settings panel).
 # Results: .build/windowsrig/results/<time>-<mode>/ (rig.log, console.out.log, console.err.log, *.png, summary.txt).
 # It takes the shared Xcode lock and always releases it; it makes Sill-Duo only when it is missing and
 # shuts it down at the end. It never touches any other simulator.
@@ -51,6 +52,8 @@ case "$mode" in
         args=(-SillAutoConnect "${RIG_HOST:-100.90.47.26}" -SillCommandWindow "$1" -SillCommandAction "$2") ;;
     *) usage ;;
 esac
+# shellcheck disable=SC2206
+[ -n "${RIG_ARGS:-}" ] && args+=(${RIG_ARGS})
 results="$work/results/$(date +%Y%m%d-%H%M%S)-$mode"
 mkdir -p "$results"
 
