@@ -19,12 +19,17 @@ use std::time::{Duration, Instant};
 const USAGE: &str = "usage: sill-view <command>
   pair ADDRESS CODE        pair with the computer at ADDRESS (host or host:port, port 7455 when
                            left out) by the 12-digit code its Sill shows
-  list                     the paired computers
+  pairlink URL [ADDRESS]   pair by a sill://pair link (its QR code), at the link's addresses or ADDRESS
+  list [--json]            the paired computers
   forget NAME              forget a paired computer (its name, Mac ID or the start of its key)
   connect NAME [ADDRESS]   open a window on that computer's Desktop
   testinput NAME [ADDRESS] a scripted input test sent over the session (no window, no input on this
                            PC): a pointer circle, a click at the centre, typing \"Hello from
                            Windows\", Command+A, Right arrow, three scrolls down and up
+  testclipboard NAME [ADDRESS]
+                           a clipboard test over the session only: subscribes, sends \"Sill
+                           clipboard test from Windows\", then waits 60 s for the host's copy of
+                           \"Sill clipboard test from Mac\" (its size and a match, never its text)
   probe NAME [ADDRESS] [SECONDS]
                            a session without a window: the Desktop, at 1280x800, for SECONDS (5);
                            prints what arrives
@@ -58,6 +63,26 @@ fn main() {
                 Ok(m) => println!("Paired with {} ({}).", m.name, m.mac_id),
                 Err(e) => fail(&format!("pairing failed: {e}")),
             }
+        }
+        Some("pairlink") if (2..=3).contains(&args.len()) => {
+            let address = args.get(2).map(|a| host_port(a).unwrap_or_else(|| fail("not an address")));
+            match rt.block_on(pair::with_link(&store, &args[1], address, &device_name(), "Windows PC")) {
+                Ok(m) => println!("Paired with {} ({}).", m.name, m.mac_id),
+                Err(e) => fail(&format!("pairing failed: {e}")),
+            }
+        }
+        Some("list") if args.get(1).map(String::as_str) == Some("--json") => {
+            let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
+            let rows: Vec<serde_json::Value> = all
+                .iter()
+                .map(|m| {
+                    serde_json::json!({
+                        "name": m.name, "macID": m.mac_id, "key": &m.fingerprint[..10],
+                        "address": m.addresses.first(), "pairedAt": m.paired_at
+                    })
+                })
+                .collect();
+            println!("{}", serde_json::Value::Array(rows));
         }
         Some("list") => {
             let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
@@ -94,6 +119,14 @@ fn main() {
                 args.get(2).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
             let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
             rt.block_on(test_input(&store, &mac, &host, port));
+        }
+        Some("testclipboard") if (2..=3).contains(&args.len()) => {
+            let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
+            let mac = macs::find(&all, &args[1]).unwrap_or_else(|e| fail(&e)).clone();
+            let address =
+                args.get(2).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
+            let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
+            rt.block_on(test_clipboard(&store, &mac, &host, port));
         }
         Some("probe") if (2..=4).contains(&args.len()) => {
             let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
@@ -251,4 +284,49 @@ async fn test_input(store: &sill_store::Store, mac: &macs::PairedMac, host: &str
     }
     println!("5. scrolls sent");
     pause(1000).await;
+}
+
+/// The clipboard test over the session only: nothing read from or written to this PC's clipboard.
+async fn test_clipboard(store: &sill_store::Store, mac: &macs::PairedMac, host: &str, port: u16) {
+    let mut s = session::open(store, mac, host, port, &device_name()).await.unwrap_or_else(|e| fail(&e));
+    println!("Connected to {} at {}.", mac.name, s.address);
+    let mut subscribed = false;
+    let end = Instant::now() + Duration::from_secs(65);
+    while Instant::now() < end {
+        match tokio::time::timeout(Duration::from_secs(1), s.events.recv()).await {
+            Ok(Some(session::Event::Message(m))) => match m.kind {
+                Kind::WindowList if !subscribed => {
+                    let takes = decode::<WindowList>(&m.payload).and_then(|l| l.clipboard).unwrap_or(0);
+                    if takes < 1 {
+                        fail("the host's list does not say clipboard 1 (Share Clipboard off on the host?)");
+                    }
+                    subscribed = true;
+                    let _ = s.out.send(session::message(Kind::Clipboard, b"{}".to_vec()));
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    let c = sill_wire::Clipboard {
+                        text: Some("Sill clipboard test from Windows".into()),
+                        ..Default::default()
+                    };
+                    let _ = s.out.send(session::message(Kind::Clipboard, encode(&c)));
+                    println!("Subscribed; sent the Windows text. Waiting up to 60 s for the host's copy…");
+                }
+                Kind::Clipboard => {
+                    let text = decode::<sill_wire::Clipboard>(&m.payload).and_then(|c| c.text).unwrap_or_default();
+                    let matches = text == "Sill clipboard test from Mac";
+                    println!(
+                        "The host's copy: {} bytes; matches the expected text: {}",
+                        text.len(),
+                        if matches { "yes" } else { "no" }
+                    );
+                    if matches {
+                        return;
+                    }
+                }
+                _ => {}
+            },
+            Ok(Some(session::Event::Closed(why))) => fail(&why),
+            _ => {}
+        }
+    }
+    println!("No matching copy from the host in 60 s.");
 }

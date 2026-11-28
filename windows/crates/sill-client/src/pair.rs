@@ -4,7 +4,7 @@
 //! proof_D out, kind 20 back with proof_M, checked, then the host is remembered with its pin.
 
 use crate::macs::{self, PairedMac};
-use sill_pairing::{base64url, code, proof, spki, PAIRING_ALPN};
+use sill_pairing::{base64url, code, proof, spki, PairLink, PAIRING_ALPN};
 use sill_store::Store;
 use sill_wire::{decode, encode, FrameReader, Kind, Limits, Message, PairRequest, PairResult};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -45,10 +45,71 @@ pub async fn with_code(
         .await
         .map_err(|e| e.to_string())?
         .ok_or("the code key could not be derived")?;
+    exchange(store, &mut tls, &key, PairRequest::CODE, device_fp, mac_fp, host, port, name, model).await
+}
+
+/// Pairs by a `sill://pair` link (the QR code's path): the host's key pinned to the link's `k`,
+/// the link's secret as the proofs' key; the link's addresses tried in order (or `address`).
+pub async fn with_link(
+    store: &Store,
+    url: &str,
+    address: Option<(String, u16)>,
+    name: &str,
+    model: &str,
+) -> Result<PairedMac, String> {
+    let link = PairLink::parse(url).map_err(|e| format!("not a Sill pairing link ({e:?})"))?;
+    let pin: [u8; 32] = link.fingerprint.clone().try_into().map_err(|_| "the link's key is malformed")?;
+    let identity = store.identity().map_err(|e| format!("this device's key: {e}"))?;
+    let device_fp = identity.fingerprint();
+    let targets: Vec<(String, u16)> = match address {
+        Some(a) => vec![a],
+        None => link.addresses.iter().map(|a| (a.host.clone(), a.port.unwrap_or(link.port))).collect(),
+    };
+    if targets.is_empty() {
+        return Err("the link names no address: type the computer's address".into());
+    }
+    let mut last = String::new();
+    for (host, port) in targets {
+        match crate::tls::connect(&identity, &host, port, PAIRING_ALPN, Some(pin)).await {
+            Ok((mut tls, mac_fp)) => {
+                return exchange(
+                    store,
+                    &mut tls,
+                    &link.secret,
+                    PairRequest::QR,
+                    device_fp,
+                    mac_fp,
+                    &host,
+                    port,
+                    name,
+                    model,
+                )
+                .await;
+            }
+            Err(e) => last = format!("{host}:{port}: {e}"),
+        }
+    }
+    Err(last)
+}
+
+/// Kind 19 with proof_D out, kind 20 back: proof_M and the Mac ID checked, the host remembered.
+#[allow(clippy::too_many_arguments)]
+async fn exchange<S: AsyncReadExt + AsyncWriteExt + Unpin>(
+    store: &Store,
+    tls: &mut S,
+    key: &[u8],
+    method: &str,
+    device_fp: [u8; 32],
+    mac_fp: [u8; 32],
+    host: &str,
+    port: u16,
+    name: &str,
+    model: &str,
+) -> Result<PairedMac, String> {
     let req = PairRequest {
         v: PairRequest::VERSION,
-        method: PairRequest::CODE.into(),
-        proof: base64url::encode(&proof::device_proof(&key, &device_fp, &mac_fp)),
+        method: method.into(),
+        proof: base64url::encode(&proof::device_proof(key, &device_fp, &mac_fp)),
         name: name.into(),
         model: Some(model.into()),
         cable: None,
@@ -56,7 +117,7 @@ pub async fn with_code(
     let msg = Message::new(Kind::PairRequest, sill_net::wall_clock(), false, encode(&req)).serialized();
     tls.write_all(&msg).await.map_err(|e| crate::tls::describe(&e))?;
     tls.flush().await.map_err(|e| e.to_string())?;
-    let reply = read_one(&mut tls, 15).await?;
+    let reply = read_one(tls, 15).await?;
     if reply.kind != Kind::PairResult {
         return Err(format!("the host answered kind {}, not a pairing result", reply.kind.as_u8()));
     }
@@ -65,7 +126,7 @@ pub async fn with_code(
         return Err(refusal_words(&r));
     }
     let proof_m = r.proof.as_deref().and_then(base64url::decode).ok_or("the host sent no proof")?;
-    if !proof::is_valid_mac_proof(&proof_m, &key, &mac_fp, &device_fp) {
+    if !proof::is_valid_mac_proof(&proof_m, key, &mac_fp, &device_fp) {
         return Err("the host's proof does not check: not the computer that showed this code".into());
     }
     let mac_id = spki::mac_id(&mac_fp);
