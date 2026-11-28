@@ -3,6 +3,8 @@
 //! and `probe` runs a session without a window (what arrives, for tests).
 
 #[cfg(windows)]
+mod clipboard;
+#[cfg(windows)]
 mod input;
 #[cfg(windows)]
 mod video;
@@ -20,6 +22,9 @@ const USAGE: &str = "usage: sill-view <command>
   list                     the paired computers
   forget NAME              forget a paired computer (its name, Mac ID or the start of its key)
   connect NAME [ADDRESS]   open a window on that computer's Desktop
+  testinput NAME [ADDRESS] a scripted input test sent over the session (no window, no input on this
+                           PC): a pointer circle, a click at the centre, typing \"Hello from
+                           Windows\", Command+A, Right arrow, three scrolls down and up
   probe NAME [ADDRESS] [SECONDS]
                            a session without a window: the Desktop, at 1280x800, for SECONDS (5);
                            prints what arrives
@@ -81,6 +86,14 @@ fn main() {
             if let Err(e) = window::run(store, mac, host, port, device_name()) {
                 fail(&e);
             }
+        }
+        Some("testinput") if (2..=3).contains(&args.len()) => {
+            let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
+            let mac = macs::find(&all, &args[1]).unwrap_or_else(|e| fail(&e)).clone();
+            let address =
+                args.get(2).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
+            let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
+            rt.block_on(test_input(&store, &mac, &host, port));
         }
         Some("probe") if (2..=4).contains(&args.len()) => {
             let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
@@ -150,4 +163,92 @@ async fn probe(store: &sill_store::Store, mac: &macs::PairedMac, host: &str, por
         bytes / 1000,
         f64::from(frames) / t
     );
+}
+
+/// The agreed harmless input test, as kind 8 messages straight over the session: nothing is
+/// injected on this PC. Waits for the first picture, then: a pointer circle around the centre, a
+/// click at the centre, "Hello from Windows", Command+A, Right arrow, three scrolls down and three
+/// up at the centre.
+async fn test_input(store: &sill_store::Store, mac: &macs::PairedMac, host: &str, port: u16) {
+    use sill_client::keys::{ascii, COMMAND, LEFT_GUI, LEFT_SHIFT, SHIFT};
+    use sill_wire::{InputEvent, PointerAction};
+    let mut s = session::open(store, mac, host, port, &device_name()).await.unwrap_or_else(|e| fail(&e));
+    println!("Connected to {} at {}.", mac.name, s.address);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut selected = false;
+    let mut pictured = false;
+    while !pictured && Instant::now() < deadline {
+        match tokio::time::timeout(Duration::from_secs(1), s.events.recv()).await {
+            Ok(Some(session::Event::Message(m))) => match m.kind {
+                Kind::WindowList if !selected => {
+                    selected = true;
+                    let _ = s.out.send(session::message(Kind::SelectSource, encode(&StreamSource::Desktop)));
+                    let v = Viewport { width: 1280.0, height: 800.0, scale: None, local_cursor: None, fps: Some(30) };
+                    let _ = s.out.send(session::message(Kind::Viewport, encode(&v)));
+                }
+                Kind::Frame => pictured = true,
+                _ => {}
+            },
+            Ok(Some(session::Event::Closed(why))) => fail(&why),
+            _ => {}
+        }
+    }
+    if !pictured {
+        fail("no picture within 10 s; nothing sent");
+    }
+    let out = s.out.clone();
+    let send = |ev: InputEvent| {
+        let _ = out.send(session::message(Kind::Input, encode(&ev)));
+    };
+    let pause = |ms: u64| tokio::time::sleep(Duration::from_millis(ms));
+    // 1. A slow circle around the centre.
+    for a in (0..=360).step_by(10) {
+        let r = f64::from(a).to_radians();
+        send(InputEvent::Pointer { action: PointerAction::Move, x: 0.5 + 0.15 * r.cos(), y: 0.5 + 0.15 * r.sin() });
+        pause(40).await;
+    }
+    println!("1. pointer circle sent");
+    // 2. One click at the centre.
+    send(InputEvent::Pointer { action: PointerAction::Move, x: 0.5, y: 0.5 });
+    pause(200).await;
+    send(InputEvent::Pointer { action: PointerAction::LeftDown, x: 0.5, y: 0.5 });
+    pause(80).await;
+    send(InputEvent::Pointer { action: PointerAction::LeftUp, x: 0.5, y: 0.5 });
+    pause(500).await;
+    println!("2. click at the centre sent");
+    // 3. Typing.
+    for c in "Hello from Windows".chars() {
+        let Some((usage, shift)) = ascii(c) else { continue };
+        let flags = if shift { SHIFT } else { 0 };
+        if shift {
+            send(InputEvent::Key { hid_usage: LEFT_SHIFT, down: true, modifiers: SHIFT });
+        }
+        send(InputEvent::Key { hid_usage: usage, down: true, modifiers: flags });
+        pause(30).await;
+        send(InputEvent::Key { hid_usage: usage, down: false, modifiers: flags });
+        if shift {
+            send(InputEvent::Key { hid_usage: LEFT_SHIFT, down: false, modifiers: 0 });
+        }
+        pause(40).await;
+    }
+    pause(300).await;
+    println!("3. \"Hello from Windows\" sent");
+    // 4. Command+A, then Right arrow.
+    send(InputEvent::Key { hid_usage: LEFT_GUI, down: true, modifiers: COMMAND });
+    send(InputEvent::Key { hid_usage: 0x04, down: true, modifiers: COMMAND });
+    pause(60).await;
+    send(InputEvent::Key { hid_usage: 0x04, down: false, modifiers: COMMAND });
+    send(InputEvent::Key { hid_usage: LEFT_GUI, down: false, modifiers: 0 });
+    pause(400).await;
+    send(InputEvent::Key { hid_usage: 0x4F, down: true, modifiers: 0 });
+    send(InputEvent::Key { hid_usage: 0x4F, down: false, modifiers: 0 });
+    pause(300).await;
+    println!("4. Command+A, Right arrow sent");
+    // 5. Three scrolls down, three up, at the centre.
+    for dy in [-0.05, -0.05, -0.05, 0.05, 0.05, 0.05] {
+        send(InputEvent::Scroll { x: 0.5, y: 0.5, dx: 0.0, dy });
+        pause(150).await;
+    }
+    println!("5. scrolls sent");
+    pause(1000).await;
 }

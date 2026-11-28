@@ -92,6 +92,27 @@ impl Keyboard {
     }
 }
 
+/// The HID usage for a printable ASCII character on a US layout, and whether Shift goes with it
+/// (for scripted typing; a person's keys come as keys).
+pub fn ascii(c: char) -> Option<(u16, bool)> {
+    let u = |v: u16| Some((v, false));
+    let s = |v: u16| Some((v, true));
+    match c {
+        'a'..='z' => u(0x04 + (c as u16 - 'a' as u16)),
+        'A'..='Z' => s(0x04 + (c as u16 - 'A' as u16)),
+        '1'..='9' => u(0x1E + (c as u16 - '1' as u16)),
+        '0' => u(0x27),
+        ' ' => u(0x2C),
+        '\n' => u(0x28),
+        '.' => u(0x37),
+        ',' => u(0x36),
+        '-' => u(0x2D),
+        '!' => s(0x1E),
+        '?' => s(0x38),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,6 +149,15 @@ mod tests {
         assert!(ups.iter().all(|(_, down, _)| !down));
         assert_eq!(k.flags(), 0);
         assert!(k.release_all().is_empty());
+    }
+
+    #[test]
+    fn ascii_letters_digits_and_shift() {
+        assert_eq!(ascii('a'), Some((0x04, false)));
+        assert_eq!(ascii('H'), Some((0x0B, true)));
+        assert_eq!(ascii('0'), Some((0x27, false)));
+        assert_eq!(ascii(' '), Some((0x2C, false)));
+        assert_eq!(ascii('é'), None);
     }
 
     #[test]

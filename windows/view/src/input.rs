@@ -211,7 +211,16 @@ unsafe extern "system" fn keyboard_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LR
                 let mut i = m.lock().unwrap();
                 if i.captured {
                     let extended = k.flags.0 & LLKHF_EXTENDED.0 != 0;
-                    let usage = i.reverse.get(&(k.scanCode as u16, extended)).copied();
+                    // Some programs inject a key with no scan code: Windows' own for its virtual key.
+                    let scan = if k.scanCode != 0 {
+                        k.scanCode
+                    } else {
+                        windows::Win32::UI::Input::KeyboardAndMouse::MapVirtualKeyW(
+                            k.vkCode,
+                            windows::Win32::UI::Input::KeyboardAndMouse::MAPVK_VK_TO_VSC,
+                        )
+                    };
+                    let usage = i.reverse.get(&(scan as u16, extended)).copied();
                     if let Some(u) = usage {
                         if let Some((usage, down, modifiers)) = i.keyboard.key(u, down) {
                             drop(i);

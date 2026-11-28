@@ -90,6 +90,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             DefWindowProcW(hwnd, msg, wp, lp)
         }
+        WM_CLIPBOARDUPDATE => {
+            if let Some(json) = crate::clipboard::changed() {
+                tracing::debug!("Clipboard: this PC's copy to the host ({} bytes of JSON).", json.len());
+                send(Kind::Clipboard, json);
+            }
+            LRESULT(0)
+        }
         WM_EXITSIZEMOVE => {
             if let Some(s) = shared {
                 let (w, h) = (s.client.0.load(Ordering::Relaxed), s.client.1.load(Ordering::Relaxed));
@@ -138,6 +145,7 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
     let _ = SHARED.set(shared.clone());
     let hwnd = unsafe { create_window(&format!("{}{}", shared.title, crate::input::title_suffix(true)))? };
     crate::input::install(hwnd, send);
+    crate::clipboard::install(hwnd);
 
     // The video thread.
     let (vtx, vrx) = mpsc::channel::<ToVideo>();
@@ -178,8 +186,27 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
                             Kind::Frame => {
                                 let _ = vtx.send(ToVideo::Frame { au: m.payload, keyframe: m.is_keyframe });
                             }
+                            Kind::Clipboard => {
+                                if let Some(text) = decode::<sill_wire::Clipboard>(&m.payload).and_then(|c| c.text) {
+                                    if crate::clipboard::set(&text) {
+                                        tracing::debug!(
+                                            "Clipboard: the host's copy on this PC ({} bytes).",
+                                            text.len()
+                                        );
+                                    }
+                                }
+                            }
                             Kind::WindowList => {
-                                if !picked && decode::<WindowList>(&m.payload).is_some() {
+                                let list = decode::<WindowList>(&m.payload);
+                                if std::env::var_os("SILL_VIEW_NO_CLIPBOARD").is_none()
+                                    && list.as_ref().and_then(|l| l.clipboard).unwrap_or(0) >= 1
+                                    && crate::clipboard::start_sharing()
+                                {
+                                    // Subscribed: the host's copies come from now on.
+                                    let _ = sess.out.send(session::message(Kind::Clipboard, b"{}".to_vec()));
+                                    tracing::info!("Clipboard shared with {name}.");
+                                }
+                                if !picked && list.is_some() {
                                     picked = true;
                                     let (w, h) =
                                         (s3.client.0.load(Ordering::Relaxed), s3.client.1.load(Ordering::Relaxed));
