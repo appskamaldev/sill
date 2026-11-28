@@ -122,7 +122,7 @@ struct AddMacCard: View {
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Text(typed ? "Type the address and code that Sill shows on your Mac or PC."
-                       : "On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this \(device) at the code. On a PC, enter the code instead.")
+                       : "Show Sill’s pairing code on your computer (on a Mac, choose Pair iPhone or iPad… in the Sill menu; on a PC, open Pair), then point this \(device) at it.")
                 .font(.subheadline)
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)

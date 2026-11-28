@@ -55,8 +55,9 @@ struct ClipboardChip: View {
                 Image(systemName: "xmark")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.muted)
-                    .frame(width: 32, height: 32)
-                    .contentShape(Rectangle().inset(by: -6))   // a 44 pt target around the 32 pt look
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .padding(-6)   // a 44 × 44 pt target that takes the 32 pt place of the look, so the chip keeps its height
             }
             .buttonStyle(.plain)
             .accessibilityLabel(ClipboardPolicy.Copy.dismiss)

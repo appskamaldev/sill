@@ -1115,7 +1115,7 @@ enum DiscoveryPolicy {
 
     /// The status line after a tap that dialed nothing because the Mac's Sill is too old.
     static func updateSillStatus(mac: String) -> String {
-        "\(mac) runs an older Sill. Update Sill on the Mac to connect."
+        "\(mac) runs an older Sill. Update Sill on it to connect."
     }
 
     /// Whether this device's connection runs over the USB cable to the Mac, as this device sees it

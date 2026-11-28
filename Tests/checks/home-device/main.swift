@@ -91,8 +91,8 @@ check("hint: Update Sill: \"Mac mini’s Sill is too old for this iPad.\" (a typ
 check("hint: a method row keeps today's (Direct: \"Connects without a shared Wi‑Fi network\", else none)",
       W.method(.direct).hint(name: mini, device: "iPad", direct: true) == "Connects without a shared Wi\u{2011}Fi network"
       && W.method(.wifi).hint(name: mini, device: "iPad", direct: false) == "")
-check("status: \"Mac mini runs an older Sill. Update Sill on the Mac to connect.\"",
-      P.updateSillStatus(mac: mini) == "Mac mini runs an older Sill. Update Sill on the Mac to connect.")
+check("status: \"Mac mini runs an older Sill. Update Sill on it to connect.\"",
+      P.updateSillStatus(mac: mini) == "Mac mini runs an older Sill. Update Sill on it to connect.")
 
 // MARK: §7.4, every combination against the table
 
