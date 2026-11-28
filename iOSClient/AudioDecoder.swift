@@ -4,7 +4,8 @@ import CoreAudio   // UnsafeMutableAudioBufferListPointer, which AudioToolbox br
 #endif
 import Foundation
 
-/// The Mac's sound, decoded (docs/audio-plan.md §7.3): AAC-ELD packets in, 48 kHz stereo Float32 out,
+/// The Mac's sound, decoded (docs/audio-plan.md §7.3): AAC-ELD packets (or Opus, a FORK EXTENSION for
+/// a Windows host) in, 48 kHz stereo Float32 out,
 /// a buffer per channel (the format AVAudioPlayerNode plays), one packet at a time. AudioToolbox
 /// only, so the host's `audio-codec` check and the harness's device (Scripts/audiocheck.swift) compile
 /// it as it is; it knows nothing of the wire (the caller reads the format message's codec, packet
@@ -24,8 +25,11 @@ final class AudioDecoder {
         var description: String { "\(step) failed (\(status))" }
     }
 
-    /// The codecs this decoder plays, as the wire names them (StreamProtocol's AudioCodec.aacELD).
-    static let codecs = ["aac-eld"]
+    /// The codecs this decoder plays, as the wire names them (StreamProtocol's AudioCodec.aacELD, and
+    /// AudioCodec.opus: FORK EXTENSION).
+    static let codecs = ["aac-eld", "opus"]
+    /// The packet sizes Opus is played at: 5, 10 and 20 ms.
+    static let opusFramesPerPacket = [240, 480, 960]
     static let sampleRate = 48_000.0
     static let channels = 2
 
@@ -37,17 +41,20 @@ final class AudioDecoder {
     private let left: UnsafeMutablePointer<Float>
     private let right: UnsafeMutablePointer<Float>
 
-    /// A decoder for AAC-ELD at 48 kHz stereo, `framesPerPacket` frames a packet, with the encoder's
-    /// magic cookie (its AudioSpecificConfig).
-    init(framesPerPacket: Int, cookie: Data) throws {
+    /// A decoder for `codec` (one of `codecs`) at 48 kHz stereo, `framesPerPacket` frames a packet,
+    /// with the encoder's magic cookie (AAC-ELD: its AudioSpecificConfig; Opus: none).
+    init(codec: String = "aac-eld", framesPerPacket: Int, cookie: Data) throws {
         guard (1...8192).contains(framesPerPacket) else { throw Failure(status: -50, step: "the packet size") }
+        let opus = codec == "opus"
+        guard opus || codec == "aac-eld" else { throw Failure(status: -50, step: "the codec") }
+        if opus, !Self.opusFramesPerPacket.contains(framesPerPacket) { throw Failure(status: -50, step: "Opus's packet size") }
         var input = AudioStreamBasicDescription()
-        input.mFormatID = kAudioFormatMPEG4AAC_ELD
+        input.mFormatID = opus ? kAudioFormatOpus : kAudioFormatMPEG4AAC_ELD
         input.mSampleRate = Self.sampleRate
         input.mChannelsPerFrame = UInt32(Self.channels)
         var size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
         var status = AudioFormatGetProperty(kAudioFormatProperty_FormatInfo, 0, nil, &size, &input)
-        guard status == noErr else { throw Failure(status: status, step: "AAC-ELD's format") }
+        guard status == noErr else { throw Failure(status: status, step: opus ? "Opus's format" : "AAC-ELD's format") }
         input.mFramesPerPacket = UInt32(framesPerPacket)
         var output = AudioStreamBasicDescription(mSampleRate: Self.sampleRate, mFormatID: kAudioFormatLinearPCM,
                                                  mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked | kAudioFormatFlagIsNonInterleaved,
@@ -61,6 +68,14 @@ final class AudioDecoder {
                 AudioConverterSetProperty(converter, kAudioConverterDecompressionMagicCookie, UInt32(cookie.count), $0.baseAddress!)
             }
             guard status == noErr else { AudioConverterDispose(converter); throw Failure(status: status, step: "the magic cookie") }
+        }
+        if opus {
+            // Apple's Opus decoder trims 120 leading frames of its own on a fresh or reset converter,
+            // which would shift every packet after the first. None here: the first packet decodes
+            // whole, and the device drops the format's `primingFrames` (the encoder's lookahead).
+            var prime = AudioConverterPrimeInfo(leadingFrames: 0, trailingFrames: 0)
+            status = AudioConverterSetProperty(converter, kAudioConverterPrimeInfo, UInt32(MemoryLayout<AudioConverterPrimeInfo>.size), &prime)
+            guard status == noErr else { AudioConverterDispose(converter); throw Failure(status: status, step: "Opus's priming") }
         }
         self.converter = converter
         self.framesPerPacket = framesPerPacket

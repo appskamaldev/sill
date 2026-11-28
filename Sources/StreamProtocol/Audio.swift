@@ -22,10 +22,16 @@ public enum AudioCodec {
     /// AAC-ELD (AudioToolbox's kAudioFormatMPEG4AAC_ELD): 48 kHz stereo, 480 or 512 frames a packet
     /// (10 or 10.7 ms), 128 kbps. The only codec in this step.
     public static let aacELD = "aac-eld"
-    /// What this host makes, best first.
+    /// FORK EXTENSION (appskamaldev/sill, not upstream): Opus (AudioToolbox's kAudioFormatOpus), from a
+    /// Windows host: 48 kHz stereo, 480 frames a packet (10 ms; 240 and 960 are played too), one Opus
+    /// packet each, no cookie, `primingFrames` the encoder's lookahead. A Mac host makes only AAC-ELD,
+    /// so `choose` passes over it and picks "aac-eld" as before.
+    public static let opus = "opus"
+    /// What this host makes, best first. A Mac host: AAC-ELD only (never Opus).
     public static let hostMakes = [aacELD]
-    /// What a device that plays the Mac's sound lists in its hello, best first.
-    public static let devicePlays = [aacELD]
+    /// What a device that plays the Mac's sound lists in its hello, best first. FORK EXTENSION: "opus"
+    /// first, for a Windows host; upstream devices list ["aac-eld"].
+    public static let devicePlays = [opus, aacELD]
 
     /// The codec a host sends a device: the first of the device's list (best first) that the host
     /// makes. Nil for no list (a device that plays no sound, every device before 2026-09-27) and for
@@ -41,23 +47,24 @@ public enum AudioCodec {
 /// coming on, the capture starting again). JSON; every field optional (HostSettings.swift's rules), so
 /// `{}` decodes and a reader of a later host skips the keys it does not know.
 public struct AudioFormat: Codable, Hashable, Sendable {
-    /// `AudioCodec.aacELD` in this step. A device that does not play it ignores the sound.
+    /// `AudioCodec.aacELD` from a Mac host; `AudioCodec.opus` from a Windows host (FORK EXTENSION). A
+    /// device that does not play it ignores the sound.
     public var codec: String?
     /// 48000.
     public var sampleRate: Int?
     /// 2.
     public var channels: Int?
-    /// 480 or 512: the frames each packet decodes to.
+    /// 480 or 512: the frames each packet decodes to (Opus: 480, or 240 or 960).
     public var framesPerPacket: Int?
     /// 240 or 256: the decoded frames a new segment starts with that are the codec's own, before its
-    /// first captured frame (the device drops them).
+    /// first captured frame (the device drops them). Opus: the encoder's lookahead (libopus: 312).
     public var primingFrames: Int?
     /// The encoder's target in bits per second, 128000 (display only).
     public var bitrate: Int?
     /// The epoch of the packets this format belongs to (`AudioPackets.epoch`: 0 to 65535, wrapping).
     public var epoch: Int?
     /// The codec's magic cookie (AAC-ELD: its AudioSpecificConfig), which the device's decoder needs.
-    /// Base64 in the JSON.
+    /// Base64 in the JSON. Opus: none.
     public var cookie: Data?
     /// What the sound is of, display only: "app" (then `app` names it), "desktop" or "test". A string,
     /// never an enum.
