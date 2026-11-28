@@ -41,6 +41,9 @@ resize → pipeline restart), window commands, cursor shape + remote pointer, ke
 Multiple monitors (kind 47), clipboard, gestures, audio (after R5 decision), home/away + adaptive
 bitrate, automatic reconnection hardening, lock/off-console states, privacy mode, unattended
 (SYSTEM helper on secure desktop, opt-in), virtual display investigation (IddCx).
+Done in Phase 5: the oneVPL encoder (ADR-9), the capture helper process (ADR-10). Possible next for
+idle memory: the session catalog's icons and thumbnails (about 50 MB after a first session) in a
+helper too.
 
 ## Phase 5 — Optimisation and distribution
 Profiling per vendor (Intel/AMD/NVIDIA), direct NVENC/AMF/QSV if MF falls short, 24 h soak,

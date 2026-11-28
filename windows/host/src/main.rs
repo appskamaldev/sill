@@ -19,7 +19,11 @@ mod desktop;
 #[cfg(windows)]
 mod displays;
 #[cfg(windows)]
+mod helper;
+#[cfg(windows)]
 mod input;
+#[cfg(windows)]
+mod pipeline;
 #[cfg(windows)]
 mod pointer;
 #[cfg(windows)]
@@ -210,6 +214,11 @@ fn default_name() -> String {
 }
 
 fn main() {
+    // The capture helper (`helper`): a child of the host, nothing else.
+    #[cfg(windows)]
+    if std::env::args().nth(1).as_deref() == Some(helper::FLAG) {
+        std::process::exit(helper::run());
+    }
     #[cfg(windows)]
     shell::attach_console();
     let args = match parse(std::env::args().skip(1)) {
