@@ -3,6 +3,7 @@
 //! the Windows-only pieces (Bonjour, DPAPI) live in `sill-platform`.
 
 pub mod apps;
+pub mod audio;
 pub mod bind;
 pub mod cert;
 pub mod clipboard;

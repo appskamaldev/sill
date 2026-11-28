@@ -265,7 +265,9 @@ are refused as IPv4, not taken as names). `sill-pairing` ports these exactly.
 
 `HostSettingsState` required fields: `settings{maxFPS,bitrate,captureScale,prioritizeSpeed,virtualDisplay}`,
 `persistent`, `virtualDisplayAvailable`, `softwareEncoder`. MVP sends fixed values with
-`virtualDisplayAvailable:false` and omits `directWireless`, `sendAudio`, `away`, `link`.
+`virtualDisplayAvailable:false` and omits `directWireless`, `away`, `link`. `sendAudio` (off by
+default) goes only to a session whose hello lists a codec this host makes (Opus, §12), with
+`audioNote` when the capture fails.
 Types (`HostSettings.swift`): `maxFPS`, `bitrate` Int; `captureScale` Double; the three flags Bool;
 `settings.directWireless` and `settings.sendAudio` optional Bools. The MVP form
 `{"settings":{"maxFPS":60,"bitrate":15000000,"captureScale":1,"prioritizeSpeed":true,"virtualDisplay":false},"persistent":false,"virtualDisplayAvailable":false,"softwareEncoder":false}`
@@ -340,3 +342,13 @@ written by hand (the Swift generator does not know these fields).
   example an iPad keyboard's ⌘ sent as Ctrl, a client preference).
 - Ctrl+Alt+Del is the secure attention sequence and cannot be injected with `SendInput`; the client
   offers Ctrl+Shift+Esc (Task Manager) instead, and the host does not call `SendSAS` (risk R6).
+- **Opus audio (kind 43, Kamal 2026-11-28; Sill Dev only):** the client's `Hello.audio` lists
+  `["opus","aac-eld"]`, best first; a host picks the first it makes (upstream `AudioCodec.choose`),
+  so this host picks `"opus"` and a Mac host `"aac-eld"`, unchanged. The App Store app lists only
+  `"aac-eld"` and gets no kind 43 from this host, nor `sendAudio` in its settings (its switch stays
+  disabled, as for a host without sound). Type 1 `AudioFormat`: `codec "opus"`, `sampleRate 48000`,
+  `channels 2`, `framesPerPacket 480` (10 ms; a client also plays 240 and 960), `primingFrames` =
+  the encoder's `OPUS_GET_LOOKAHEAD` (120 in the low-delay mode), `bitrate 128000`, `epoch`, no
+  `cookie`, `source "desktop"`. Type 2: upstream's layout unchanged, one raw Opus packet (no Ogg)
+  per message, flags bit 0 on a segment's first packet, header time stamp the wall clock of the
+  packet's first decoded sample. Within upstream's caps (format ≤ 4 KB, packets ≤ 16 KB).

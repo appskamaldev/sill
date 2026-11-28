@@ -143,6 +143,8 @@ pub fn header(kind: Kind, timestamp: f64, keyframe: bool, len: usize) -> [u8; HE
 /// What a session's writer sends.
 pub enum Out {
     Control(Vec<u8>),
+    /// Kind 43: counted until written (`Sender::send_audio`'s cap), never in flight.
+    Audio(Vec<u8>),
     /// Kind 1: counted in flight until written.
     Frame {
         header: [u8; HEADER_LENGTH],
@@ -426,7 +428,7 @@ mod tests {
         let mut got = Vec::new();
         while let Ok(o) = rx.try_recv() {
             got.push(match o {
-                Out::Control(b) => (b[0], false),
+                Out::Control(b) | Out::Audio(b) => (b[0], false),
                 Out::Frame { header, .. } => (header[0], header[9] == 1),
             });
         }
@@ -527,7 +529,7 @@ mod tests {
         let mut stamps = Vec::new();
         while let Ok(o) = rx.try_recv() {
             let h = match o {
-                Out::Control(b) => b[..HEADER_LENGTH].to_vec(),
+                Out::Control(b) | Out::Audio(b) => b[..HEADER_LENGTH].to_vec(),
                 Out::Frame { header, .. } => header.to_vec(),
             };
             stamps.push(f64::from_bits(u64::from_be_bytes(h[1..9].try_into().unwrap())));

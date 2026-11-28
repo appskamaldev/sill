@@ -136,6 +136,8 @@ pub struct Host {
     /// Who moves the PC's pointer (kind 26): sessions note their input here, the host binary's
     /// sampler reads the pointer.
     pub pointer: Mutex<crate::pointer::PointerControl>,
+    /// The PC's sound (kind 43): who plays it, the epoch's format and its packets.
+    pub audio: crate::audio::AudioHub,
     /// The clipboard (kind 32): its board (set once by the host binary) and the subscribers.
     pub clipboard: crate::clipboard::ClipboardHub,
     /// The pointer's last sample over the source (set by the host binary); `None` while nothing
@@ -218,6 +220,7 @@ impl Host {
             cursor: watch::channel(None).0,
             pointer: Mutex::new(Default::default()),
             clipboard: Default::default(),
+            audio: Default::default(),
             pointer_reading: watch::channel(None).0,
             live: Mutex::new(HashMap::new()),
             paused: std::sync::atomic::AtomicBool::new(false),

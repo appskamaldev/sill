@@ -137,6 +137,16 @@ Added in Phase 2 (tray, control pipe, the Sill app):
 The app adds no other NuGet package: JSON is System.Text.Json (source-generated), the pipe is
 `System.IO.Pipes`.
 
+Added in Phase 4 (the PC's sound, `sill-audio`; **accepted by Kamal on 2026-11-28**):
+
+| Crate | Licence | Why |
+|---|---|---|
+| `opus` (0.4) | MIT/Apache-2.0 | Safe bindings to libopus: the encoder, its lookahead, reset, complexity (and the decoder, in tests only). |
+| `opusic-sys` (0.7) | BSD-3-Clause | Builds the libopus it ships from source with CMake, statically, into the host. |
+| libopus 1.6.1 (Xiph.Org and others, inside `opusic-sys`) | BSD-3-Clause | The Opus encoder: 48 kHz stereo, 10 ms packets, restricted low delay, complexity 5. Its notice is kept in `THIRD_PARTY_NOTICES.md`. |
+
+The audio capture itself is WASAPI (`windows`), no other crate. The build needs CMake (BUILD.md).
+
 ## 4. Architecture decisions (ADR log)
 
 | # | Date | Decision | Status |

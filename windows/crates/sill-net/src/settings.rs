@@ -22,12 +22,15 @@ pub struct Video {
     /// 2 Retina, 1 Standard.
     pub capture_scale: f64,
     pub prioritize_speed: bool,
+    /// Send Audio (upstream `sendAudio`): off by default, a beta. Only sessions whose hello lists a
+    /// codec this host makes (Opus, a fork extension) see the switch and get the sound.
+    pub send_audio: bool,
 }
 
 impl Default for Video {
     /// Upstream's home defaults: 60 fps, Balanced, Retina.
     fn default() -> Video {
-        Video { max_fps: 60, bitrate: 15_000_000, capture_scale: 2.0, prioritize_speed: true }
+        Video { max_fps: 60, bitrate: 15_000_000, capture_scale: 2.0, prioritize_speed: true, send_audio: false }
     }
 }
 
@@ -65,8 +68,8 @@ pub fn accept(current: &Video, c: &HostSettingsChange) -> (Video, Vec<String>) {
     if c.direct_wireless.is_some() {
         refused.push("direct wireless (not on this host)".into());
     }
-    if c.send_audio == Some(true) {
-        refused.push("send audio (not on this host yet)".into());
+    if let Some(a) = c.send_audio {
+        v.send_audio = a;
     }
     (v, refused)
 }
@@ -85,6 +88,10 @@ pub fn changes(before: &Video, after: &Video) -> String {
     }
     if before.prioritize_speed != after.prioritize_speed {
         parts.push(format!("prioritize speed {} → {}", before.prioritize_speed, after.prioritize_speed));
+    }
+    if before.send_audio != after.send_audio {
+        let w = |b: bool| if b { "on" } else { "off" };
+        parts.push(format!("send audio {} → {}", w(before.send_audio), w(after.send_audio)));
     }
     parts.join(", ")
 }
@@ -106,8 +113,10 @@ fn scale_word(s: f64) -> &'static str {
     }
 }
 
-/// Kind 16 for `v`, answering a change's token when there is one.
-pub fn state(v: &Video, answering: Option<i64>) -> HostSettingsState {
+/// Kind 16 for `v`, answering a change's token when there is one. `audio`: this session plays a
+/// codec this host makes, so it is told Send Audio; otherwise the field is left out, as from a host
+/// without sound (the device's switch shows off and disabled).
+pub fn state(v: &Video, answering: Option<i64>, audio: bool) -> HostSettingsState {
     HostSettingsState {
         settings: StreamSettings {
             max_fps: v.max_fps,
@@ -116,7 +125,7 @@ pub fn state(v: &Video, answering: Option<i64>) -> HostSettingsState {
             prioritize_speed: v.prioritize_speed,
             virtual_display: false,
             direct_wireless: None,
-            send_audio: None,
+            send_audio: audio.then_some(v.send_audio),
         },
         persistent: false,
         virtual_display_available: false,
@@ -168,21 +177,33 @@ mod tests {
                 c.capture_scale = Some(1.5);
                 c.virtual_display = Some(true);
                 c.direct_wireless = Some(true);
-                c.send_audio = Some(true);
             }),
         );
         assert_eq!(n, v);
-        assert_eq!(refused.len(), 6);
+        assert_eq!(refused.len(), 5);
         assert_eq!(changes(&v, &n), "");
     }
 
     #[test]
     fn the_answer_carries_the_token_and_the_values() {
-        let s = state(&Video { max_fps: 120, ..Video::default() }, Some(7));
+        let s = state(&Video { max_fps: 120, ..Video::default() }, Some(7), false);
         assert_eq!(s.answering, Some(7));
         assert_eq!(s.settings.max_fps, 120);
         assert_eq!(s.settings.capture_scale, 2.0);
-        let json = serde_json::to_value(state(&Video::default(), None)).unwrap();
+        let json = serde_json::to_value(state(&Video::default(), None, false)).unwrap();
         assert!(json.get("answering").is_none(), "no token, no answering: {json}");
+        assert!(json["settings"].get("sendAudio").is_none(), "no codec in common: no switch");
+    }
+
+    #[test]
+    fn send_audio_goes_on_and_off_for_the_devices_that_play_it() {
+        let v = Video::default();
+        let (on, refused) = accept(&v, &change(|c| c.send_audio = Some(true)));
+        assert!(refused.is_empty() && on.send_audio);
+        assert_eq!(changes(&v, &on), "send audio off → on");
+        assert_eq!(state(&on, None, true).settings.send_audio, Some(true));
+        assert_eq!(state(&on, None, false).settings.send_audio, None);
+        let (off, _) = accept(&on, &change(|c| c.send_audio = Some(false)));
+        assert!(!off.send_audio);
     }
 }

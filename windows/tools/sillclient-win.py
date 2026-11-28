@@ -52,6 +52,12 @@ def main():
     ):
         if path is not None and path != original:
             source = source.replace(f'"{original}"', repr(path))
+    # FORK EXTENSION: SILL_AUDIO_CODECS=opus,aac-eld makes --audio's hello list these codecs (the
+    # Windows host makes Opus only; upstream's script lists "aac-eld").
+    codecs = os.environ.get("SILL_AUDIO_CODECS")
+    if codecs:
+        listed = "[" + ", ".join(repr(c.strip()) for c in codecs.split(",") if c.strip()) + "]"
+        source = source.replace('audio=["aac-eld"]', "audio=" + listed)
     sys.argv[0] = SCRIPT
     globals_ = {"__name__": "__main__", "__file__": SCRIPT}
     exec(compile(source, SCRIPT, "exec"), globals_)

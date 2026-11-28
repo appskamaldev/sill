@@ -11,6 +11,7 @@ members = [
     "crates/sill-encode",
     "crates/sill-input",
     "crates/sill-catalog",
+    "crates/sill-audio",
     "host",
 ]
 

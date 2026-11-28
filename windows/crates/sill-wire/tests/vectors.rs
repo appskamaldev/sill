@@ -223,6 +223,7 @@ fn roundtrip(name: &str, input: &str) -> Option<Value> {
         "TrackpadGesture" => rt::<TrackpadGesture>(input),
         "Clipboard" => rt::<Clipboard>(input),
         "MacPointer" => rt::<MacPointer>(input),
+        "AudioFormat" => rt::<AudioFormat>(input),
         other => panic!("no Rust type for {other}"),
     }
 }

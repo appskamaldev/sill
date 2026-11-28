@@ -13,6 +13,8 @@ pub struct Stats {
     pub bytes: AtomicU64,
     pub pongs: AtomicU64,
     pub ticks: AtomicU64,
+    /// Sound packets a session skipped (its link held too many unwritten).
+    pub audio_skipped: AtomicU64,
     pub refused: AtomicU64,
     /// Frames the capture delivered (WGC sends one per change on screen).
     pub captured: AtomicU64,

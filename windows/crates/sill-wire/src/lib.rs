@@ -9,6 +9,7 @@ pub mod payloads;
 pub mod swift_json;
 pub mod version;
 
+pub use blobs::audio;
 pub use blobs::{decode_icon, decode_thumbnail, encode_icon, encode_thumbnail, CursorShape, ParameterSets};
 pub use header::{
     parse_header, FrameReader, Header, Kind, Limits, Message, TooLarge, HEADER_LENGTH, MAX_CLIENT_PAYLOAD,

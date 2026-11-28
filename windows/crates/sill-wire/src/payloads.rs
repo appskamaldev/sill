@@ -618,6 +618,39 @@ impl Clipboard {
     pub const MAX_TEXT_BYTES: usize = 256 * 1024;
 }
 
+/// Kind 43 type 1: how to decode the packets of an epoch (upstream Audio.swift). Every field
+/// optional. Opus from this host is a fork extension (PROTOCOL.md §12).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioFormat {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codec: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "opt_int")]
+    pub sample_rate: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "opt_int")]
+    pub channels: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "opt_int")]
+    pub frames_per_packet: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "opt_int")]
+    pub priming_frames: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "opt_int")]
+    pub bitrate: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "opt_int")]
+    pub epoch: Option<i64>,
+    /// Standard base64 on the wire. Opus: none.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "opt_data",
+        serialize_with = "ser_opt_data"
+    )]
+    pub cookie: Option<Vec<u8>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<String>,
+}
+
 /// Kind 26. Every field optional.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MacPointer {

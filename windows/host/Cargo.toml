@@ -23,6 +23,7 @@ sill-encode = { path = "../crates/sill-encode" }
 sill-input = { path = "../crates/sill-input" }
 sill-wire = { path = "../crates/sill-wire" }
 sill-catalog = { path = "../crates/sill-catalog" }
+sill-audio = { path = "../crates/sill-audio" }
 serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]

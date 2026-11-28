@@ -25,8 +25,13 @@ pub const TICK: Duration = Duration::from_millis(30);
 pub const KEYFRAME_REQUEST_SPACING: Duration = Duration::from_secs(1);
 
 /// The host settings this host reports (kind 16, PROTOCOL.md §10), answering `token` if given.
-pub fn host_settings(host: &Host, answering: Option<i64>) -> HostSettingsState {
-    crate::settings::state(&host.hub.video(), answering)
+/// Kind 16 for this session; `audio`: it plays a codec this host makes.
+pub fn host_settings(host: &Host, answering: Option<i64>, audio: bool) -> HostSettingsState {
+    let mut s = crate::settings::state(&host.hub.video(), answering, audio);
+    if audio && host.hub.video().send_audio {
+        s.audio_note = host.audio.note();
+    }
+    s
 }
 
 pub fn window_list(host: &Host) -> WindowList {
@@ -59,11 +64,17 @@ async fn writer<S: AsyncWrite>(
     mut w: WriteHalf<S>,
     mut rx: mpsc::UnboundedReceiver<Out>,
     in_flight: Arc<AtomicUsize>,
+    audio_unsent: Arc<AtomicUsize>,
     stats: Arc<crate::stats::Stats>,
 ) {
     while let Some(o) = rx.recv().await {
         let r = match o {
             Out::Control(b) => w.write_all(&b).await,
+            Out::Audio(b) => {
+                let r = w.write_all(&b).await;
+                audio_unsent.fetch_sub(1, Ordering::SeqCst);
+                r
+            }
             Out::Frame { header, au, captured } => {
                 let r = match w.write_all(&header).await {
                     Ok(()) => w.write_all(&au).await,
@@ -93,12 +104,28 @@ struct Sender {
     tx: mpsc::UnboundedSender<Out>,
     last_sent: Arc<AtomicU64>,
     host: Arc<Host>,
+    audio_unsent: Arc<AtomicUsize>,
 }
 
 impl Sender {
     fn send(&self, bytes: Vec<u8>) {
         self.last_sent.store(self.host.now_us(), Ordering::Relaxed);
         let _ = self.tx.send(Out::Control(bytes));
+    }
+
+    /// A kind 43, unless `cap` of them wait unwritten already (a stalled link's safety valve, as
+    /// upstream's `audioCap`): false when it was skipped.
+    fn send_audio(&self, bytes: Vec<u8>, cap: usize) -> bool {
+        if self.audio_unsent.load(Ordering::SeqCst) >= cap {
+            return false;
+        }
+        self.audio_unsent.fetch_add(1, Ordering::SeqCst);
+        self.last_sent.store(self.host.now_us(), Ordering::Relaxed);
+        if self.tx.send(Out::Audio(bytes)).is_err() {
+            self.audio_unsent.fetch_sub(1, Ordering::SeqCst);
+            return false;
+        }
+        true
     }
 }
 
@@ -119,8 +146,9 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
     let (mut r, w) = tokio::io::split(stream);
     let (tx, rx) = mpsc::unbounded_channel();
     let in_flight = Arc::new(AtomicUsize::new(0));
-    let writer = tokio::spawn(writer(w, rx, in_flight.clone(), host.stats.clone()));
-    let out = Sender { tx: tx.clone(), last_sent: Arc::new(AtomicU64::new(0)), host: host.clone() };
+    let audio_unsent = Arc::new(AtomicUsize::new(0));
+    let writer = tokio::spawn(writer(w, rx, in_flight.clone(), audio_unsent.clone(), host.stats.clone()));
+    let out = Sender { tx: tx.clone(), last_sent: Arc::new(AtomicU64::new(0)), host: host.clone(), audio_unsent };
     let name =
         host.paired_name(&fp).filter(|n| !n.is_empty()).unwrap_or_else(|| format!("key {}", spki::key_label(&fp)));
     let started = Instant::now();
@@ -164,7 +192,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
     info!("Client connected: {name} at {peer} ({} door).", crate::tls::door_word(door));
     // Catalog first (kinds 2 then 16), as upstream's `sendCatalog`.
     out.send(message(Kind::WindowList, encode(&window_list(&host))));
-    out.send(message(Kind::HostSettings, encode(&host_settings(&host, None))));
+    out.send(message(Kind::HostSettings, encode(&host_settings(&host, None, false))));
     let video = Arc::new(ClientVideo::new(tx.clone(), in_flight, out.last_sent.clone()));
     // The Apps drawer after the catalog, as upstream's `sendCatalog`: icons, then the list.
     let mut window_events = host.windows.get().map(|w| {
@@ -200,6 +228,10 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
     // Where the PC's pointer is (kind 26), while this device is not the one moving it.
     let mut pointer = host.pointer_reading.subscribe();
     let mut last_pointer: Option<sill_wire::MacPointer> = None;
+    // The PC's sound (kind 43), to a session whose hello lists Opus while Send Audio is on.
+    let mut sound = host.audio.packets.subscribe();
+    let mut audio_epoch_sent: Option<u16> = None;
+    let audio_cap = if door == Door::Remote { 1500 } else { 100 };
     // The clipboard's copies (kind 32), sent only while this session subscribes.
     let mut copies = host.clipboard.copies.subscribe();
     let video_id = host.hub.join(video.clone());
@@ -239,6 +271,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
         session_id: video_id,
         literal_keys: false,
         inputs_read: 0,
+        audio_codec: None,
         clip_arrivals: Vec::new(),
         gesture_arrivals: Vec::new(),
         settings_arrivals: Vec::new(),
@@ -341,6 +374,33 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
                     last_pointer = report;
                 }
             }
+            pkt = sound.recv() => {
+                match pkt {
+                    Ok(p) => {
+                        let wants = s.audio_codec.is_some()
+                            && host.hub.video().send_audio
+                            && video.wants.load(Ordering::Relaxed);
+                        if wants {
+                            if audio_epoch_sent != Some(p.epoch) {
+                                if let Some(f) = host.audio.format_for(p.epoch) {
+                                    out.send(message(Kind::Audio, f.to_vec()));
+                                    audio_epoch_sent = Some(p.epoch);
+                                }
+                            }
+                            if audio_epoch_sent == Some(p.epoch) {
+                                let m = Message::new(Kind::Audio, p.time, false, p.payload.to_vec()).serialized();
+                                if !out.send_audio(m, audio_cap) {
+                                    host.stats.audio_skipped.fetch_add(1, Ordering::Relaxed);
+                                }
+                            }
+                        }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                        debug!("{name}: {n} sound packets skipped (this session fell behind).");
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => {}
+                }
+            }
             copy = copies.recv() => {
                 match copy {
                     Ok((from, payload)) => {
@@ -367,7 +427,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
                 // Another session changed the settings: every device hears the new state.
                 if changed.is_ok() {
                     s.settings_rx.borrow_and_update();
-                    out.send(message(Kind::HostSettings, encode(&host_settings(&host, None))));
+                    out.send(message(Kind::HostSettings, encode(&host_settings(&host, None, s.audio_codec.is_some()))));
                 }
             }
             gone = kicked.recv() => {
@@ -394,6 +454,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
     host.hub.leave(video_id);
     host.pointer.lock().unwrap().left(video_id);
     host.clipboard.left(video_id);
+    host.audio.leave(video_id);
     host.live.lock().unwrap().remove(&video_id);
     if let Some(sink) = host.input.get() {
         sink.left(video_id);
@@ -442,6 +503,8 @@ struct SessionState<'a> {
     literal_keys: bool,
     /// The input messages (kind 8) read from it; every kind 26 it is sent carries the count.
     inputs_read: i64,
+    /// The codec of the PC's sound it gets (its hello's first this host makes), if any.
+    audio_codec: Option<&'static str>,
     /// When this session's last clipboard subscriptions and texts came (`clipboard::PER_SECOND`).
     clip_arrivals: Vec<f64>,
     /// When this session's last gestures came (at most 4 a second).
@@ -475,6 +538,21 @@ impl SessionState<'_> {
                         l.app = label.clone();
                     }
                     self.host.note_app(&self.fp, label);
+                    let codec = sill_wire::audio::choose(h.audio.as_deref());
+                    if codec != self.audio_codec {
+                        self.audio_codec = codec;
+                        if codec.is_some() {
+                            info!("{name} at {peer} plays the PC's sound ({}).", codec.unwrap_or_default());
+                            self.host.audio.join(self.session_id);
+                        } else {
+                            self.host.audio.leave(self.session_id);
+                        }
+                        // Its settings now say Send Audio (or no longer do).
+                        self.out.send(message(
+                            Kind::HostSettings,
+                            encode(&host_settings(self.host, None, codec.is_some())),
+                        ));
+                    }
                 }
                 None => info!("{name} at {peer}: a hello that does not decode."),
             },
@@ -582,7 +660,10 @@ impl SessionState<'_> {
                     }
                 }
                 // Exactly one answer, to this device: the settings as they now stand.
-                self.out.send(message(Kind::HostSettings, encode(&host_settings(self.host, change.token))));
+                self.out.send(message(
+                    Kind::HostSettings,
+                    encode(&host_settings(self.host, change.token, self.audio_codec.is_some())),
+                ));
             }
             Kind::WindowCommand => match (decode::<sill_wire::WindowCommand>(&m.payload), self.host.windows.get()) {
                 (Some(c), Some(w)) => {

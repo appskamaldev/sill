@@ -43,6 +43,10 @@ On this Mac Rust is not on `PATH`: `. ~/.cargo/env` first, or call `~/.cargo/bin
 ## sill-host
 
 Build: `cd windows && cargo build -p sill-host --release` → `target/release/sill-host(.exe)`.
+libopus (the sound, `sill-audio`) is built from source by CMake. CI runners have it; on a PC
+without it, `python -m pip install --user cmake` (no admin) and point the build at it:
+`$env:CMAKE = (python -c "import cmake;print(cmake.CMAKE_BIN_DIR)") + '\cmake.exe'`. The static
+host build (`RUSTFLAGS=-C target-feature=+crt-static`) links it statically as well.
 CI also builds `sill-host.exe` on `windows-latest` and keeps it 14 days as the artifact
 `sill-host-windows-x64` of each run (Actions → the run → Artifacts).
 

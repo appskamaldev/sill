@@ -7,6 +7,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod audio;
+#[cfg(windows)]
 mod catalog;
 #[cfg(windows)]
 mod clipboard;
@@ -488,6 +490,7 @@ async fn run(store: Store, args: Args) -> i32 {
         let _ = host.input.set(desktop_input.clone());
         cursor::spawn(host.clone());
         clipboard::spawn(host.clone());
+        audio::spawn(host.clone());
         let _ = host.displays.set(Arc::new(displays::WinDisplays));
         pointer::spawn(host.clone(), desktop_input);
         let h = host.clone();
