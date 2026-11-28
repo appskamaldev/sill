@@ -3,6 +3,8 @@
 //! and `probe` runs a session without a window (what arrives, for tests).
 
 #[cfg(windows)]
+mod input;
+#[cfg(windows)]
 mod video;
 #[cfg(windows)]
 mod window;
@@ -72,7 +74,8 @@ fn main() {
         Some("connect") if (2..=3).contains(&args.len()) => {
             let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
             let mac = macs::find(&all, &args[1]).unwrap_or_else(|e| fail(&e)).clone();
-            let address = args.get(2).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
+            let address =
+                args.get(2).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
             let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
             drop(rt);
             if let Err(e) = window::run(store, mac, host, port, device_name()) {

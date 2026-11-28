@@ -10,6 +10,7 @@
 //! - `session`: a session connection: the hello first, then messages both ways.
 
 pub mod annexb;
+pub mod keys;
 pub mod macs;
 pub mod pair;
 pub mod session;

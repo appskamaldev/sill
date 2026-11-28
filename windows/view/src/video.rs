@@ -123,9 +123,9 @@ impl Decoder {
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET).map_err(e("Media Foundation"))?;
             let list = decoders()?;
-            let a = list.first().ok_or(
-                "this PC has no HEVC decoder (install \"HEVC Video Extensions\" from the Microsoft Store)",
-            )?;
+            let a = list
+                .first()
+                .ok_or("this PC has no HEVC decoder (install \"HEVC Video Extensions\" from the Microsoft Store)")?;
             let name = name_of(a);
             let mft: IMFTransform = a.ActivateObject().map_err(e("the HEVC decoder did not start"))?;
             let attrs = mft.GetAttributes().map_err(e("decoder attributes"))?;
@@ -179,15 +179,19 @@ impl Decoder {
                     {
                         Some((area.Area.cx as u32, area.Area.cy as u32))
                     } else {
-                        t.GetUINT64(&MF_MT_FRAME_SIZE).ok().map(|v| ((v >> 32) as u32, v as u32)).filter(|v| v.0 > 0 && v.1 > 0)
+                        t.GetUINT64(&MF_MT_FRAME_SIZE)
+                            .ok()
+                            .map(|v| ((v >> 32) as u32, v as u32))
+                            .filter(|v| v.0 > 0 && v.1 > 0)
                     };
                     break;
                 }
                 i += 1;
             }
             let info = self.mft.GetOutputStreamInfo(0).map_err(e("output info"))?;
-            self.provides_samples =
-                info.dwFlags & (MFT_OUTPUT_STREAM_PROVIDES_SAMPLES.0 | MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES.0) as u32 != 0;
+            self.provides_samples = info.dwFlags
+                & (MFT_OUTPUT_STREAM_PROVIDES_SAMPLES.0 | MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES.0) as u32
+                != 0;
             Ok(())
         }
     }
@@ -397,7 +401,9 @@ impl Presenter {
             self.vctx.VideoProcessorSetStreamSourceRect(vp, 0, true, Some(&src));
             self.vctx.VideoProcessorSetStreamDestRect(vp, 0, true, Some(&dst));
             self.vctx.VideoProcessorSetOutputTargetRect(vp, true, Some(&all));
-            let black = D3D11_VIDEO_COLOR { Anonymous: D3D11_VIDEO_COLOR_0 { RGBA: D3D11_VIDEO_COLOR_RGBA { R: 0.0, G: 0.0, B: 0.0, A: 1.0 } } };
+            let black = D3D11_VIDEO_COLOR {
+                Anonymous: D3D11_VIDEO_COLOR_0 { RGBA: D3D11_VIDEO_COLOR_RGBA { R: 0.0, G: 0.0, B: 0.0, A: 1.0 } },
+            };
             self.vctx.VideoProcessorSetOutputBackgroundColor(vp, false, &black);
             if let Ok(v1) = self.vctx.cast::<ID3D11VideoContext1>() {
                 let input = if self.full_range {

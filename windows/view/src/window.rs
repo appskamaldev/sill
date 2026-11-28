@@ -36,9 +36,16 @@ struct Shared {
     client: (AtomicU32, AtomicU32),
     status: Mutex<String>,
     frames: AtomicU64,
+    title: String,
+    drawn: Mutex<Option<RECT>>,
 }
 
 static SHARED: OnceLock<Arc<Shared>> = OnceLock::new();
+
+/// The keyboard hook says the capture changed (wParam 1: captured): the title follows.
+pub const WM_CAPTURE_CHANGED: u32 = WM_APP + 1;
+/// The video thread drew a picture somewhere new (the mouse's frame follows).
+const WM_DRAWN: u32 = WM_APP + 2;
 
 fn send(kind: Kind, payload: Vec<u8>) {
     if let Some(s) = SHARED.get() {
@@ -49,12 +56,47 @@ fn send(kind: Kind, payload: Vec<u8>) {
 }
 
 fn viewport(w: u32, h: u32) -> Vec<u8> {
-    encode(&Viewport { width: f64::from(w.max(1)), height: f64::from(h.max(1)), scale: None, local_cursor: None, fps: Some(60) })
+    encode(&Viewport {
+        width: f64::from(w.max(1)),
+        height: f64::from(h.max(1)),
+        scale: None,
+        local_cursor: None,
+        fps: Some(60),
+    })
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     let shared = SHARED.get();
+    if crate::input::mouse(hwnd, msg, wp, lp) {
+        return LRESULT(0);
+    }
     match msg {
+        WM_CAPTURE_CHANGED => {
+            if let Some(s) = shared {
+                let t = format!("{}{}", s.title, crate::input::title_suffix(wp.0 != 0));
+                let _ = SetWindowTextW(hwnd, &HSTRING::from(t));
+            }
+            LRESULT(0)
+        }
+        WM_DRAWN => {
+            if let (Some(s), Some(m)) = (shared, crate::input::INPUT.get()) {
+                m.lock().unwrap().drawn = *s.drawn.lock().unwrap();
+            }
+            LRESULT(0)
+        }
+        WM_ACTIVATE => {
+            if wp.0 & 0xFFFF == 0 {
+                crate::input::release_all();
+            }
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
+        WM_EXITSIZEMOVE => {
+            if let Some(s) = shared {
+                let (w, h) = (s.client.0.load(Ordering::Relaxed), s.client.1.load(Ordering::Relaxed));
+                send(Kind::Viewport, viewport(w, h));
+            }
+            LRESULT(0)
+        }
         WM_SIZE => {
             let (w, h) = ((lp.0 & 0xFFFF) as u32, ((lp.0 >> 16) & 0xFFFF) as u32);
             if let Some(s) = shared {
@@ -90,9 +132,12 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
         client: (AtomicU32::new(1280), AtomicU32::new(800)),
         status: Mutex::new(String::new()),
         frames: AtomicU64::new(0),
+        title: format!("{} — Sill", mac.name),
+        drawn: Mutex::new(None),
     });
     let _ = SHARED.set(shared.clone());
-    let hwnd = unsafe { create_window(&format!("{} — Sill", mac.name))? };
+    let hwnd = unsafe { create_window(&format!("{}{}", shared.title, crate::input::title_suffix(true)))? };
+    crate::input::install(hwnd, send);
 
     // The video thread.
     let (vtx, vrx) = mpsc::channel::<ToVideo>();
@@ -136,8 +181,11 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
                             Kind::WindowList => {
                                 if !picked && decode::<WindowList>(&m.payload).is_some() {
                                     picked = true;
-                                    let (w, h) = (s3.client.0.load(Ordering::Relaxed), s3.client.1.load(Ordering::Relaxed));
-                                    let _ = sess.out.send(session::message(Kind::SelectSource, encode(&StreamSource::Desktop)));
+                                    let (w, h) =
+                                        (s3.client.0.load(Ordering::Relaxed), s3.client.1.load(Ordering::Relaxed));
+                                    let _ = sess
+                                        .out
+                                        .send(session::message(Kind::SelectSource, encode(&StreamSource::Desktop)));
                                     let _ = sess.out.send(session::message(Kind::Viewport, viewport(w, h)));
                                 }
                             }
@@ -147,7 +195,9 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
                             }
                             _ => {}
                         },
-                        session::Event::Closed(why) => return say(&s3, hwnd_raw, &format!("Disconnected from {name}: {why}")),
+                        session::Event::Closed(why) => {
+                            return say(&s3, hwnd_raw, &format!("Disconnected from {name}: {why}"))
+                        }
                     }
                 }
             });
@@ -298,7 +348,8 @@ fn video_thread(hwnd: HWND, rx: mpsc::Receiver<ToVideo>, shared: Arc<Shared>) {
                 }
                 ToVideo::ParameterSets(p) => {
                     let sps = p.sets.iter().find(|s| s.first().map(|b| (b >> 1) & 0x3F) == Some(33));
-                    presenter.full_range = sps.and_then(|s| sill_encode::sps::vui(s)).and_then(|v| v.full_range).unwrap_or(true);
+                    presenter.full_range =
+                        sps.and_then(|s| sill_encode::sps::vui(s)).and_then(|v| v.full_range).unwrap_or(true);
                     ps = Some(p);
                 }
                 ToVideo::Frame { au, keyframe } => {
@@ -318,6 +369,14 @@ fn video_thread(hwnd: HWND, rx: mpsc::Receiver<ToVideo>, shared: Arc<Shared>) {
                                     tracing::warn!("{e}");
                                 }
                                 shared.frames.fetch_add(1, Ordering::Relaxed);
+                                let now = Some(presenter.drawn);
+                                let mut d = shared.drawn.lock().unwrap();
+                                if *d != now {
+                                    *d = now;
+                                    unsafe {
+                                        let _ = PostMessageW(Some(hwnd), WM_DRAWN, WPARAM(0), LPARAM(0));
+                                    }
+                                }
                             }
                         }
                         Err(e) => {

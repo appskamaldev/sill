@@ -770,6 +770,7 @@ dependencies = [
  "serde_json",
  "sill-client",
  "sill-encode",
+ "sill-input",
  "sill-net",
  "sill-pairing",
  "sill-store",
