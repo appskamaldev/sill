@@ -4588,7 +4588,9 @@ final class StreamClient: ObservableObject {
                     if let test = UserDefaults.standard.string(forKey: "SillMoveHomeTest") { self.beginMoveHomeTest(test) }
                     #endif
                 }
-                if self.macName != list.macName { self.macName = list.macName; self.loadWindowOrder() }
+                // Cleaned and capped as a label (FORK EXTENSION): the name is shown and keys UserDefaults.
+                let macName = SafeText.label(list.macName, limit: 64)
+                if self.macName != macName { self.macName = macName; self.loadWindowOrder() }
                 let previous = self.active
                 self.windows = list.windows
                 self.active = list.active
@@ -4656,18 +4658,27 @@ final class StreamClient: ObservableObject {
                 }
             }
         case .thumbnail:
+            // HostImage: a pixel cap, and decoded here rather than on the main thread (FORK EXTENSION).
             guard let (windowID, jpeg) = ImageBlob.decodeThumbnail(data),
-                  let image = UIImage(data: jpeg) else { return }
+                  let picture = HostImage.decode(jpeg, kind: .thumbnail) else { return }
+            let image = UIImage(cgImage: picture)
             DispatchQueue.main.async { self.thumbnails[windowID] = image }
         case .appIcon:
             guard let (bundleID, png) = ImageBlob.decodeIcon(data),
-                  let image = UIImage(data: png) else { return }
-            DispatchQueue.main.async { self.icons[bundleID] = image }
+                  let picture = HostImage.decode(png, kind: .icon) else { return }
+            let image = UIImage(cgImage: picture)
+            DispatchQueue.main.async {
+                // At most 256 apps' icons a session: a host cannot fill the memory with made-up bundle IDs.
+                guard self.icons[bundleID] != nil || self.icons.count < 256 else { return }
+                self.icons[bundleID] = image
+            }
         case .appList:
             guard let apps = Wire.decode([AppInfo].self, from: data) else { return }
             DispatchQueue.main.async { self.apps = apps }
         case .cursorShape:
-            guard let (hotspot, size, png) = CursorShapeBlob.decode(data), let image = UIImage(data: png) else { return }
+            guard let (hotspot, size, png) = CursorShapeBlob.decode(data),
+                  let picture = HostImage.decode(png, kind: .cursor) else { return }
+            let image = UIImage(cgImage: picture)
             DispatchQueue.main.async { self.cursorShape = CursorShape(image: image, hotspot: hotspot, size: size) }
         case .macPointer:
             receivePointer(data)

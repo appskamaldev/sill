@@ -34,6 +34,8 @@ final class AudioDecoder {
     static let channels = 2
 
     let framesPerPacket: Int
+    /// Opus (FORK EXTENSION): each packet's own frame count is checked against `framesPerPacket`.
+    private let opus: Bool
 
     private let converter: AudioConverterRef
     private let feed = Feed()
@@ -79,6 +81,7 @@ final class AudioDecoder {
         }
         self.converter = converter
         self.framesPerPacket = framesPerPacket
+        self.opus = opus
         left = .allocate(capacity: framesPerPacket)
         right = .allocate(capacity: framesPerPacket)
         list = AudioBufferList.allocate(maximumBuffers: Self.channels)
@@ -95,6 +98,9 @@ final class AudioDecoder {
     /// can use. Nil when the converter made nothing (a packet it refused).
     func decode(_ packet: Data) -> (left: [Float], right: [Float])? {
         guard !packet.isEmpty else { return nil }
+        // An Opus packet of another length than the format said would decode half of itself and drop the
+        // next packet's input: refused whole.
+        if opus, Self.opusFrames(packet) != framesPerPacket { return nil }
         return packet.withUnsafeBytes { bytes -> (left: [Float], right: [Float])? in
             feed.packet = bytes.baseAddress
             feed.bytes = bytes.count
@@ -109,6 +115,29 @@ final class AudioDecoder {
             let n = Int(frames)
             return (Array(UnsafeBufferPointer(start: left, count: n)), Array(UnsafeBufferPointer(start: right, count: n)))
         }
+    }
+
+    /// The frames at 48 kHz an Opus packet holds, from its TOC byte (RFC 6716 §3.1): the configuration's
+    /// frame length (SILK 10 to 60 ms, Hybrid 10 or 20 ms, CELT 2.5 to 20 ms) times the frame count (code
+    /// 0: one, 1 and 2: two, 3: the next byte's low six bits). Nil for a packet too short to say.
+    static func opusFrames(_ packet: Data) -> Int? {
+        guard let toc = packet.first else { return nil }
+        let config = Int(toc >> 3)
+        let tenths: Int   // the frame length, in tenths of a millisecond
+        switch config {
+        case 0...11: tenths = [100, 200, 400, 600][config % 4]
+        case 12...15: tenths = [100, 200][config % 2]
+        default: tenths = [25, 50, 100, 200][config % 4]
+        }
+        let count: Int
+        switch toc & 3 {
+        case 0: count = 1
+        case 1, 2: count = 2
+        default:
+            guard packet.count >= 2 else { return nil }
+            count = Int(packet[packet.startIndex + 1] & 0x3F)
+        }
+        return tenths * 48 / 10 * count
     }
 
     /// The next packet decodes as on a fresh decoder (a new segment, the packet after a gap).

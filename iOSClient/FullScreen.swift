@@ -338,7 +338,8 @@ struct FullScreenKeysButton: View, Equatable {
             .font(.system(size: 17, weight: .medium))
             .foregroundStyle(open ? Palette.accent : Palette.text)
             .frame(width: FullScreenKeys.size, height: FullScreenKeys.size)
-            .background(.ultraThinMaterial, in: Circle())
+            // A solid fill, not a material: a blur over the live video is redrawn for every frame (FORK EXTENSION).
+            .background(FullScreenKeys.fill, in: Circle())
             .overlay(Circle().strokeBorder(Color.white.opacity(0.15), lineWidth: 1))
             .contentShape(Circle())
             .contentShape(.hoverEffect, Circle())
@@ -390,9 +391,8 @@ struct FullScreenKeysButton: View, Equatable {
     private func glass(_ panel: some View) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         return panel
-            .background(.ultraThinMaterial, in: shape)
+            .background(FullScreenKeys.fill, in: shape)
             .overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
-            .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
     }
 
     private func tapped(_ tap: FullScreenKeys.Tap) {
@@ -477,3 +477,8 @@ struct FullScreenDebug {
     }()
 }
 #endif
+
+extension FullScreenKeys {
+    /// The keys button's and panel's background over the video: dark glass drawn once, no live blur.
+    static let fill = Color(white: 0.1).opacity(0.82)
+}
