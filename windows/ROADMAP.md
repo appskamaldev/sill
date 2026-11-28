@@ -13,13 +13,13 @@ left out is below; COMPATIBILITY.md's matrix has it feature by feature, TESTING.
 | 0 Feasibility | done (2026-11-27) |
 | 1 Protocol interoperability | done; Checkpoint 1 passed on the Duo (4d6f4ab1) but for R1's "Not paired", fixed after (alert 46) and proven on loopback; the Duo re-run is not recorded |
 | 2 MVP streaming | done; desktop, input, settings tested on the Duo (2026-11-27); tray and WinUI app tested on the laptop |
-| 3 Application streaming | done; cursor shape (Duo), key repeat (iPad Pro), smooth scrolling and Tailscale taps (Duo) tested; window streaming on the Mac's rig; the remote pointer (two devices) and keeping a fitted window on screen loopback-checked only |
-| 4 Advanced | clipboard, gestures, multiple displays, Opus audio (Desktop, a window's app, Store apps): built, loopback-checked, waiting for devices (Sill Dev build 15 for audio; a second monitor for kind 47) |
-| 5 Optimisation and distribution | oneVPL encoder, 60 fps at 1920×1200 (ADR-9; colour checked on the rig); capture helper process (ADR-10); per-user installer (unsigned); security review (SECURITY.md, one fix). Waiting: oneVPL on a device, the installer's UAC path and uninstall question, the Public-network path (needs administrator rights to stage) |
+| 3 Application streaming | done; cursor shape (Duo), key repeat (iPad Pro), smooth scrolling and Tailscale taps (Duo) tested; window streaming on the Mac's rig; the remote pointer (two devices) and keeping a fitted window on screen tested on the Duo and iPad Pro (2026-11-28) |
+| 4 Advanced | clipboard both ways, gestures, Opus audio (Sill Dev): tested on the Duo and iPad Pro (2026-11-28); multiple displays (kind 47) built, waiting for a second monitor |
+| 5 Optimisation and distribution | oneVPL encoder, 60 fps at 1920×1200 (ADR-9; colour checked on the rig); capture helper process (ADR-10); per-user installer (unsigned); security review (SECURITY.md, one fix). oneVPL tested on the Duo at 60 fps; the installer's UAC path and uninstall tested (the uninstaller's firewall removal fixed after); waiting: the Public-network path (needs administrator rights to stage) |
 
 ### Waiting for Kamal's hardware
-Multiple displays (kind 47), the installer run with its firewall task and the uninstall question,
-and the R1 "Not paired" re-run. Tested on the Duo and the iPad Pro on 2026-11-28 ("flawlessly"):
+Multiple displays (kind 47), the R1 "Not paired" re-run, and a reinstall that checks the
+uninstaller's firewall fix and that devices reconnect without pairing again. Tested on the Duo and the iPad Pro on 2026-11-28 ("flawlessly"):
 60 fps through oneVPL, Opus audio, clipboard both ways, gestures, the remote pointer with two
 devices, a fit near the screen's edge.
 
@@ -84,10 +84,10 @@ documentation, regression against the Mac host (the same device build talks to b
 client changes C1/C2 if approved.
 
 ## Ideas (not scheduled)
-- **Windows ↔ Mac control** (Kamal, 2026-11-28): a Windows laptop controls a Mac running Sill, and a
-  Mac controls a Windows PC running sill-host. Needs a desktop viewer on each side (the client today
-  is iOS/iPadOS only): a Windows client for the Mac host, and a Mac client (or the iPad app on
-  Apple silicon) for sill-host. Not assessed yet.
+- **Windows ↔ Mac control** (Kamal, 2026-11-28): built. The PC views a Mac with sill-view and the
+  app's Computers page (ADR-11; COMPATIBILITY.md §3b); a Mac views the PC with Sill Dev (the iPad
+  app on Apple silicon), paired and streaming on 2026-11-28. Next for the viewer: reconnect,
+  cursor shapes, windows and apps, other displays, audio.
 
 ## Windows 10 / Server (evaluated separately)
 - Windows 10 21H2+: WGC works but shows a capture border; `DnsServiceRegister` ok; process loopback

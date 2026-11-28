@@ -1,14 +1,9 @@
 # Compatibility and feature parity
 
 Legend for **Windows status**: `planned` (not written), `implemented` (code exists, untested on
-hardware), `tested` (passed on real hardware, with the evidence in TESTING.md). Today everything is
-`planned`: a feature's row moves only when the feature works end to end. Phase 1 task A
-(2026-11-27) added the portable logic several rows need (wire format, pairing crypto and window,
-device gate, door trust), tested against Swift-generated vectors on macOS and Windows CI; no row
-changes for that, and none of it is hardware-tested. Phase 1 task B (2026-11-27) moved the rows
-it builds end to end to `implemented`: they pass loopback tests on macOS (a rustls client and
-upstream `Scripts/sillclient.py`) and compile on Windows CI, but nothing has met a device yet, so
-nothing is `tested`.
+hardware), `tested` (passed on real hardware, with the evidence in TESTING.md). A row moves only
+when the feature works end to end. As of 2026-11-28 the everyday features are `tested` on the Duo
+and the iPad Pro (device tests 1–6 in TESTING.md); the rows below say which are not yet.
 
 ## 1. Can the unmodified iOS client use a Windows host?
 
@@ -106,6 +101,20 @@ trackpad). The host's only part: honour viewport changes (kind 9) on fold/rotati
 the size is ignored (as on the Mac), for windows the host refits — and keep fps from `fps`.
 `DuoPostureReader.swift:203-208` reads `hostSettings.stream.onVirtualDisplay`; the Windows host
 sends `false`. Nothing Duo-specific is lost.
+
+## 3b. This PC as a viewer of a Mac (sill-view, ADR-11)
+
+The other direction: the PC views and controls an unmodified Sill host as a device does.
+
+| Feature | Status | Notes |
+|---|---|---|
+| Pairing by code | tested | Kamal's MacBook Pro, Sill.app 0.6.2 (1612) |
+| Pairing by `sill://pair` link | implemented | loopback host only |
+| Desktop video (HEVC) | tested | 3600×2338 at ~20 fps into the window |
+| Mouse and keyboard (kind 8) | tested by protocol | `sill-view testinput` on the Mac; the window's own mouse and keyboard paths are not yet tested on the Mac |
+| Clipboard both ways (kind 32) | tested by protocol | `sill-view testclipboard` on the Mac; the window's path is not yet tested on the Mac |
+| App's Computers page | implemented | checked with `--demo` |
+| Windows and apps, other displays, settings, audio, cursor shapes, discovery | planned | Desktop only in v1 |
 
 ## 4. Compatibility rules the Windows host keeps (from upstream `docs/COMPATIBILITY.md`)
 
