@@ -193,8 +193,12 @@ impl Control {
             "logs" => {
                 let n = req.get("lines").and_then(Value::as_u64).unwrap_or(200).clamp(1, 2000) as usize;
                 let path = self.host.store.dir().join("logs").join("host.log");
-                let text = std::fs::read(&path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-                let lines: Vec<&str> = text.lines().collect();
+                // Only the file's end: at most 2000 lines are asked for, and the file can reach 5 MB.
+                let text = tail_bytes(&path, 512 * 1024);
+                let mut lines: Vec<&str> = text.lines().collect();
+                if text.len() >= 512 * 1024 && !lines.is_empty() {
+                    lines.remove(0); // cut mid-line
+                }
                 let tail = &lines[lines.len().saturating_sub(n)..];
                 json!({"ok": true, "lines": tail})
             }
@@ -239,8 +243,46 @@ impl Control {
     }
 }
 
+/// The last `max` bytes of the file at `path`, as text (empty when it cannot be read).
+fn tail_bytes(path: &std::path::Path, max: u64) -> String {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = std::fs::File::open(path) else { return String::new() };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let _ = f.seek(SeekFrom::Start(len.saturating_sub(max)));
+    let mut buf = Vec::new();
+    let _ = f.take(max).read_to_end(&mut buf);
+    String::from_utf8_lossy(&buf).into_owned()
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tail_bytes_reads_only_the_end() {
+        let p = std::env::temp_dir().join(format!("sill-tail-{}.log", std::process::id()));
+        std::fs::write(
+            &p,
+            "one
+two
+three
+",
+        )
+        .unwrap();
+        assert_eq!(
+            super::tail_bytes(&p, 6),
+            "three
+"
+        );
+        assert_eq!(
+            super::tail_bytes(&p, 100),
+            "one
+two
+three
+"
+        );
+        assert_eq!(super::tail_bytes(&p.with_extension("none"), 6), "");
+        let _ = std::fs::remove_file(&p);
+    }
+
     use super::*;
 
     #[test]

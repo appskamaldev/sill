@@ -17,7 +17,10 @@ reason to drop one.
   handshake deadline, address back-off after 5 failures/60 s.
 
 ## Windows-specific rules
-- Keys and paired devices encrypted with **DPAPI (current user)**; files ACL'd to the user.
+- Keys and paired devices encrypted with **DPAPI (current user)**. The files live in the user's
+  `%LOCALAPPDATA%\Sill`, whose ACL (inherited, not set by Sill) admits the user, SYSTEM and
+  Administrators only; DPAPI is what keeps them from other accounts, administrators included.
+  `logs\host.log` is capped at 5 MB with one `host.log.1` and holds no codes, secrets or clipboard.
 - Default listening: LAN private interfaces + Tailscale only. Internet-facing binding is off by
   default and needs an explicit switch. Firewall rule limited to the Private profile and the
   Tailscale adapter.

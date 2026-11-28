@@ -197,13 +197,45 @@ mod tests {
 
 /// Writes each log line to the console and to the log file.
 #[derive(Clone)]
-struct Tee(Option<Arc<Mutex<std::fs::File>>>);
+struct Tee(Option<Arc<Mutex<LogFile>>>);
+
+/// `logs\host.log`, kept under `LOG_LIMIT`: past it, the file becomes `host.log.1` (replacing the
+/// previous one) and a new `host.log` starts, so the two never pass about twice the limit.
+struct LogFile {
+    path: std::path::PathBuf,
+    file: Option<std::fs::File>,
+    size: u64,
+}
+
+const LOG_LIMIT: u64 = 5 * 1024 * 1024;
+
+impl LogFile {
+    fn open(path: std::path::PathBuf) -> std::io::Result<LogFile> {
+        let file = std::fs::OpenOptions::new().create(true).append(true).open(&path)?;
+        let size = file.metadata().map(|m| m.len()).unwrap_or(0);
+        Ok(LogFile { path, file: Some(file), size })
+    }
+
+    fn write(&mut self, buf: &[u8]) {
+        if self.size + buf.len() as u64 > LOG_LIMIT {
+            self.file = None;
+            let _ = std::fs::rename(&self.path, self.path.with_extension("log.1"));
+            self.file = std::fs::OpenOptions::new().create(true).append(true).open(&self.path).ok();
+            self.size = 0;
+        }
+        if let Some(f) = &mut self.file {
+            if f.write_all(buf).is_ok() {
+                self.size += buf.len() as u64;
+            }
+        }
+    }
+}
 
 impl Write for Tee {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         let _ = std::io::stdout().write_all(buf);
         if let Some(f) = &self.0 {
-            let _ = f.lock().unwrap().write_all(buf);
+            f.lock().unwrap().write(buf);
         }
         Ok(buf.len())
     }
@@ -284,7 +316,7 @@ fn main() {
     }
 
     let log_file = std::fs::create_dir_all(dir.join("logs"))
-        .and_then(|_| std::fs::OpenOptions::new().create(true).append(true).open(dir.join("logs").join("host.log")))
+        .and_then(|_| LogFile::open(dir.join("logs").join("host.log")))
         .ok()
         .map(|f| Arc::new(Mutex::new(f)));
     let tee = Tee(log_file);
