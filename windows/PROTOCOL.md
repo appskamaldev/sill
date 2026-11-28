@@ -351,7 +351,7 @@ written by hand (the Swift generator does not know these fields).
   the encoder's `OPUS_GET_LOOKAHEAD` (120 in the low-delay mode), `bitrate 128000`, `epoch`, no
   `cookie`, `source "desktop"` for the Desktop (WASAPI loopback of the default output) or `"app"`
   with `app` the window's app name for a streamed window (process loopback of the window's process
-  tree, Windows 10 2004+; a Store app's ApplicationFrameHost window is not caught). Another source
+  tree, Windows 10 2004+; for a Store app's frame, owned by ApplicationFrameHost, the process of its CoreWindow, and its title as `app`). Another source
   is a new epoch. Type 2: upstream's layout unchanged, one raw Opus packet (no Ogg)
   per message, flags bit 0 on a segment's first packet, header time stamp the wall clock of the
   packet's first decoded sample. Within upstream's caps (format ≤ 4 KB, packets ≤ 16 KB).
