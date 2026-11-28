@@ -541,5 +541,11 @@ do {
     check("10,000 random scrolls (\(events) later events): at the pointer, UIKit's own total, each reading sent as it came", bad == 0)
 }
 
+// FORK EXTENSION: an iPad app on a Mac: the Mac's own keyboard always counts; elsewhere GameController says.
+check("on a Mac, a keyboard counts with GameController silent", HardwareKeyboardPolicy.keyboardAttached(gameController: false, onMac: true))
+check("on a Mac, a keyboard counts with GameController's", HardwareKeyboardPolicy.keyboardAttached(gameController: true, onMac: true))
+check("an iPad or iPhone with one: attached", HardwareKeyboardPolicy.keyboardAttached(gameController: true, onMac: false))
+check("an iPad or iPhone with none: not attached", !HardwareKeyboardPolicy.keyboardAttached(gameController: false, onMac: false))
+
 print(fails == 0 ? "ok: \(passes) checks" : "FAILED: \(fails) of \(passes + fails) checks")
 exit(fails == 0 ? 0 : 1)

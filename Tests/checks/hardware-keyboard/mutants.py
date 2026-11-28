@@ -8,6 +8,8 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/HardwareKeyboardPolicy.swift")
 orig = open(SRC).read()
 MUTANTS = [
+    ("K-mac1 a Mac's own keyboard never counts", "        onMac || gameController\n", "        gameController\n"),
+    ("K-mac2 every device's keyboard counts", "        onMac || gameController\n", "        true\n"),
     ("M1 a keyboard's hold with something open", "var wantsAutomatic: Bool { onScreen && attached && takers.isEmpty }",
      "var wantsAutomatic: Bool { onScreen && attached }"),
     ("M2 a keyboard's hold with no keyboard", "var wantsAutomatic: Bool { onScreen && attached && takers.isEmpty }",

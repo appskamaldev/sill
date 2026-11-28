@@ -71,6 +71,13 @@ struct HardwareKeyboardPolicy: Equatable {
         self.attached = attached
     }
 
+    /// FORK EXTENSION: whether a hardware keyboard counts as attached (HardwareKeyboardMonitor): what
+    /// GameController says, and always on a Mac (`onMac`, an iPad app on Apple silicon, `isiOSAppOnMac`),
+    /// whose own keyboard then goes to the host as an iPad's Magic Keyboard does (Kamal, 2026-11-28).
+    static func keyboardAttached(gameController: Bool, onMac: Bool) -> Bool {
+        onMac || gameController
+    }
+
     /// The hardware keyboard's hold is wanted: a session's input view in a window, a keyboard attached,
     /// nothing open that takes the keyboard.
     var wantsAutomatic: Bool { onScreen && attached && takers.isEmpty }

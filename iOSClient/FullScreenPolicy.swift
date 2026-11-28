@@ -412,8 +412,10 @@ enum FullScreenPolicy {
     /// whose pointer points directly once the picture is not the trackpad. An iPhone has no such pointer (a mouse on
     /// one is AssistiveTouch's, which touches as a finger does), so nothing it reports pauses the switch: on Kamal's
     /// Duo, open flat with nothing connected (build 14, 2026-11-28), the picture went back to direct touch.
-    static func pointerDeviceCounts(miceConnected: Bool, isPad: Bool) -> Bool {
-        isPad && miceConnected
+    /// FORK EXTENSION: on a Mac (`onMac`, an iPad app on Apple silicon, `isiOSAppOnMac`) the Mac's own mouse or
+    /// trackpad is always there and points directly, whatever GameController reports (Kamal, 2026-11-28).
+    static func pointerDeviceCounts(miceConnected: Bool, isPad: Bool, onMac: Bool = false) -> Bool {
+        onMac || (isPad && miceConnected)
     }
 
     /// Whether this device's own pointer shows (`StreamClient.setPointerLayout`): wherever a trackpad of this

@@ -1623,7 +1623,7 @@ final class HardwareKeyboardMonitor: ObservableObject {
     @Published private(set) var attached: Bool
 
     private init() {
-        attached = Self.override ?? (GCKeyboard.coalesced != nil)
+        attached = Self.override ?? Self.counts(GCKeyboard.coalesced != nil)
         let center = NotificationCenter.default
         center.addObserver(forName: .GCKeyboardDidConnect, object: nil, queue: .main) { [weak self] _ in self?.connected(true) }
         center.addObserver(forName: .GCKeyboardDidDisconnect, object: nil, queue: .main) { [weak self] _ in self?.connected(false) }
@@ -1638,8 +1638,14 @@ final class HardwareKeyboardMonitor: ObservableObject {
               + (Self.override.map { " (-SillHardwareKeyboard \($0 ? 1 : 0) keeps it \($0 ? "attached" : "gone"))" } ?? ""))
         if now { installProbe() }
         #endif
-        guard Self.override == nil, now != attached else { return }
-        attached = now
+        guard Self.override == nil, Self.counts(now) != attached else { return }
+        attached = Self.counts(now)
+    }
+
+    /// HardwareKeyboardPolicy.keyboardAttached for this device: on a Mac its own keyboard always counts.
+    private static func counts(_ gameController: Bool) -> Bool {
+        HardwareKeyboardPolicy.keyboardAttached(gameController: gameController,
+                                                onMac: ProcessInfo.processInfo.isiOSAppOnMac)
     }
 
     private static var override: Bool? {
@@ -1678,7 +1684,7 @@ final class PointerDeviceMonitor: ObservableObject {
 
     private init() {
         mice = Set(GCMouse.mice().map(ObjectIdentifier.init))
-        connected = Self.override ?? FullScreenPolicy.pointerDeviceCounts(miceConnected: !mice.isEmpty, isPad: Self.isPad)
+        connected = Self.override ?? Self.counts(mice)
         let center = NotificationCenter.default
         center.addObserver(forName: .GCMouseDidConnect, object: nil, queue: .main) { [weak self] note in
             self?.changed(note.object as? GCMouse, connected: true)
@@ -1697,12 +1703,18 @@ final class PointerDeviceMonitor: ObservableObject {
         #if DEBUG
         print("pointer: GameController says a mouse or trackpad \(now ? "connected" : "went"), \(mice.count) now")
         #endif
-        let any = Self.override ?? FullScreenPolicy.pointerDeviceCounts(miceConnected: !mice.isEmpty, isPad: Self.isPad)
+        let any = Self.override ?? Self.counts(mice)
         guard any != connected else { return }
         connected = any
     }
 
     private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// FullScreenPolicy.pointerDeviceCounts for this device: on a Mac its own mouse or trackpad always counts.
+    private static func counts(_ mice: Set<ObjectIdentifier>) -> Bool {
+        FullScreenPolicy.pointerDeviceCounts(miceConnected: !mice.isEmpty, isPad: isPad,
+                                             onMac: ProcessInfo.processInfo.isiOSAppOnMac)
+    }
 
     private static var override: Bool? {
         #if DEBUG
