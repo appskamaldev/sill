@@ -10,6 +10,7 @@
 #[cfg(windows)]
 pub mod cursor;
 pub mod cursor_bits;
+pub mod place;
 #[cfg(windows)]
 mod win;
 #[cfg(windows)]

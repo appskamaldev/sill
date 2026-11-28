@@ -100,18 +100,19 @@ impl Fitter {
             self.fit = Some(Fit { hwnd: h, original, asked: want });
         }
         match ops::set_frame_size(h, want.0, want.1) {
-            Ok(()) => {
+            Ok(moved) => {
                 if let Some(f) = &mut self.fit {
                     f.asked = want;
                 }
                 info!(
-                    "Window fitted to the device: {}×{} DIPs ({}×{} px) for a {:.0}×{:.0} pt panel at scale {scale}.",
+                    "Window fitted to the device: {}×{} DIPs ({}×{} px) for a {:.0}×{:.0} pt panel at scale {scale}{}.",
                     (vw / scale).round(),
                     (vh / scale).round(),
                     want.0,
                     want.1,
                     vw,
-                    vh
+                    vh,
+                    if moved { ", moved to stay on screen" } else { "" }
                 );
             }
             Err(e) => warn!("Window fit refused: {e}"),

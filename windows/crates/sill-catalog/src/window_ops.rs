@@ -4,8 +4,9 @@
 use windows::core::{Result, GUID};
 use windows::Win32::Foundation::{E_FAIL, HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC, SelectObject, BITMAPINFO,
-    BITMAPINFOHEADER, DIB_RGB_COLORS, HGDIOBJ, HPALETTE,
+    CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, GetMonitorInfoW, MonitorFromWindow, ReleaseDC,
+    SelectObject, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, HGDIOBJ, HPALETTE, MONITORINFO,
+    MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::Graphics::Imaging::{
     CLSID_WICImagingFactory, GUID_ContainerFormatJpeg, GUID_WICPixelFormat24bppBGR, IWICImagingFactory,
@@ -18,7 +19,7 @@ use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetWindowRect, IsIconic, IsWindow, IsZoomed, PostMessageW, SetForegroundWindow, SetWindowPos,
     ShowWindow, PW_RENDERFULLCONTENT, SC_CLOSE, SC_MAXIMIZE, SC_MINIMIZE, SC_RESTORE, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOZORDER, SW_RESTORE, WM_SYSCOMMAND,
+    SWP_NOSIZE, SWP_NOZORDER, SW_RESTORE, WM_SYSCOMMAND,
 };
 
 fn hwnd(h: isize) -> HWND {
@@ -77,16 +78,53 @@ pub fn outer_rect(h: isize) -> Option<RECT> {
 }
 
 /// Sizes the window so its visible frame is `width`×`height` physical pixels, keeping its
-/// top-left where it is. The outer rectangle includes an invisible resize border (and shadow) the
-/// visible frame does not, so that margin is added.
-pub fn set_frame_size(h: isize, width: i32, height: i32) -> std::result::Result<(), String> {
+/// top-left where it is unless the new frame would leave its monitor's work area (the taskbar
+/// excluded): then it moves as little as keeps it there (upstream's fit nudge), and again if the
+/// app took another size (a minimum). The outer rectangle includes an invisible resize border
+/// (and shadow) the visible frame does not; the difference is kept. True when it moved.
+pub fn set_frame_size(h: isize, width: i32, height: i32) -> std::result::Result<bool, String> {
     let outer = outer_rect(h).ok_or("the window is gone")?;
     let frame = crate::windows_list::frame_of(hwnd(h)).unwrap_or(outer);
     let dw = (outer.right - outer.left) - (frame.right - frame.left);
     let dh = (outer.bottom - outer.top) - (frame.bottom - frame.top);
+    let (fl, ft) = (frame.left - outer.left, frame.top - outer.top);
+    let area = work_area(h);
+    let (x, y) = area.map_or((frame.left, frame.top), |a| crate::place::keep(frame.left, frame.top, width, height, a));
+    let moved = (x, y) != (frame.left, frame.top);
     unsafe {
-        SetWindowPos(hwnd(h), None, 0, 0, width + dw, height + dh, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
-            .map_err(|e| e.to_string())
+        let flags = if moved { SWP_NOZORDER | SWP_NOACTIVATE } else { SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE };
+        SetWindowPos(hwnd(h), None, x - fl, y - ft, width + dw, height + dh, flags).map_err(|e| e.to_string())?;
+    }
+    // The size the app took (a minimum, a grid) may still leave the area.
+    let (Some(a), Some(now)) = (area, crate::windows_list::frame_of(hwnd(h))) else { return Ok(moved) };
+    let (w2, h2) = (now.right - now.left, now.bottom - now.top);
+    let (x2, y2) = crate::place::keep(now.left, now.top, w2, h2, a);
+    if (x2, y2) != (now.left, now.top) {
+        let o = outer_rect(h).unwrap_or(outer);
+        unsafe {
+            let _ = SetWindowPos(
+                hwnd(h),
+                None,
+                o.left + (x2 - now.left),
+                o.top + (y2 - now.top),
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+        return Ok(true);
+    }
+    Ok(moved)
+}
+
+/// The work area (taskbar excluded) of the monitor holding most of the window.
+fn work_area(h: isize) -> Option<crate::place::Rect> {
+    unsafe {
+        let m = MonitorFromWindow(hwnd(h), MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        GetMonitorInfoW(m, &mut info).ok().ok()?;
+        let r = info.rcWork;
+        (r.right > r.left && r.bottom > r.top).then_some((r.left, r.top, r.right, r.bottom))
     }
 }
 

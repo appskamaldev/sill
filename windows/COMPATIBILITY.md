@@ -59,7 +59,7 @@ with the original Mac host (verified by connecting to Sill.app on the Mac).
 | Multiple displays (kind 47 cycle) | ✅ | monitor order main → right | 4 | planned |
 | Individual window streaming | ✅ (primary feature) | WGC window capture | 3 | planned |
 | Window list, thumbnails, icons, app list, launch app | ✅ | EnumWindows, WGC snapshot/JPEG, shell icons, Start-menu apps; `bundleID` = AppUserModelID or exe path | 3 | planned |
-| Fit window to device (viewport scale) | ✅ (AX resize) | `SetWindowPos`, restore on stop | 3 | planned |
+| Fit window to device (viewport scale) | ✅ (AX resize) | `SetWindowPos`, kept inside its monitor's work area (upstream `keep`), restore on stop | 3 | implemented; loopback checked (a 400×300 window at 1500,800 fitted to 1000×700 moved to stay on screen, put back after) |
 | Window commands close/minimize/full screen | ✅ | `WM_SYSCOMMAND` | 3 | planned |
 | Covered window keeps streaming | ❌ on Mac (SCK freezes covered windows) | ✅ WGC captures occluded windows | 3 | planned |
 | Minimized window streaming | ❌ | ❌ (WGC gives no frames) — same | — | — |
