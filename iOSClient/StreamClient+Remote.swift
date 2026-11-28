@@ -141,7 +141,7 @@ extension StreamClient {
     /// Forget: the record only. The Mac lists this device until it is removed there, and the
     /// status line says so.
     func forget(_ macID: String) {
-        let name = savedMac(macID) != nil ? displayName(macID) : (macs.first { $0.macID == macID }?.name ?? "the Mac")
+        let name = savedMac(macID) != nil ? displayName(macID) : (macs.first { $0.macID == macID }?.name ?? "the computer")
         if reconnect?.macID == macID { reconnect = nil }
         savedMacs.removeAll { $0.macID == macID }
         savedSightings.since[macID] = nil
@@ -149,7 +149,7 @@ extension StreamClient {
         setGroup(nil, for: macID)
         removePreview(for: macID)
         persistSavedMacs()
-        status = "Forgot \(name). It still lists this \(Self.deviceWord) until you remove it in Sill’s Settings on the Mac."
+        status = "Forgot \(name). It still lists this \(Self.deviceWord) until you remove it in Sill on that computer."
     }
 
     // MARK: Connection groups and preview pictures (ConnectionList)
@@ -1037,7 +1037,7 @@ extension StreamClient {
             return
         }
         pairingDial?.cancel()
-        let shown = macName ?? candidates.first?.display ?? "your Mac"
+        let shown = macName ?? candidates.first?.display ?? "your computer"
         pairing = .working("Pairing with \(shown)…")
         #if DEBUG
         print("remote: pairing with \(shown) (\(method)) at \(candidates.map(\.key))")

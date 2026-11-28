@@ -2703,7 +2703,7 @@ final class StreamClient: ObservableObject {
     /// A row the move home found not to be this session's Mac: not dialed again while it is listed
     /// (DiscoveryPolicy.HomeRows); another row with the Mac's tag is tried at once. Main thread.
     private func refuseHomeMove(_ c: NWConnection, why: String) {
-        print("remote: move home refused: \(why)")
+        releaseQuietLog("remote: move home refused: \(why)")
         if let row = homeMoveRow { homeMoveRows.refused.insert(row.id) }
         c.cancel()   // moveEnded, from .cancelled
     }
@@ -2740,14 +2740,14 @@ final class StreamClient: ObservableObject {
             if move.kind == .fromDirect {
                 // Another Mac of this name, on the network while this one is reached over AWDL: the
                 // two share no link, so mDNS renamed neither. Not tried again while that listing lasts.
-                print("move to the network refused: \(hostName) on the network is another Mac")
+                releaseQuietLog("move to the network refused: \(hostName) on the network is another Mac")
                 refusedListing = sightings.since[hostName]
             } else {
                 // Sill relaunched on the Mac, most likely: the session's own connection is to the
                 // launch that went, and the reconnect joins the new one when that connection ends.
                 // Or another Mac of this name on the cable: a move up does not try that listing of
                 // the cable again (DiscoveryPolicy's `refusedCable`).
-                print("path: move refused: \(hostName) there is another Mac, or another launch of Sill")
+                releaseQuietLog("path: move refused: \(hostName) there is another Mac, or another launch of Sill")
                 if move.kind == .toCable, !sessionDead { refusedCable = upListing }
             }
             c.cancel()   // moveEnded, from .cancelled
@@ -2774,16 +2774,16 @@ final class StreamClient: ObservableObject {
         }
         switch move.kind {
         case .fromRemote:
-            print("remote: move home refused: \(homeMoveName ?? hostName) on the network said goodbye (\(reason))")
+            releaseQuietLog("remote: move home refused: \(homeMoveName ?? hostName) on the network said goodbye (\(reason))")
             if let row = homeMoveRow { homeMoveRows.refused.insert(row.id) }
         case .fromDirect:
-            print("move to the network refused: \(hostName) on the network said goodbye (\(reason))")
+            releaseQuietLog("move to the network refused: \(hostName) on the network said goodbye (\(reason))")
             refusedListing = sightings.since[hostName]
         case .toCable:
-            print("path: move refused: \(hostName) on the cable said goodbye (\(reason))")
+            releaseQuietLog("path: move refused: \(hostName) on the cable said goodbye (\(reason))")
             refusedCable = upListing
         case .toWifi:
-            print("path: move refused: \(hostName) on Wi\u{2011}Fi said goodbye (\(reason))")
+            releaseQuietLog("path: move refused: \(hostName) on Wi\u{2011}Fi said goodbye (\(reason))")
         }
     }
 
@@ -5369,4 +5369,13 @@ private extension Data {
         _ = Swift.withUnsafeMutableBytes(of: &v) { copyBytes(to: $0, from: startIndex..<(startIndex + 8)) }
         return UInt64(bigEndian: v)
     }
+}
+
+
+/// FORK EXTENSION (the audit's release logging): a console line that names a host, its address or why it refused,
+/// printed in DEBUG builds only, so a Release build keeps host names off the device's log.
+@inline(__always) func releaseQuietLog(_ line: @autoclosure () -> String) {
+    #if DEBUG
+    print(line())
+    #endif
 }

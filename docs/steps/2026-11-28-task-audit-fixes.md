@@ -52,3 +52,12 @@ the check.
 `home-gallery` (11) and `windows-rig` (10), all caught. `compatibility` decodes a hello with `pcKeys` and a list
 with an unknown `hostPlatform`. The words' checks (goodbye, home-device, home-model, policy, remote-rules, tour,
 full-screen) follow the new copy. `Tests/windowsrig/run.sh` takes `RIG_ARGS` for harness screenshots.
+
+**Round 2 (branch `task/audit-fixes-2` from `task/duo-own-build` at 5f8ba269; build 17).** The Windows host shows a QR
+code too, so Add Computer reads "Show Sill’s pairing code on your computer (on a Mac, choose Pair iPhone or iPad… in
+the Sill menu; on a PC, open Pair), then point this ‹device› at it." and the welcome line is "Open Sill on your Mac or
+PC and show its pairing code." Forget's status, the pairing fallback and an older home row's status no longer say
+"Mac". The stream bar's labels, the Aa ruler's detents and value, the window controls' labels and Menus' label use
+text styles capped at xLarge (the bar keeps its size); the locked lines and the drawer search use `.subheadline`.
+The clipboard chip's Dismiss is a 44 × 44 pt frame. The seven Release `print`s that named a host go through
+`releaseQuietLog` (DEBUG only). Spotlight's "on the Mac" stays: it is offered only for a Mac host.

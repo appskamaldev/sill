@@ -45,7 +45,9 @@ struct MacMenuButton: View {
                     .foregroundStyle(open ? Palette.accent : Palette.text)
                     .frame(height: iconBox)
                 Text("Menus")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.weight(.medium))
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)   // scales a step or two; the bar stays compact
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(open ? Palette.accent : Palette.barLabel)
             }
         }

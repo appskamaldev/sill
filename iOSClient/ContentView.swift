@@ -2068,7 +2068,7 @@ struct ConnectScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 24)
                 .accessibilityAddTraits(.isHeader)
-            Text("Open Sill on your Mac and show its pairing code, or start pairing on your PC and enter its address and code.")
+            Text("Open Sill on your Mac or PC and show its pairing code.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

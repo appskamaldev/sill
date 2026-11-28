@@ -2253,7 +2253,9 @@ private struct TopBar: View {
                     .font(.system(size: 22))
                     .foregroundStyle(open ? Palette.accent : Palette.text)
                 Text(label)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.caption2.weight(.medium))
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)   // scales a step or two; the bar stays compact
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(open ? Palette.accent : Palette.barLabel)
             }
         }
@@ -2422,7 +2424,9 @@ struct TextScaleControl: View {
                     .foregroundStyle(Palette.text)
             }
             Text(TextScale.title(at: position))
-                .font(.system(size: 11, weight: .medium))
+                .font(.caption2.weight(.medium))
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)   // scales a step or two; the bar stays compact
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(Palette.barLabel)
         }
         .opacity(available ? 1 : Self.unavailableOpacity)     // dimmed: Aa sizes a window, and none streams
@@ -2514,7 +2518,9 @@ struct TextScaleControl: View {
                         .frame(width: 2, height: 9)
                         .offset(x: x(value) - 1, y: midY - 4.5)
                     Text(value == TextScale.off ? "Off" : TextScale.number(value))
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.caption2.weight(.medium))
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)   // scales a step or two; the bar stays compact
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(value == live ? Palette.text : Palette.barLabel)
                         .frame(width: step, alignment: .center)
                         .offset(x: x(value) - step / 2, y: midY + 9)
@@ -2535,7 +2541,9 @@ struct TextScaleControl: View {
             // outside the clip; it sits where the 58 pt bars put it (1 pt above the frame's top,
             // the digits 2 pt inside), and in the taller bars as it always has.
             Text(TextScale.title(at: live))
-                .font(.system(size: 13, weight: .semibold))
+                .font(.footnote.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(Palette.text)
                 .frame(width: 60, alignment: .center)
                 .offset(x: midX - 30, y: max(midY - 34, -1))
@@ -2828,7 +2836,9 @@ struct WindowLightsMenu: View {
                         .foregroundStyle(.black.opacity(0.65))
                 }
                 Text(label)
-                    .font(.system(size: 11, weight: .medium))   // 11 pt at least (the audit's L8)
+                    .font(.caption2.weight(.medium))
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)   // scales a step or two; the bar stays compact
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(Palette.barLabel)
                     .lineLimit(1)
             }
@@ -3024,11 +3034,11 @@ struct AppDrawer: View {
     private func lockedLine(_ why: LockedMac.Why) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: why == .otherUser ? "person.2.fill" : "lock.fill")
-                .font(.system(size: 15))
+                .font(.subheadline)
                 .foregroundStyle(Palette.muted)
                 .accessibilityHidden(true)
             Text(LockedMac.line(mac: client.macName, why: why))
-                .font(.system(size: 15))
+                .font(.subheadline)
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -3041,11 +3051,11 @@ struct AppDrawer: View {
     private var viewLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "person.2.fill")
-                .font(.system(size: 15))
+                .font(.subheadline)
                 .foregroundStyle(Palette.muted)
                 .accessibilityHidden(true)
             Text(LockedMac.viewPanelLine)
-                .font(.system(size: 15))
+                .font(.subheadline)
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -3061,7 +3071,7 @@ struct AppDrawer: View {
                 .foregroundStyle(Palette.muted)
             TextField("", text: $search,
                       prompt: Text("Search apps on \(client.macName)").foregroundColor(Palette.muted))
-                .font(.system(size: 15))
+                .font(.subheadline)
                 .foregroundStyle(Palette.text)
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
@@ -3174,7 +3184,7 @@ struct DrawerRow<Leading: View>: View {
             HStack(spacing: 12) {
                 leading()
                 Text(title)
-                    .font(.system(size: 15))
+                    .font(.subheadline)
                     .foregroundStyle(Palette.text)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
