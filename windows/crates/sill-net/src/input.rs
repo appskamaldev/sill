@@ -8,4 +8,12 @@ pub trait InputSink: Send + Sync {
     fn event(&self, session: u64, literal: bool, ev: &InputEvent);
     /// The session ended (or stopped viewing): release everything it holds.
     fn left(&self, session: u64);
+    /// Something arrived from session `session` (any message: a held key repeats only while its
+    /// device is heard).
+    fn heard(&self, _session: u64) {}
+    /// What the window list says of key repeat (`keyRepeat`): `Some(1)` when a held key repeats
+    /// on this host, so the device sends a hardware keyboard's characters as keys.
+    fn key_repeat(&self) -> Option<i64> {
+        None
+    }
 }

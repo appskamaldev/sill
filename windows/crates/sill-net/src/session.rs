@@ -37,6 +37,7 @@ pub fn window_list(host: &Host) -> WindowList {
     l.protocol = Some(PROTOCOL_CURRENT);
     // Fork extension: the client can show Windows keys (PROTOCOL.md §12).
     l.host_platform = Some("windows".into());
+    l.key_repeat = host.input.get().and_then(|i| i.key_repeat());
     l
 }
 
@@ -395,6 +396,9 @@ struct SessionState<'a> {
 impl SessionState<'_> {
     fn handle(&mut self, m: Message) {
         let (name, peer) = (self.name, self.peer);
+        if let Some(i) = self.host.input.get() {
+            i.heard(self.session_id);
+        }
         match m.kind {
             Kind::Ping => {
                 // At once, its payload and timestamp unchanged.

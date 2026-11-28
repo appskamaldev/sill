@@ -19,6 +19,7 @@
 //! - Every key this device holds down is released when it leaves.
 
 pub mod keymap;
+pub mod repeat;
 #[cfg(windows)]
 pub mod win;
 

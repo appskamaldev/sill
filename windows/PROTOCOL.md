@@ -225,8 +225,12 @@ are refused as IPv4, not taken as names). `sill-pairing` ports these exactly.
   Command+Space → Win (search). A key's down carries the device's modifiers; releasing all held keys
   when a device leaves.
 - `keyRepeat: 1` in the window list makes the client send hardware-keyboard characters as keys and
-  expect host-side repeat (use `SPI_GETKEYBOARDDELAY/SPEED`). MVP omits it, so the client types
-  them as text.
+  expect host-side repeat. The host sends it (sill-input `repeat`, upstream KeyRepeat.swift): the
+  last key pressed (not Ctrl, Shift, Alt, Windows, Caps/Num/Scroll Lock) repeats as its down again,
+  after `SPI_GETKEYBOARDDELAY` and at `SPI_GETKEYBOARDSPEED` read at the press; it stops at its
+  up, another key's down, text, the device leaving, nowhere to land, or the lock screen; it waits
+  while the device is quiet (0.5 s) and starts over after the delay; the first repeat needs a word
+  from the device no earlier than 0.3 s before it is due.
 
 ## 10. Host settings (kind 16), minimal MVP form
 

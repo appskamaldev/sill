@@ -15,7 +15,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+    GetSystemMetrics, SystemParametersInfoW, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+    SM_YVIRTUALSCREEN, SPI_GETKEYBOARDDELAY, SPI_GETKEYBOARDSPEED, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
 };
 
 /// Whether the input desktop is the user's ("Default"): not the lock screen, sign-in or a UAC
@@ -139,4 +140,15 @@ pub fn send(actions: &[Action]) -> usize {
         }
     }
     unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) as usize }
+}
+
+/// Windows' own key repeat (Keyboard settings: Repeat delay and Repeat rate), read now.
+pub fn repeat_timing() -> crate::repeat::Timing {
+    let (mut delay, mut speed) = (1u32, 31u32);
+    unsafe {
+        let none = SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0);
+        let _ = SystemParametersInfoW(SPI_GETKEYBOARDDELAY, 0, Some(&mut delay as *mut u32 as *mut _), none);
+        let _ = SystemParametersInfoW(SPI_GETKEYBOARDSPEED, 0, Some(&mut speed as *mut u32 as *mut _), none);
+    }
+    crate::repeat::Timing::windows(delay, speed)
 }
