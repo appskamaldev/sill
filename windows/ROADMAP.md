@@ -3,6 +3,36 @@
 Each phase ends with a **hardware checkpoint** by Kamal (exact steps in TESTING.md). A build that
 compiles is not a pass; interoperability is proven only on the Duo.
 
+## Where it stands (2026-11-28, branch `task/windows-phase2`)
+
+Phases 0–5 are built. What is proven on Kamal's hardware, what waits for a device, and what was
+left out is below; COMPATIBILITY.md's matrix has it feature by feature, TESTING.md the evidence.
+
+| Phase | Status |
+|---|---|
+| 0 Feasibility | done (2026-11-27) |
+| 1 Protocol interoperability | done; Checkpoint 1 passed on the Duo (4d6f4ab1) but for R1's "Not paired", fixed after (alert 46) and proven on loopback; the Duo re-run is not recorded |
+| 2 MVP streaming | done; desktop, input, settings tested on the Duo (2026-11-27); tray and WinUI app tested on the laptop |
+| 3 Application streaming | done; cursor shape (Duo), key repeat (iPad Pro), smooth scrolling and Tailscale taps (Duo) tested; window streaming on the Mac's rig; the remote pointer (two devices) and keeping a fitted window on screen loopback-checked only |
+| 4 Advanced | clipboard, gestures, multiple displays, Opus audio (Desktop, a window's app, Store apps): built, loopback-checked, waiting for devices (Sill Dev build 15 for audio; a second monitor for kind 47) |
+| 5 Optimisation and distribution | oneVPL encoder, 60 fps at 1920×1200 (ADR-9; colour checked on the rig); capture helper process (ADR-10); per-user installer (unsigned); security review (SECURITY.md, one fix). Waiting: oneVPL on a device, the installer's UAC path and uninstall question, the Public-network path (needs administrator rights to stage) |
+
+### Waiting for Kamal's hardware
+Multiple displays (kind 47), Opus audio on Sill Dev, 60 fps through oneVPL on the Duo, clipboard
+both ways, trackpad gestures, the remote pointer with two devices, a fit near the screen's edge,
+the installer run with its firewall task and the uninstall question, and the R1 "Not paired" re-run.
+
+### Left out (product decisions, not scheduled)
+- **Secure desktop / lock screen streaming and password typing:** needs an opt-in SYSTEM helper
+  (R6). Not built; Kamal's decision. While the screen is locked the host streams nothing new and
+  takes no input, clipboard, sound, pointer or gestures.
+- The list's `locked` / `offConsole` fields, privacy mode, signed host info (kind 18), showing the
+  code on a device's request (kind 21), home/away quality, adaptive bitrate, app menus (kinds
+  24/25/27), a virtual display (IddCx), a software encoder, a signed installer (MSIX/winget), the
+  catalog's icons and thumbnails in a helper (about 50 MB after a first session).
+
+## The plan as written (2026-11-27)
+
 ## Phase 0 — Feasibility ✅ (this assessment, 2026-11-27)
 Audit, protocol doc, feasibility, stack, risks, structure, MVP definition. **Awaiting approval.**
 
