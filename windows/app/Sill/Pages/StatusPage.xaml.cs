@@ -42,7 +42,10 @@ public sealed partial class StatusPage : SillPage
             StateIcon.Glyph = "";
             StateDisc.Fill = Ui.B("AccentFillColorDefaultBrush");
         }
+        Ui.Announce(StateTitle);
+        PauseButton.IsEnabled = true;
         PauseText.Text = s.Paused ? "Resume" : "Pause";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PauseButton, s.Paused ? "Resume hosting" : "Pause hosting");
         PauseGlyph.Glyph = s.Paused ? "" : "";
 
         StatsGrid.Visibility = streaming ? Visibility.Visible : Visibility.Collapsed;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -7,6 +8,8 @@ using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.System;
 
 namespace Sill;
 
@@ -16,6 +19,9 @@ namespace Sill;
 /// code it was given.
 public sealed partial class ComputersPage : SillPage
 {
+    /// The viewer windows this app started, by computer, so a second Connect brings one forward.
+    static readonly Dictionary<string, Process> Viewers = new();
+
     public ComputersPage()
     {
         InitializeComponent();
@@ -34,11 +40,23 @@ public sealed partial class ComputersPage : SillPage
         return null;
     }
 
-    static ProcessStartInfo Start(string exe, params string[] args)
+    static ProcessStartInfo Start(string exe, bool output, params string[] args)
     {
-        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8 };
+        var psi = new ProcessStartInfo(exe)
+        {
+            UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = output, RedirectStandardError = true, StandardErrorEncoding = Encoding.UTF8,
+        };
+        if (output) psi.StandardOutputEncoding = Encoding.UTF8;
         foreach (var a in args) psi.ArgumentList.Add(a);
         return psi;
+    }
+
+    /// The last non-empty line sill-view wrote to stderr, without its "sill-view: " prefix.
+    static string LastLine(string error)
+    {
+        var last = error.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) ?? "";
+        return last.StartsWith("sill-view: ") ? last["sill-view: ".Length..] : last;
     }
 
     /// Runs sill-view and returns (exit code, stdout, the last line of stderr).
@@ -50,22 +68,29 @@ public sealed partial class ComputersPage : SillPage
                 : (1, "", "Demo mode: nothing is paired or changed.");
         var exe = Viewer();
         if (exe is null) return (-1, "", "sill-view.exe is not installed beside Sill.");
-        using var p = Process.Start(Start(exe, args));
+        using var p = Process.Start(Start(exe, true, args));
         if (p is null) return (-1, "", "sill-view.exe did not start.");
-        var output = await p.StandardOutput.ReadToEndAsync();
-        var error = await p.StandardError.ReadToEndAsync();
+        // Both at once, so a full stderr pipe cannot stall the child while stdout is read.
+        var output = p.StandardOutput.ReadToEndAsync();
+        var error = p.StandardError.ReadToEndAsync();
+        await Task.WhenAll(output, error);
         await p.WaitForExitAsync();
-        var last = error.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) ?? "";
-        return (p.ExitCode, output, last.StartsWith("sill-view: ") ? last["sill-view: ".Length..] : last);
+        var last = LastLine(error.Result);
+        if (last.Length == 0 && p.ExitCode != 0) last = $"sill-view exited with code {p.ExitCode}.";
+        return (p.ExitCode, output.Result, last);
     }
 
     async Task Reload()
     {
+        LoadingRing.Visibility = Visibility.Visible;
+        LoadingRing.IsActive = true;
         var (code, output, error) = await RunViewer("list", "--json");
+        LoadingRing.IsActive = false;
+        LoadingRing.Visibility = Visibility.Collapsed;
         List.Children.Clear();
         if (code != 0)
         {
-            Empty.Visibility = Visibility.Visible;
+            Empty.Visibility = Visibility.Collapsed;
             Show(InfoBarSeverity.Error, "Could not read the paired computers", error);
             return;
         }
@@ -78,12 +103,24 @@ public sealed partial class ComputersPage : SillPage
             var id = r?["macID"]?.GetValue<string>() ?? "";
             var address = r?["address"]?.GetValue<string>();
             var paired = r?["pairedAt"]?.GetValue<double>() ?? now;
-            var detail = string.Join(" · ", new[] { address ?? "", $"paired {Format.Ago(paired, now)}", id }.Where(x => x.Length > 0));
+            var detail = string.Join(" · ", new[] { address ?? "", $"paired {Format.Ago(paired, now)}" }.Where(x => x.Length > 0));
             var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             trailing.Children.Add(Ui.TextButton("Connect", () => Connect(id, name), $"Connect to {name}", accent: true));
             trailing.Children.Add(Ui.TextButton("Forget", () => Forget(id, name), $"Forget {name}"));
-            List.Children.Add(Ui.Row("", name, detail, trailing));
+            var row = Ui.Row("", name, detail, trailing);
+            if (id.Length > 0) ToolTipService.SetToolTip(row, $"ID {id}");
+            List.Children.Add(row);
         }
+    }
+
+    /// After the list is rebuilt: the first row's Connect button, or the address box.
+    void FocusFirst()
+    {
+        if (List.Children.FirstOrDefault() is Border { Child: Grid g }
+            && g.Children.OfType<StackPanel>().LastOrDefault()?.Children.FirstOrDefault() is Control c)
+            c.Focus(FocusState.Programmatic);
+        else
+            Address.Focus(FocusState.Programmatic);
     }
 
     void Show(InfoBarSeverity severity, string title, string message)
@@ -92,6 +129,13 @@ public sealed partial class ComputersPage : SillPage
         Result.Title = title;
         Result.Message = message;
         Result.IsOpen = true;
+    }
+
+    void OnFieldKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter || !PairButton.IsEnabled) return;
+        e.Handled = true;
+        OnPair(PairButton, new RoutedEventArgs());
     }
 
     async void OnPair(object sender, RoutedEventArgs e)
@@ -120,7 +164,9 @@ public sealed partial class ComputersPage : SillPage
             var (exit, output, error) = await RunViewer(args);
             if (exit == 0)
             {
-                Show(InfoBarSeverity.Success, "Paired", output.Trim());
+                // Only the last line ("Paired with …"), not the progress printed before it.
+                var done = output.Split('\n').Select(l => l.Trim()).LastOrDefault(l => l.Length > 0) ?? "";
+                Show(InfoBarSeverity.Success, "Paired", done);
                 Code.Text = "";
                 await Reload();
             }
@@ -135,22 +181,55 @@ public sealed partial class ComputersPage : SillPage
         }
     }
 
-    void Connect(string id, string name)
+    /// Opens the viewer window, or brings forward the one already open for this computer. If the
+    /// viewer ends with an error, its last stderr line is shown here.
+    async void Connect(string id, string name)
     {
         if (StatusService.Shared.Demo) { Show(InfoBarSeverity.Informational, $"Connecting to {name}", "The viewer opens in its own window."); return; }
+        if (Viewers.TryGetValue(id, out var running) && !running.HasExited)
+        {
+            running.Refresh();
+            if (running.MainWindowHandle != IntPtr.Zero) Native.Foreground(running.MainWindowHandle);
+            return;
+        }
         var exe = Viewer();
         if (exe is null) { Show(InfoBarSeverity.Error, "Viewer missing", "sill-view.exe is not installed beside Sill."); return; }
-        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = true };
-        psi.ArgumentList.Add("connect");
-        psi.ArgumentList.Add(id);
+        Process? p;
         try
         {
-            Process.Start(psi);
-            Show(InfoBarSeverity.Informational, $"Connecting to {name}", "The viewer opens in its own window.");
+            p = Process.Start(Start(exe, false, "connect", id));
         }
         catch (Exception ex)
         {
             Show(InfoBarSeverity.Error, "The viewer did not start", ex.Message);
+            return;
+        }
+        if (p is null) { Show(InfoBarSeverity.Error, "The viewer did not start", "sill-view.exe did not start."); return; }
+        Viewers[id] = p;
+        var connecting = $"Connecting to {name}";
+        Show(InfoBarSeverity.Informational, connecting, "The viewer opens in its own window.");
+        try
+        {
+            // Line by line, keeping only the last: a long session may log a lot.
+            var last = "";
+            while (await p.StandardError.ReadLineAsync() is string line)
+                if (line.Trim().Length > 0) last = LastLine(line);
+            await p.WaitForExitAsync();
+            if (p.ExitCode != 0)
+            {
+                Show(InfoBarSeverity.Error, $"Could not connect to {name}", last.Length > 0 ? last : $"The viewer exited with code {p.ExitCode}.");
+            }
+            else if (Result.IsOpen && Result.Title == connecting)
+                Result.IsOpen = false;
+        }
+        catch (Exception ex)
+        {
+            App.Log("viewer: " + ex.Message);
+        }
+        finally
+        {
+            if (Viewers.TryGetValue(id, out var v) && ReferenceEquals(v, p)) Viewers.Remove(id);
+            p.Dispose();
         }
     }
 
@@ -169,5 +248,6 @@ public sealed partial class ComputersPage : SillPage
         var (exit, _, error) = await RunViewer("forget", id);
         if (exit != 0) Show(InfoBarSeverity.Error, "Could not forget it", error);
         await Reload();
+        FocusFirst();
     }
 }

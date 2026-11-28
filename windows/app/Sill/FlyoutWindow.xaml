@@ -47,22 +47,24 @@
                 <TextBlock x:Name="PcName" Style="{StaticResource Secondary}" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{ThemeResource SystemFillColorSuccessBrush}" VerticalAlignment="Center" />
-                <TextBlock x:Name="StateText" Text="Ready for your devices" Style="{StaticResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{ThemeResource ControlStrongFillColorDisabledBrush}" VerticalAlignment="Center" />
+                <TextBlock x:Name="StateText" Text="Checking Sill…" Style="{StaticResource BodyTextBlockStyle}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </StackPanel>
 
-        <StackPanel Grid.Row="1" Padding="12,0,12,0" Spacing="2">
+        <ScrollViewer Grid.Row="1">
+        <StackPanel Padding="12,0,12,0" Spacing="2">
             <TextBlock Text="Devices" Style="{StaticResource Secondary}" Margin="8,4,0,4" />
             <StackPanel x:Name="DeviceList" Spacing="2" />
             <TextBlock x:Name="NoDevices" Text="No devices yet. Pair your iPhone or iPad to begin." Style="{StaticResource Secondary}" Margin="8,4,8,8" Visibility="Collapsed" />
-            <Button x:Name="PairButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Margin="8,12,8,16" Height="36" Click="OnPair">
+            <Button x:Name="PairButton" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Margin="8,12,8,16" MinHeight="36" Click="OnPair" AutomationProperties.Name="Pair a device">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xED14;" FontSize="14" />
                     <TextBlock Text="Pair a device…" />
                 </StackPanel>
             </Button>
         </StackPanel>
+        </ScrollViewer>
 
         <Grid Grid.Row="2" Padding="12,10" Background="{ThemeResource LayerOnAcrylicFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" Spacing="4">

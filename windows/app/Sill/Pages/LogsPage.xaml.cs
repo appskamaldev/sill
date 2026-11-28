@@ -45,11 +45,12 @@ public sealed partial class LogsPage : SillPage
         finally { loading = false; }
     }
 
-    void OnCopy(object sender, RoutedEventArgs e) => Ui.Copy(LogText.Text);
+    void OnCopy(object sender, RoutedEventArgs e) => Ui.Copy(LogText.Text, CopyButton);
 
     void OnOpenFolder(object sender, RoutedEventArgs e)
     {
         var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sill", "logs");
-        if (Directory.Exists(dir)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+        Directory.CreateDirectory(dir);
+        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
     }
 }

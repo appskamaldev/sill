@@ -1,3 +1,4 @@
+using System;
 using System.Text.Json.Nodes;
 using System.Linq;
 using Microsoft.UI.Xaml;
@@ -8,6 +9,7 @@ namespace Sill;
 public sealed partial class NetworkPage : SillPage
 {
     bool updating;
+    bool confirming;
     string key = "";
 
     public NetworkPage()
@@ -19,7 +21,7 @@ public sealed partial class NetworkPage : SillPage
     {
         if (s is null) return;
         updating = true;
-        RequirePairing.IsOn = s.Settings.RequirePairing;
+        if (!confirming) RequirePairing.IsOn = s.Settings.RequirePairing;
         StartAtLogin.IsOn = s.Settings.StartAtLogin == true;
         StartAtLogin.IsEnabled = s.Settings.StartAtLogin is not null;
         updating = false;
@@ -36,16 +38,43 @@ public sealed partial class NetworkPage : SillPage
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             row.Children.Add(new TextBlock { Text = a.Ip, FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["MonoFont"], VerticalAlignment = VerticalAlignment.Center, IsTextSelectionEnabled = true });
             var ip = a.Ip;
-            row.Children.Add(Ui.IconButton("", $"Copy {ip}", () => Ui.Copy(ip)));
+            Button? copy = null;
+            copy = Ui.IconButton("", $"Copy {ip}", () => Ui.Copy(ip, copy));
+            row.Children.Add(copy);
             AddressList.Children.Add(Ui.Row(a.Kind == "tailscale" ? "" : "", title, detail, row));
         }
         AddressList.Children.Add(Ui.Row("", "Port", "Devices use it with any address above; type it only if you changed it.",
             new TextBlock { Text = s.RemotePort.ToString(), FontFamily = (Microsoft.UI.Xaml.Media.FontFamily)Application.Current.Resources["MonoFont"] }));
     }
 
-    void OnRequirePairing(object sender, RoutedEventArgs e)
+    async void OnRequirePairing(object sender, RoutedEventArgs e)
     {
-        if (!updating) Run(Req.Of("set", "requirePairing", RequirePairing.IsOn));
+        if (updating) return;
+        if (!RequirePairing.IsOn)
+        {
+            var confirm = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = "Let any device on this network connect?",
+                Content = "Anyone on this Wi‑Fi could see and control this PC without pairing.",
+                PrimaryButtonText = "Turn off pairing",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close,
+            };
+            confirming = true;
+            var ok = await confirm.ShowAsync() == ContentDialogResult.Primary;
+            confirming = false;
+            if (!ok)
+            {
+                updating = true;
+                RequirePairing.IsOn = true;
+                updating = false;
+                return;
+            }
+            Run(Req.Of("set", "requirePairing", false));
+            return;
+        }
+        Run(Req.Of("set", "requirePairing", true));
     }
 
     void OnStartAtLogin(object sender, RoutedEventArgs e)

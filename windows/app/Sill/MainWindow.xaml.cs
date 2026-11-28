@@ -27,6 +27,8 @@ public sealed partial class MainWindow : Window
         // only once Tab or the arrow keys are used.
         Activated += FocusSelectedOnce;
         Nav.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => (Nav.SelectedItem as Control)?.Focus(FocusState.Pointer));
+        // The caption buttons follow a system light/dark or high-contrast switch while open.
+        if (Content is FrameworkElement root) root.ActualThemeChanged += (_, _) => Native.Theme(this, App.Current?.Theme ?? ElementTheme.Default);
         StatusService.Shared.Updated += OnStatus;
         Closed += (_, _) => StatusService.Shared.Updated -= OnStatus;
         OnStatus();

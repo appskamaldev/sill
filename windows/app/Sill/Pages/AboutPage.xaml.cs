@@ -12,6 +12,7 @@ public sealed partial class AboutPage : SillPage
     protected override void Render(Status? s)
     {
         var app = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "?";
-        VersionText.Text = s is null ? $"App {app}" : $"App {app} · Host {s.Version} · This PC's ID {s.MacId}";
+        VersionText.Text = s is null ? $"App {app}" : $"App {app} · Host {s.Version}";
+        Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(VersionText, s is null ? null : $"This PC's ID {s.MacId}");
     }
 }

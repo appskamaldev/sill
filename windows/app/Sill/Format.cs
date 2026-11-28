@@ -28,7 +28,7 @@ public static class Format
         return string.IsNullOrWhiteSpace(name) ? kind ?? "Device" : name;
     }
 
-    /// "Sill 0.6.2 · App Store" style: Dev builds have three digits of build, App Store four.
+    /// The app a device runs, as it reports it ("Sill 0.6.2"), or "Sill" when it does not say.
     public static string App(string? app) => app ?? "Sill";
 
     public static string Ago(double then, double now)

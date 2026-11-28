@@ -7,7 +7,7 @@
         <StackPanel MaxWidth="1000" Padding="40,28,40,40">
             <Grid>
                 <TextBlock Text="Devices" Style="{StaticResource PageTitle}" />
-                <Button HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Click="OnPair">
+                <Button x:Name="PairButton" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Click="OnPair" AutomationProperties.Name="Pair a device">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE710;" FontSize="14" />
                         <TextBlock Text="Pair a device" />
@@ -16,6 +16,7 @@
             </Grid>
             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
                        Text="The iPhones and iPads that can connect to this PC. Removing one ends its session, and it must pair again." />
+            <ProgressRing x:Name="LoadingRing" IsActive="True" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="Loading the devices" />
             <StackPanel x:Name="List" Spacing="4" />
             <Border x:Name="Empty" Style="{StaticResource Card}" Padding="24" Visibility="Collapsed">
                 <StackPanel Spacing="8" HorizontalAlignment="Center">

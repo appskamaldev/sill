@@ -24,10 +24,12 @@
         <NavigationView
             x:Name="Nav"
             Grid.Row="1"
-            PaneDisplayMode="Left"
+            PaneDisplayMode="Auto"
+            CompactModeThresholdWidth="560"
+            ExpandedModeThresholdWidth="900"
             IsBackButtonVisible="Collapsed"
             IsSettingsVisible="False"
-            IsPaneToggleButtonVisible="False"
+            IsPaneToggleButtonVisible="True"
             OpenPaneLength="260"
             SelectionChanged="OnSelectionChanged">
             <NavigationView.MenuItems>

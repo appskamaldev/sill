@@ -4,6 +4,31 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Sill">
     <ScrollViewer>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <!-- Narrow windows: the buttons under the state, the numbers two by two. -->
+                <VisualState x:Name="Narrow">
+                    <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="0" /></VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="StateButtons.(Grid.Row)" Value="1" />
+                        <Setter Target="StateButtons.(Grid.Column)" Value="1" />
+                        <Setter Target="StateButtons.Margin" Value="0,12,0,0" />
+                        <Setter Target="RateCard.(Grid.Row)" Value="1" />
+                        <Setter Target="RateCard.(Grid.Column)" Value="0" />
+                        <Setter Target="CostCard.(Grid.Row)" Value="1" />
+                        <Setter Target="CostCard.(Grid.Column)" Value="1" />
+                        <Setter Target="StatsCol2.Width" Value="0" />
+                        <Setter Target="StatsCol3.Width" Value="0" />
+                        <Setter Target="StatsGrid.ColumnSpacing" Value="0" />
+                        <Setter Target="LatencyCard.Margin" Value="12,0,0,0" />
+                        <Setter Target="CostCard.Margin" Value="12,0,0,0" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Wide">
+                    <VisualState.StateTriggers><AdaptiveTrigger MinWindowWidth="900" /></VisualState.StateTriggers>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <StackPanel MaxWidth="1000" Padding="40,28,40,40" HorizontalAlignment="Stretch">
             <TextBlock Text="Status" Style="{StaticResource PageTitle}" />
 
@@ -15,17 +40,20 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <Grid Width="56" Height="56" VerticalAlignment="Center">
                         <Ellipse x:Name="StateDisc" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
                         <FontIcon x:Name="StateIcon" Glyph="&#xE7F4;" FontSize="24" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
                     </Grid>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock x:Name="StateTitle" Text="Ready for your devices" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
-                        <TextBlock x:Name="StateDetail" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
-                                   Text="Open Sill on your iPhone or iPad to see and control this PC." />
+                        <TextBlock x:Name="StateTitle" Text="Checking Sill…" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="StateDetail" Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button x:Name="PauseButton" Click="OnPause" MinWidth="120">
+                    <StackPanel x:Name="StateButtons" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button x:Name="PauseButton" Click="OnPause" MinWidth="120" IsEnabled="False" AutomationProperties.Name="Pause hosting">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon x:Name="PauseGlyph" Glyph="&#xE769;" FontSize="14" />
                                 <TextBlock x:Name="PauseText" Text="Pause" />
@@ -37,32 +65,36 @@
             </Border>
 
             <!-- Live numbers, while something streams. -->
-            <Grid x:Name="StatsGrid" ColumnSpacing="12" Margin="0,12,0,0" Visibility="Collapsed">
+            <Grid x:Name="StatsGrid" ColumnSpacing="12" RowSpacing="12" Margin="0,12,0,0" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition x:Name="StatsCol2" Width="*" />
+                    <ColumnDefinition x:Name="StatsCol3" Width="*" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Border Style="{StaticResource Card}" Grid.Column="0">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Frame rate" Style="{StaticResource Secondary}" />
                         <TextBlock x:Name="FpsText" Text="–" Style="{StaticResource SubtitleTextBlockStyle}" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Grid.Column="1">
+                <Border x:Name="LatencyCard" Style="{StaticResource Card}" Grid.Column="1">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Delay on this PC" Style="{StaticResource Secondary}" />
                         <TextBlock x:Name="LatencyText" Text="–" Style="{StaticResource SubtitleTextBlockStyle}" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Grid.Column="2">
+                <Border x:Name="RateCard" Style="{StaticResource Card}" Grid.Column="2">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Data rate" Style="{StaticResource Secondary}" />
                         <TextBlock x:Name="RateText" Text="–" Style="{StaticResource SubtitleTextBlockStyle}" />
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource Card}" Grid.Column="3">
+                <Border x:Name="CostCard" Style="{StaticResource Card}" Grid.Column="3">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Sill's CPU · memory" Style="{StaticResource Secondary}" />
                         <TextBlock x:Name="CostText" Text="–" Style="{StaticResource SubtitleTextBlockStyle}" />
@@ -72,7 +104,7 @@
 
             <TextBlock Text="Connected now" Style="{StaticResource SectionHeader}" />
             <StackPanel x:Name="SessionList" Spacing="4" />
-            <Border x:Name="NoSessions" Style="{StaticResource Card}">
+            <Border x:Name="NoSessions" Style="{StaticResource Card}" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal" Spacing="16">
                     <FontIcon Glyph="&#xE8EA;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock Text="No device is connected." Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />

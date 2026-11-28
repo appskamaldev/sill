@@ -26,7 +26,7 @@
             <TextBlock Text="Open source" Style="{StaticResource SectionHeader}" />
             <Border Style="{StaticResource Card}">
                 <StackPanel Spacing="6">
-                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" Text="Sill is open source under the Apache License 2.0. The Windows host is built with Rust (windows-rs, rustls, tokio and others; MIT, Apache-2.0, ISC and BSD-3-Clause licences) and this app with the Windows App SDK (MIT) on .NET (MIT)." />
+                    <TextBlock Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" Text="Sill is open source under the Apache License 2.0. The Windows host is built with Rust (windows-rs, rustls, tokio and others; MIT, Apache-2.0, ISC and BSD-3-Clause licenses) and this app with the Windows App SDK (MIT) on .NET (MIT)." />
                     <HyperlinkButton Content="github.com/appskamaldev/sill" NavigateUri="https://github.com/appskamaldev/sill" Padding="0" />
                 </StackPanel>
             </Border>

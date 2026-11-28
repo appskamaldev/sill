@@ -12,10 +12,10 @@
             <TextBlock Text="Logs" Style="{StaticResource PageTitle}" />
             <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <ToggleSwitch x:Name="Follow" IsOn="True" OnContent="Follow" OffContent="Follow" MinWidth="0" AutomationProperties.Name="Follow new lines" />
-                <Button Click="OnCopy">
+                <Button x:Name="CopyButton" Click="OnCopy" AutomationProperties.Name="Copy the log">
                     <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8C8;" FontSize="14" /><TextBlock Text="Copy" /></StackPanel>
                 </Button>
-                <Button Click="OnOpenFolder">
+                <Button Click="OnOpenFolder" AutomationProperties.Name="Open the logs folder">
                     <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE838;" FontSize="14" /><TextBlock Text="Open folder" /></StackPanel>
                 </Button>
             </StackPanel>

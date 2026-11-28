@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
@@ -104,11 +105,35 @@ public static class Ui
         return new Border { Background = B("SystemFillColorSuccessBrush"), CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 3), Child = tb };
     }
 
-    public static void Copy(string text)
+    /// Copies text; with the button that did it, Narrator hears "Copied".
+    public static void Copy(string text, UIElement? from = null)
     {
         var p = new Windows.ApplicationModel.DataTransfer.DataPackage();
         p.SetText(text);
         Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(p);
+        if (from is not null)
+            FrameworkElementAutomationPeer.FromElement(from)?.RaiseNotificationEvent(
+                AutomationNotificationKind.ActionCompleted, AutomationNotificationProcessing.ImportantMostRecent, "Copied", "copied");
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextBlock, string> announced = new();
+
+    /// Tells Narrator a live-region text changed (AutomationProperties.LiveSetting), once per new text.
+    public static void Announce(TextBlock t)
+    {
+        if (announced.TryGetValue(t, out var last) && last == t.Text) return;
+        var first = last is null;
+        announced.AddOrUpdate(t, t.Text);
+        if (first) return; // The page's first render is read with the page.
+        FrameworkElementAutomationPeer.FromElement(t)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    /// Whether an element is inside another.
+    public static bool IsIn(DependencyObject? d, DependencyObject parent)
+    {
+        for (; d is not null; d = VisualTreeHelper.GetParent(d))
+            if (ReferenceEquals(d, parent)) return true;
+        return false;
     }
 
     /// The device's glyph: an iPad, or a phone.

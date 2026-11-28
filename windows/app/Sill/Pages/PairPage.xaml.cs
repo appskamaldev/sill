@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 
@@ -22,6 +23,9 @@ public sealed partial class PairPage : SillPage
     {
         if (s is null) return;
         var p = s.Pairing;
+        // The card that holds the focused button collapses: move focus to the other card's first button.
+        var wasOpen = Open.Visibility == Visibility.Visible;
+        var focusMoves = (p is null) == wasOpen && XamlRoot is not null && FocusManager.GetFocusedElement(XamlRoot) is DependencyObject f && Ui.IsIn(f, wasOpen ? Open : Closed);
         Closed.Visibility = p is null ? Visibility.Visible : Visibility.Collapsed;
         Open.Visibility = p is null ? Visibility.Collapsed : Visibility.Visible;
         if (p is not null)
@@ -38,6 +42,7 @@ public sealed partial class PairPage : SillPage
             AutomationProperties.SetName(QrBox, $"Pairing QR code, code {p.Code}");
         }
         else link = "";
+        if (focusMoves) (p is null ? StartButton : CopyCodeButton).Focus(FocusState.Programmatic);
 
         var key = string.Join("|", s.Addresses.Select(a => a.Ip)) + s.RemotePort;
         if (key == addressesKey) return;
@@ -55,7 +60,9 @@ public sealed partial class PairPage : SillPage
                 VerticalAlignment = VerticalAlignment.Center, IsTextSelectionEnabled = true,
             });
             var ip = a.Ip;
-            row.Children.Add(Ui.IconButton("", $"Copy {ip}", () => Ui.Copy(ip)));
+            Microsoft.UI.Xaml.Controls.Button? copy = null;
+            copy = Ui.IconButton("", $"Copy {ip}", () => Ui.Copy(ip, copy));
+            row.Children.Add(copy);
             AddressList.Children.Add(Ui.Row(glyph, title, detail, row));
         }
     }
@@ -91,6 +98,6 @@ public sealed partial class PairPage : SillPage
     void OnCopyCode(object sender, RoutedEventArgs e)
     {
         var code = StatusService.Shared.Current?.Pairing?.Code;
-        if (code is not null) Ui.Copy(code.Replace(" ", ""));
+        if (code is not null) Ui.Copy(code.Replace(" ", ""), CopyCodeButton);
     }
 }

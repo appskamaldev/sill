@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 // The tray flyout: what Sill is doing, the devices, and the few things to do from the tray. It sits
 // above the notification area and closes when it loses focus, like the system's own flyouts.
 
+using System;
 using System.Linq;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -18,6 +19,7 @@ public sealed partial class FlyoutWindow : Window
     string key = "";
     bool closing;
     bool wasActive;
+    double placed = 460;
 
     public FlyoutWindow()
     {
@@ -52,6 +54,8 @@ public sealed partial class FlyoutWindow : Window
     public void Show()
     {
         Place(460);
+        // Then fit the content (larger text, more devices), up to the work area.
+        Root.Loaded += (_, _) => Fit();
         if (Content is FrameworkElement root) root.RequestedTheme = App.Current?.Theme ?? ElementTheme.Default;
         Activate();
         Native.Foreground(this);
@@ -67,24 +71,48 @@ public sealed partial class FlyoutWindow : Window
         }
     }
 
-    /// Bottom right of the work area of the display under the pointer, 12 px in from each edge.
+    /// Bottom right of the work area of the display under the pointer (the tray icon that was
+    /// clicked), 12 px in from each edge, at most as tall as that work area.
     void Place(double height)
     {
         var aw = Native.AppWindowOf(this);
-        var s = Native.Scale(this);
-        var w = (int)(Width_ * s);
-        var h = (int)(height * s);
-        var area = DisplayArea.GetFromPoint(new PointInt32(0, 0), DisplayAreaFallback.Primary).WorkArea;
+        var cursor = Native.Cursor();
+        var s = Native.ScaleAt(cursor);
+        var area = DisplayArea.GetFromPoint(cursor, DisplayAreaFallback.Primary).WorkArea;
         var margin = (int)(12 * s);
+        var w = (int)(Width_ * s);
+        var h = Math.Min((int)(height * s), area.Height - 2 * margin);
         aw.MoveAndResize(new RectInt32(area.X + area.Width - w - margin, area.Y + area.Height - h - margin, w, h));
+    }
+
+    /// Resizes the window to its content's height.
+    void Fit()
+    {
+        if (closing || Content is not FrameworkElement root) return;
+        root.Measure(new Windows.Foundation.Size(Width_, double.PositiveInfinity));
+        var want = Math.Ceiling(root.DesiredSize.Height);
+        if (want > 0 && Math.Abs(want - placed) > 1)
+        {
+            placed = want;
+            Place(want);
+        }
     }
 
     void Render()
     {
         var s = StatusService.Shared.Current;
+        if (s is null && !StatusService.Shared.Reached)
+        {
+            StateText.Text = "Checking Sill…";
+            Dot.Fill = (Brush)Application.Current.Resources["ControlStrongFillColorDisabledBrush"];
+            PauseButton.IsEnabled = false;
+            return;
+        }
+        PauseButton.IsEnabled = true;
         if (s is null)
         {
             StateText.Text = "Sill isn't running";
+            Ui.Announce(StateText);
             Dot.Fill = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
             PauseButton.Content = "Start Sill";
             PcName.Text = "";
@@ -106,6 +134,7 @@ public sealed partial class FlyoutWindow : Window
             StateText.Text = s.Pairing is null ? "Ready for your devices" : $"Pairing open · code {s.Pairing.Code}";
             Dot.Fill = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
         }
+        Ui.Announce(StateText);
         PauseButton.Content = s.Paused ? "Resume hosting" : "Pause hosting";
 
         var k = string.Join("|", s.Devices.Select(d => d.Key + d.Connected + d.App));
@@ -130,6 +159,7 @@ public sealed partial class FlyoutWindow : Window
             if (d.Connected) row.Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"];
             DeviceList.Children.Add(row);
         }
+        if (Root.IsLoaded) DispatcherQueue.TryEnqueue(Fit);
     }
 
     void OnPair(object sender, RoutedEventArgs e)
@@ -152,6 +182,20 @@ public sealed partial class FlyoutWindow : Window
 
     async void OnQuit(object sender, RoutedEventArgs e)
     {
+        var live = StatusService.Shared.Current?.Sessions.Select(x => Format.Device(x.Name, null)).Distinct().ToList();
+        if (live is { Count: > 0 })
+        {
+            var confirm = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                Title = "Quit Sill?",
+                Content = $"{string.Join(", ", live)} will be disconnected.",
+                PrimaryButtonText = "Quit",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Close,
+            };
+            if (await confirm.ShowAsync() != ContentDialogResult.Primary) return;
+        }
         await HostClient.Shared.CommandAsync(Req.Of("quit"));
         CloseOnce();
     }
