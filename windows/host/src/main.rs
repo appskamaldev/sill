@@ -490,7 +490,7 @@ async fn run(store: Store, args: Args) -> i32 {
         let _ = host.input.set(desktop_input.clone());
         cursor::spawn(host.clone());
         clipboard::spawn(host.clone());
-        audio::spawn(host.clone());
+        audio::spawn(host.clone(), catalog.clone());
         let _ = host.displays.set(Arc::new(displays::WinDisplays));
         pointer::spawn(host.clone(), desktop_input);
         let h = host.clone();

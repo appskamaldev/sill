@@ -625,6 +625,7 @@ dependencies = [
  "opus",
  "sill-wire",
  "windows",
+ "windows-core",
 ]
 
 [[package]]

@@ -349,6 +349,9 @@ written by hand (the Swift generator does not know these fields).
   disabled, as for a host without sound). Type 1 `AudioFormat`: `codec "opus"`, `sampleRate 48000`,
   `channels 2`, `framesPerPacket 480` (10 ms; a client also plays 240 and 960), `primingFrames` =
   the encoder's `OPUS_GET_LOOKAHEAD` (120 in the low-delay mode), `bitrate 128000`, `epoch`, no
-  `cookie`, `source "desktop"`. Type 2: upstream's layout unchanged, one raw Opus packet (no Ogg)
+  `cookie`, `source "desktop"` for the Desktop (WASAPI loopback of the default output) or `"app"`
+  with `app` the window's app name for a streamed window (process loopback of the window's process
+  tree, Windows 10 2004+; a Store app's ApplicationFrameHost window is not caught). Another source
+  is a new epoch. Type 2: upstream's layout unchanged, one raw Opus packet (no Ogg)
   per message, flags bit 0 on a segment's first packet, header time stamp the wall clock of the
   packet's first decoded sample. Within upstream's caps (format ≤ 4 KB, packets ≤ 16 KB).
