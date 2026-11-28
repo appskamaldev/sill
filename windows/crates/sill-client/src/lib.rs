@@ -9,6 +9,7 @@
 //!   a Mac…", `Scripts/sillclient.py`'s `pair`), and the paired hosts kept with DPAPI.
 //! - `session`: a session connection: the hello first, then messages both ways.
 
+pub mod annexb;
 pub mod macs;
 pub mod pair;
 pub mod session;
