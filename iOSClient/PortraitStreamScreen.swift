@@ -1162,29 +1162,14 @@ private struct KeyRow: View {
     }
 
     /// A PC's Shortcuts menu (HostKeys.chords): each one exactly its keys, whatever is latched, and the tap
-    /// spends the latch, as Spotlight's does. The cap's look is the row's.
+    /// spends the latch, as Spotlight's does. Its own Equatable view (ShortcutsMenu), so that this row's
+    /// re-renders (each change the screen observes, about every second while streaming) leave it alone.
     private var chordsMenu: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        return Menu {
-            ForEach(HostKeys.chords(.windows).indices, id: \.self) { i in
-                let chord = HostKeys.chords(.windows)[i]
-                Button {
-                    chord.events.forEach(send)
-                    latched = []
-                } label: {
-                    Label("\(chord.title)  \(HostKeys.keysText(chord))", systemImage: chord.symbol)
-                }
-                .accessibilityLabel(chord.label)
-            }
-        } label: {
-            Image(systemName: "ellipsis.circle")
-                .font(.system(size: 19))
-                .foregroundStyle(Palette.text)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(shape.fill(Palette.control))
-                .contentShape(shape)
+        ShortcutsMenu(chords: HostKeys.chords(.windows)) { chord in
+            chord.events.forEach(send)
+            latched = []
         }
-        .accessibilityLabel(HostKeys.Copy.shortcutsLabel)
+        .equatable()
     }
 
     /// A finger landed on escape, tab or an arrow, or left it (HeldCap): its key down with what is
@@ -1321,6 +1306,40 @@ private struct KeyRow: View {
 
 /// Where the Keyboard toggle is, in the stream screen's space (TourSpace), for the clipboard's chip to keep
 /// clear of it (DuoPosture.clipboardChipMaxWidth); nil while it is not shown.
+/// A PC's Shortcuts menu and its cap (KeyRow). Equal while its chords are: a SwiftUI Menu whose content runs
+/// again while it is open rebuilds its UIMenu, and UIKit redraws the open menu dimmed for a few frames (the
+/// flicker on the Duo every ~0.7 s, build 11, from the stream screen's observed StreamClient). `choose` is
+/// left out of the comparison: what it sends and clears does not change from one render to the next.
+private struct ShortcutsMenu: View, Equatable {
+    let chords: [HostKeys.Chord]
+    let choose: (HostKeys.Chord) -> Void
+
+    static func == (a: Self, b: Self) -> Bool { a.chords == b.chords }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        Menu {
+            ForEach(chords.indices, id: \.self) { i in
+                let chord = chords[i]
+                Button {
+                    choose(chord)
+                } label: {
+                    Label("\(chord.title)  \(HostKeys.keysText(chord))", systemImage: chord.symbol)
+                }
+                .accessibilityLabel(chord.label)
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.system(size: 19))
+                .foregroundStyle(Palette.text)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(shape.fill(Palette.control))
+                .contentShape(shape)
+        }
+        .accessibilityLabel(HostKeys.Copy.shortcutsLabel)
+    }
+}
+
 struct KeyboardToggleFrameKey: PreferenceKey {
     static let defaultValue: CGRect? = nil
     static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
