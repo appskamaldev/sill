@@ -303,7 +303,7 @@ enum RemoteCopy {
         case .wrongMac:
             return "This isn’t the \(mac) this \(device) paired with. If Sill was set up again on it, forget it here and pair again."
         case .revoked:
-            return "\(mac) no longer accepts this \(device). Pair it again from Sill’s Settings on the Mac."
+            return "\(mac) no longer accepts this \(device). Pair again from this \(device)."
         case .remoteOff:
             return "\(mac) turned off Remote Access."
         case .busy:
@@ -324,9 +324,9 @@ enum RemoteCopy {
             return "Something answered at \(at), but it isn’t Sill. Your home’s internet address may have changed."
         case .noAnswer:
             if let c = candidate, c.kind == MacAddress.internet, !c.isName {
-                return "\(mac) didn’t answer at \(at). If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac."
+                return "\(mac) didn’t answer at \(at). If your home’s internet address changed, connect at home once to update it, or add an address name in Sill on that computer."
             }
-            return vpnName.map { "\(mac) didn’t answer. It may be asleep, or \($0) may be off on the Mac." } ?? "\(mac) didn’t answer. It may be asleep."
+            return vpnName.map { "\(mac) didn’t answer. It may be asleep, or \($0) may be off on it." } ?? "\(mac) didn’t answer. It may be asleep: wake it, then tap \(mac) again."
         }
     }
 

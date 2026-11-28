@@ -89,10 +89,10 @@ func vpnMemory() {
     check("night 3, as main dialed it: the Wi‑Fi address alone, and “didn’t answer. It may be asleep.” (what Noah saw)",
           keys(old) == ["192.168.1.20|7455"]
           && RemoteCopy.dialFailure(oldFailure.failure, mac: "Mac mini", candidate: oldFailure.candidate, vpnName: RemoteCopy.vpnName(m.allAddresses), device: "iPad")
-             == "Mac mini didn’t answer. It may be asleep.")
+             == "Mac mini didn’t answer. It may be asleep: wake it, then tap Mac mini again.")
     let stillOff = outcome(m, at: t3) { c in (.timeout, c.remembered) }       // the remembered ones through the tunnel, the Wi‑Fi one not
     check("night 3, Tailscale still off on the Mac: no answer, and the words name Tailscale on the Mac (#309's hint)",
-          stillOff.failure == .noAnswer && words(stillOff, m, at: t3) == "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac.")
+          stillOff.failure == .noAnswer && words(stillOff, m, at: t3) == "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on it.")
     let offHere = outcome(m, at: t3) { c in c.isName && c.remembered ? (.dns(R.dnsNoSuchRecord), nil) : (.timeout, false) }
     check("night 3, Tailscale off on the iPad: the remembered addresses go through no tunnel: “Tailscale looks off on this iPad or on Mac mini”",
           offHere.failure == .vpnOff && offHere.candidate?.host == ts4.host
@@ -243,7 +243,7 @@ func vpnMemory() {
                                                      RememberedAddress(address: ts6, listedAt: t1)])
     check("only remembered addresses: all three dialed, marked", keys(dial(only, at: t2, local: hotspot))
           == ["mac-mini.tail1234.ts.net|7455 r", "100.101.102.103|7455 r", "fd7a:115c:a1e0::1234|7455 r"])
-    let silent = "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac."
+    let silent = "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on it."
     let table: [(String, (R.Candidate) -> (R.End, Bool?), R.Failure, String)] = [
         ("silence through the tunnel (the Mac's Tailscale off, or the Mac asleep)", { _ in (.timeout, true) }, .noAnswer, silent),
         ("this iPad's Tailscale off (no tunnel; the name not found)", { c in c.isName ? (.dns(R.dnsNoSuchRecord), nil) : (.timeout, false) }, .vpnOff,
@@ -262,7 +262,7 @@ func vpnMemory() {
     }
     let rememberedWinner = dial(only, at: t2, local: hotspot).first ?? R.Candidate(host: "", port: 0, kind: "", via: "")
     let winnerTable: [(String, R.End, String)] = [
-        ("the Mac refused this iPad's key", .tlsAfterReady(-9825), "Mac mini no longer accepts this iPad. Pair it again from Sill’s Settings on the Mac."),
+        ("the Mac refused this iPad's key", .tlsAfterReady(-9825), "Mac mini no longer accepts this iPad. Pair again from this iPad."),
         ("Remote Access off", .goodbye(Goodbye.remoteOff), "Mac mini turned off Remote Access."),
         ("eight devices already", .goodbye(Goodbye.busy), "Mac mini is already serving 8 devices."),
         ("no window list", .noWindowList, silent),

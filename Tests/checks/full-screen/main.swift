@@ -472,7 +472,7 @@ check(FullScreenPolicy.room(size: CGSize(width: 10, height: 10), insets: I(top: 
 check(ChromeLevel.shown.afterHide == .hidden && ChromeLevel.hidden.afterReveal == .shown, "one level: Full Screen hides it all, a swipe brings it all")
 check(ChromeLevel.shown < ChromeLevel.hidden && ChromeLevel.allCases.count == 2, "two levels in this build, ordered")
 check(ChromeLevel.hidden.rawValue - ChromeLevel.shown.rawValue == 2, "room for a level between (#279's second step)")
-check(FullScreenPolicy.Copy.footnote == "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge to bring them back.",
+check(FullScreenPolicy.Copy.footnote == "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge, or choose Show Controls in the keys button, to bring them back.",
       "Full Screen's words")
 check(FullScreenPolicy.Copy.shakeTitle == "Shake to Show Controls", "the switch's title")
 check(FullScreenPolicy.Copy.shakeFootnote(device: "iPad") == "Shaking your iPad brings the controls back too.", "the switch's words name the device")
@@ -527,9 +527,13 @@ check(FullScreenPolicy.surface(for: .scroll, padOverPicture: true) == .inputView
       && FullScreenPolicy.surface(for: .transform, padOverPicture: true) == .inputView,
       "the pad over the picture: an iPad's trackpad scroll and pinch stay the input view's")
 check(FullScreenPolicy.Copy.trackpadTitle == "Use Picture as Trackpad", "the trackpad switch's title")
-check(!FullScreenPolicy.Copy.trackpadFootnote.hasPrefix("In full screen"), "the switch's words do not say full screen alone")
-check(FullScreenPolicy.Copy.trackpadFootnote.hasSuffix(" Pauses while a mouse or trackpad is connected."),
-      "the switch's words say a mouse or trackpad pauses it")
+check(!FullScreenPolicy.Copy.trackpadFootnote(isPad: true).hasPrefix("In full screen"), "the switch's words do not say full screen alone")
+// By device (the audit of 2026-11-28): only an iPad's words say it pauses, since only an iPad's mice pause it.
+check(FullScreenPolicy.Copy.trackpadFootnote(isPad: true).hasSuffix(" Pauses while a mouse or trackpad is connected to this iPad."),
+      "an iPad's words say a mouse or trackpad pauses it")
+check(!FullScreenPolicy.Copy.trackpadFootnote(isPad: false).contains("Pauses")
+      && FullScreenPolicy.Copy.trackpadFootnote(isPad: false).hasPrefix("Drag on the picture to move the pointer."),
+      "an iPhone's words promise no pause")
 // The pause is live, never stored: connect, then disconnect, and the switch's own value is back.
 for on in [false, true] {
     let before = FullScreenPolicy.pictureIsTrackpad(switchOn: on, pointerDeviceConnected: false)

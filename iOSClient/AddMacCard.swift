@@ -122,7 +122,7 @@ struct AddMacCard: View {
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Text(typed ? "Type the address and code that Sill shows on your Mac or PC."
-                       : "On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this \(device) at the code.")
+                       : "On your Mac, choose Pair iPhone or iPad… in the Sill menu, then point this \(device) at the code. On a PC, enter the code instead.")
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
@@ -405,7 +405,7 @@ struct LinkConfirmation: View {
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text("Only pair with a code your own Mac shows.")
+            Text("Only pair with a code your own computer shows.")
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)

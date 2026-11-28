@@ -11,7 +11,7 @@ struct ClipboardChip: View {
     /// Paste on ‹Mac› Right Away (StreamClient.pasteRightAwayOn), for the words.
     @AppStorage(StreamClient.pasteRightAwayKey) private var pasteRightAway = true
 
-    private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
+    private var mac: String { client.hostLabel }
 
     var body: some View {
         ZStack(alignment: .trailing) {
@@ -56,7 +56,7 @@ struct ClipboardChip: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Palette.muted)
                     .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
+                    .contentShape(Rectangle().inset(by: -6))   // a 44 pt target around the 32 pt look
             }
             .buttonStyle(.plain)
             .accessibilityLabel(ClipboardPolicy.Copy.dismiss)
@@ -108,7 +108,7 @@ struct ClipboardPasteButton: View {
         .buttonBorderShape(.capsule)
         .labelStyle(.titleAndIcon)
         .tint(Palette.accent)
-        .accessibilityHint(ClipboardPolicy.Copy.pasteHint(mac: client.macName.isEmpty ? "the Mac" : client.macName,
+        .accessibilityHint(ClipboardPolicy.Copy.pasteHint(mac: client.hostLabel,
                                                           device: StreamClient.deviceWord, rightAway: pasteRightAway))
     }
 }

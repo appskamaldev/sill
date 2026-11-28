@@ -293,6 +293,8 @@ struct StreamScreen: View {
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
     /// This device's Use Picture as Trackpad (FullScreenPolicy.trackpadKey): off unless turned on.
     @AppStorage(FullScreenPolicy.trackpadKey) private var trackpadInFullScreen = FullScreenPolicy.trackpadDefault
+    /// Use Picture as Trackpad's pause or return, shown for a moment (FORK EXTENSION).
+    @State private var trackpadNotice: String?
     /// A mouse or trackpad connected pauses it (PointerDeviceMonitor; FullScreenPolicy.pictureIsTrackpad).
     @ObservedObject private var pointerDevice = PointerDeviceMonitor.shared
     /// Larger Picture as it was in effect when the Settings panel opened (`largerPictureNow`), which
@@ -426,10 +428,17 @@ struct StreamScreen: View {
                     client.setPointerLayout(portrait: show)
                 }
                 // Use Picture as Trackpad pausing for a mouse or trackpad, or coming back: VoiceOver is told.
+                // Sighted people see it too, for a moment over the picture (FORK EXTENSION, the audit's M2).
                 .onChangeCompat(of: pointerDevice.connected) { _, connected in
-                    guard trackpadInFullScreen, UIAccessibility.isVoiceOverRunning else { return }
-                    UIAccessibility.post(notification: .announcement,
-                                         argument: connected ? FullScreenPolicy.Copy.trackpadPaused : FullScreenPolicy.Copy.trackpadResumed)
+                    guard trackpadInFullScreen else { return }
+                    let words = connected ? FullScreenPolicy.Copy.trackpadPaused : FullScreenPolicy.Copy.trackpadResumed
+                    if UIAccessibility.isVoiceOverRunning {
+                        UIAccessibility.post(notification: .announcement, argument: words)
+                    }
+                    withAnimation(.easeOut(duration: 0.2)) { trackpadNotice = words }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                        if trackpadNotice == words { withAnimation(.easeIn(duration: 0.3)) { trackpadNotice = nil } }
+                    }
                 }
                 // The pad over the picture takes the pinch, so no pinch could undo a zoom made before it; and a
                 // pointer always shows on it, the Mac's or the pad's (PointerPresence.padOverPicture).
@@ -464,8 +473,25 @@ struct StreamScreen: View {
                 if hidden, reveal == nil, !settingsOpen, !overlayShown, tour == nil,
                    FullScreenKeys.shows(hidden: hidden, laptopPose: posture.info(in: geo.size).horizontalBand != nil, room: room.size) {
                     FullScreenKeysButton(platform: client.hostPlatform, latched: latched, latch: $latched, room: room,
-                                         insets: insets, screen: geo.size, send: { client.sendFromKeyRow($0) })
+                                         insets: insets, screen: geo.size, send: { client.sendFromKeyRow($0) },
+                                         showControls: { showChrome(by: "the keys panel") })
                         .equatable()
+                        .transition(.opacity)
+                }
+                // Use Picture as Trackpad paused or back: a short notice at the top of the picture's room.
+                if let trackpadNotice, !settingsOpen {
+                    Text(trackpadNotice)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Palette.text)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Capsule(style: .continuous).fill(Palette.bar))
+                        .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
+                        .frame(maxWidth: max(0, room.width - 32))
+                        .position(x: room.midX, y: room.minY + 36)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)   // announced as it came
                         .transition(.opacity)
                 }
                 // The clipboard's chip (docs/clipboard-plan.md): a sibling after the layouts, so its
@@ -676,7 +702,7 @@ struct StreamScreen: View {
     /// What the Mac's report says for the line now: nil while the link keeps up.
     private var linkReportLine: String? {
         let host = client.settings.host
-        return AwayCopy.streamLine(link: host?.link, away: host?.away, mac: client.macName.isEmpty ? "the Mac" : client.macName)
+        return AwayCopy.streamLine(link: host?.link, away: host?.away, mac: client.hostLabel)
     }
 
     /// Nothing open over the stream: the Settings panel (which has the callout), the drawer, the
@@ -1932,7 +1958,7 @@ struct StreamScreen: View {
             .overlay { LockedMacShade(client: client) }
             .overlay(alignment: .top) { LinkLineView(text: streamLine, lines: streamLineLines) }
             // Full screen: the picture as one element for VoiceOver, Switch Control and Voice Control.
-            .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? "The Mac" : client.macName,
+            .overlay { HiddenPictureElement(hidden: hidden, mac: client.hostLabelCapitalized,
                                             show: { showChrome(by: "an assistive technology") }) }
             .clipShape(streamShape(hidden))
             .overlay(streamShape(hidden).strokeBorder(Color.white.opacity(hidden ? 0 : 0.09), lineWidth: 1))
@@ -2198,7 +2224,7 @@ private struct TopBar: View {
 
             // Leave's old slot: Disconnect is the Settings panel's pinned last row now.
             button(open: settingsOpen, symbol: "gearshape", label: "Settings",
-                   accessibilityLabel: settingsOpen ? "Close settings" : "Settings for \(client.macName.isEmpty ? "the Mac" : client.macName)",
+                   accessibilityLabel: settingsOpen ? "Close settings" : "Settings for \(client.hostLabel)",
                    action: { setSettings(!settingsOpen, true) })
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
@@ -3029,7 +3055,7 @@ struct AppDrawer: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)
-                .accessibilityLabel("Search apps on this Mac")
+                .accessibilityLabel("Search apps on \(client.hostLabel)")
                 .focused($searchFocused)
         }
         .frame(height: 48)

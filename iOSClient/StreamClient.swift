@@ -966,6 +966,9 @@ final class StreamClient: ObservableObject {
     /// a Windows PC's list says so, a Mac's never does. The key row names a PC's keys, its shortcuts are a
     /// PC's, and a hardware keyboard's ⌘ goes as Ctrl there. Cleared with the session.
     @Published var hostPlatform: HostPlatform = .mac
+    /// FORK EXTENSION: the host's name for copy, or "the Mac" / "the PC" while it has sent none.
+    var hostLabel: String { macName.isEmpty ? "the \(HostKeys.hostWord(hostPlatform))" : macName }
+    var hostLabelCapitalized: String { macName.isEmpty ? "The \(HostKeys.hostWord(hostPlatform))" : macName }
     /// Whether a hardware keyboard's ⌘ goes to this host as Ctrl (HostKeys.remapsCommand): a PC's, with this
     /// device's "Use ⌘ as Ctrl on PCs" on.
     var commandIsControl: Bool {
@@ -4976,7 +4979,7 @@ extension StreamClient {
         if mockFrozen { return }
         #endif
         if settings.expire(now: ProcessInfo.processInfo.systemUptime, timeout: settingsTimeout) {
-            settingsProblem = "\(macName.isEmpty ? "The Mac" : macName) didn’t answer. Try again."
+            settingsProblem = "\(hostLabelCapitalized) didn’t answer. Try again."
         }
         scheduleSettingsExpiry()   // a later pick, or a timeout that grew with the RTT
     }

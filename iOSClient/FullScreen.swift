@@ -302,6 +302,8 @@ struct FullScreenKeysButton: View, Equatable {
     let insets: FullScreenPolicy.Insets
     let screen: CGSize
     let send: (InputEvent) -> Void
+    /// The panel's Show Controls (FORK EXTENSION).
+    var showControls: () -> Void = {}
 
     static func == (a: Self, b: Self) -> Bool {
         a.platform == b.platform && a.latched == b.latched && a.room == b.room && a.insets == b.insets && a.screen == b.screen
@@ -367,7 +369,8 @@ struct FullScreenKeysButton: View, Equatable {
         let room = corner.top ? self.room.maxY - FullScreenKeys.margin - (center.y + half + gap)
                               : center.y - half - gap - self.room.minY - FullScreenKeys.margin
         let content = FullScreenKeysPanel(platform: platform, latched: latch, send: send,
-                                          shortcutSent: { tapped(.shortcut) })
+                                          shortcutSent: { tapped(.shortcut) },
+                                          showControls: { open = false; showControls() })
         // The glass on each of the two, not on the frame: the frame is as tall as the room leaves, the panel only
         // as tall as its contents, against the button's side of it.
         return ViewThatFits(in: .vertical) {

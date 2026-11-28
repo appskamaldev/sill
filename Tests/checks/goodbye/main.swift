@@ -17,7 +17,7 @@ func g(_ reason: String, _ message: String? = nil, min: String? = nil, reconnect
 
 // No goodbye: the connection just ended.
 check(out(nil, saved: true) == O(text: "Mac mini disconnected. Sill will reconnect when it can reach it.", reconnect: true, remoteAllowed: true, isNotice: false), "none, saved")
-check(out(nil) == O(text: "Mac mini disconnected. It will reconnect when the Mac is back.", reconnect: true, remoteAllowed: false, isNotice: false), "none, unsaved")
+check(out(nil) == O(text: "Mac mini disconnected. Sill reconnects when it\u{2019}s back.", reconnect: true, remoteAllowed: false, isNotice: false), "none, unsaved")
 // Today's five, their words and reconnects unchanged.
 check(out(g("quit"), saved: true) == O(text: "Mac mini quit Sill. This iPad reconnects when it’s back.", reconnect: true, remoteAllowed: true, isNotice: false), "quit, saved")
 check(out(g("quit"), device: "iPhone").text == "Mac mini quit Sill. This iPhone reconnects when it’s back." && !out(g("quit")).remoteAllowed, "quit, an unsaved iPhone")

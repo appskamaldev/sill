@@ -98,6 +98,8 @@ struct HostSettingsPanel: View {
     /// Use Picture as Trackpad (FullScreenPolicy.trackpadKey): off unless turned on, read by the stream screen,
     /// never sent.
     @AppStorage(FullScreenPolicy.trackpadKey) private var trackpadInFullScreen = FullScreenPolicy.trackpadDefault
+    /// A mouse or trackpad that pauses Use Picture as Trackpad (FORK EXTENSION).
+    @ObservedObject private var pointerDevice = PointerDeviceMonitor.shared
     /// Whether the switch is offered here, the stream screen's say (`largerPictureOffered`): only on an
     /// iPhone without a hinge whose picture it makes larger.
     @Environment(\.largerPictureOffered) private var offersLargerPicture
@@ -130,7 +132,10 @@ struct HostSettingsPanel: View {
     /// Right to left (Arabic, Hebrew): the Mac's part is still on the leading side, and a fold's pages swap.
     @Environment(\.layoutDirection) private var layoutDirection
 
-    private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
+    private var mac: String { client.macName.isEmpty ? (pc ? "the PC" : "the Mac") : client.macName }
+    /// FORK EXTENSION: a Windows host (`StreamClient.hostPlatform`). It takes no settings change yet (kind 17 is
+    /// its Phase 2), so its stream rows show its values read-only, and the Mac-only rows are left out.
+    private var pc: Bool { client.hostPlatform == .windows }
     /// DEBUG `-SillSettingsEnd 1`: the rows start scrolled to their end, so a photo of a short
     /// screen shows the last groups (Direct Wireless, Away from home, This iPad, Take the Tour, the version);
     /// in the book pose's columns and the laptop pose's pages, each part at its end (the Mac's at Away from
@@ -395,7 +400,7 @@ struct HostSettingsPanel: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 // The page's title: the Mac's name, larger than the panel's headline.
-                Text(client.macName.isEmpty ? "Mac" : client.macName)
+                Text(client.macName.isEmpty ? HostKeys.hostWord(client.hostPlatform) : client.macName)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Palette.text)
                     .lineLimit(1)
@@ -523,6 +528,8 @@ struct HostSettingsPanel: View {
                     Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.")
                 }
                 streamRows(shown)
+                    .disabled(pc)
+                if pc { Footnote(text: "Set on \(mac) for now.") }
                 Footnote(text: streamFooter)
                 // Which quality these rows set, away from home or at home.
                 if let note = AwayCopy.footnote(state.away, mac: mac, remoteAccessOn: client.macInfo?.remoteAccess == true) {
@@ -538,7 +545,10 @@ struct HostSettingsPanel: View {
                     }
                     .rowFrame()
                 }
+                .disabled(pc)
                 Footnote(text: "Lower latency when \(mac) is busy, at a softer picture.")
+                // A PC has no virtual display: no row (FORK EXTENSION).
+                if !pc {
                 Rows {
                     let unavailable = !state.virtualDisplayAvailable && !shown.virtualDisplay
                     Toggle(isOn: binding(shown.virtualDisplay) { HostSettingsChange(virtualDisplay: $0) }) {
@@ -556,6 +566,7 @@ struct HostSettingsPanel: View {
                     Footnote(text: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
                 }
                 Footnote(text: "Applies to every device streaming from \(mac). The stream restarts for a moment.")
+                }
                 // Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"
                 // is not true of it (the sound has a stream of its own), like Direct Wireless after it. Set
                 // from here for every device, as Quality is (Noah, 2026-10-27: the plan's Q8 revised): the
@@ -577,7 +588,7 @@ struct HostSettingsPanel: View {
                     .disabled(send == nil)
                     .accessibilityLabel("Send Audio, beta")
                     .accessibilityInputLabels(["Send Audio"])
-                    .accessibilityHint(send == nil ? "Update Sill on \(mac) to use this." : "")
+                    .accessibilityHint(send == nil ? (pc ? "Not available from a PC yet." : "Update Sill on \(mac) to use this.") : "")
                     .rowFrame()
                     // Mute, right under Send Audio (Noah, 2026-10-27): this device's own (`soundMuted`,
                     // off by default, remembered, never sent), the only control of the Mac's sound on the
@@ -600,7 +611,8 @@ struct HostSettingsPanel: View {
                 if send == true, let note = state.audioNote {
                     Footnote(text: note, warning: true)
                 }
-                Footnote(text: Self.sendAudioFooter(send, muted: client.soundMuted, mac: mac, device: device))
+                Footnote(text: pc && send == nil ? "Not available from a PC yet."
+                         : Self.sendAudioFooter(send, muted: client.soundMuted, mac: mac, device: device))
                 // Direct Wireless Connection: how devices reach the Mac, not how it streams; after the
                 // closing footer, whose "the stream restarts" is not true of it, and last, the least
                 // changed row with the longest footer (the compact halves' 259 pt shows the rest
@@ -625,7 +637,7 @@ struct HostSettingsPanel: View {
                     Footnote(text: locked ?? directFooter(on: direct))
                 }
                 if !state.persistent {
-                    Footnote(text: "SillHost keeps these until it quits.")
+                    Footnote(text: "\(mac) keeps these until Sill quits there.")
                 }
                 awayFromHome
             } else if olderMac {
@@ -721,6 +733,8 @@ struct HostSettingsPanel: View {
             }
             .id(Self.fullScreenRowID)
             Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote : FullScreenPolicy.Copy.notOffered)
+            // A Mac cannot be shaken (FORK EXTENSION).
+            if !ProcessInfo.processInfo.isiOSAppOnMac {
             Rows {
                 Toggle(isOn: $shakeShowsControls) {
                     Text(FullScreenPolicy.Copy.shakeTitle).foregroundStyle(Palette.text)
@@ -734,6 +748,7 @@ struct HostSettingsPanel: View {
                 }
             }
             Footnote(text: FullScreenPolicy.Copy.shakeFootnote(device: device))
+            }
         }
     }
 
@@ -845,7 +860,7 @@ struct HostSettingsPanel: View {
 
     /// With Remote Access off on the Mac: how to reach it away from home.
     static func turnOnRemoteAccess(_ mac: String) -> String {
-        "To reach \(mac) away from home, turn on Remote Access in Sill’s Settings on the Mac."
+        "To reach \(mac) away from home, turn on Remote Access in Sill there."
     }
 
     // MARK: This device
@@ -953,14 +968,22 @@ struct HostSettingsPanel: View {
         // whole-screen Settings pane's Touch and Zoom group once #393 is.
         // Use Picture as Trackpad (Kamal, 2026-11-27): this device's own, never sent; the first of the rows about
         // touch.
-        Rows {
-            Toggle(isOn: $trackpadInFullScreen) {
-                Text(FullScreenPolicy.Copy.trackpadTitle).foregroundStyle(Palette.text)
+        // Not on a Mac, whose own pointer always points directly, so the switch could never take effect (FORK
+        // EXTENSION, the audit's M1). On an iPad, whether it is paused right now.
+        if !ProcessInfo.processInfo.isiOSAppOnMac {
+            Rows {
+                Toggle(isOn: $trackpadInFullScreen) {
+                    Text(FullScreenPolicy.Copy.trackpadTitle).foregroundStyle(Palette.text)
+                }
+                .accessibilityHint(FullScreenPolicy.Copy.trackpadHint)
+                .rowFrame()
             }
-            .rowFrame()
+            .id(Self.trackpadInFullScreenRowID)
+            Footnote(text: FullScreenPolicy.Copy.trackpadFootnote(isPad: device == "iPad"))
+            if trackpadInFullScreen, pointerDevice.connected {
+                Footnote(text: FullScreenPolicy.Copy.trackpadPausedNow, warning: true, top: 0)
+            }
         }
-        .id(Self.trackpadInFullScreenRowID)
-        Footnote(text: FullScreenPolicy.Copy.trackpadFootnote)
         Rows {
             Toggle(isOn: $holdThenDrag) {
                 Text(TouchHold.title).foregroundStyle(Palette.text)
@@ -984,6 +1007,8 @@ struct HostSettingsPanel: View {
         }
         .id(Self.thumbnailHoldRowID)
         Footnote(text: ThumbnailHold.footnote)
+        // A PC takes no gestures yet: no group (FORK EXTENSION).
+        if !pc {
         Rows {
             Toggle(isOn: $gesturesOn) {
                 Text("Three-Finger Gestures").foregroundStyle(Palette.text)
@@ -999,6 +1024,7 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: gesturesFooter)
+        }
         keys
     }
 
@@ -1156,7 +1182,9 @@ struct HostSettingsPanel: View {
     /// "iPhone" or "iPad", for copy about this device.
     /// "iPhone" or "iPad", by the idiom the layouts read (`DuoLayout.phoneArrangement`: the device's own, or
     /// DEBUG `-SillIdiom phone|pad`, so one simulator photographs the panel as either says it).
-    private var device: String { DuoLayout.phoneArrangement ? "iPhone" : "iPad" }
+    private var device: String {
+        ProcessInfo.processInfo.isiOSAppOnMac ? "Mac" : DuoLayout.phoneArrangement ? "iPhone" : "iPad"   // FORK EXTENSION: a Mac
+    }
 
     /// Why the Direct Wireless Connection switch is disabled, as its footnote says it, or nil while
     /// this device may change it: away from home (`remote`) the Mac refuses it from a remote
@@ -1191,7 +1219,7 @@ struct HostSettingsPanel: View {
         let wanted = StreamClient.wantedFPS(remote: away)
         guard wanted < 120 else { return text }
         if away, StreamClient.wantedFPS() > wanted {
-            text += " Away from home, this \(device) asks for \(wanted) fps, which halves the data your Mac sends."
+            text += " Away from home, this \(device) asks for \(wanted) fps, which halves the data \(mac) sends."
         } else if ProcessInfo.processInfo.isLowPowerModeEnabled, StreamClient.screenMaximumFPS() >= 120 {
             text += " Low Power Mode holds this \(device) to \(wanted) fps."
         } else {
