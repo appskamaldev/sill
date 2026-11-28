@@ -1668,7 +1668,8 @@ final class HardwareKeyboardMonitor: ObservableObject {
 /// Whether a mouse or trackpad is connected (a Bluetooth or USB mouse, a Magic Trackpad, the Magic Keyboard's
 /// trackpad): GameController's GCMouse, which iPadOS reports for each of them (iOS 14+), and its connect and
 /// disconnect notifications, counted by device, so it says gone only when the last one goes. A keyboard alone
-/// is GCKeyboard's, never this. While one is, Use Picture as Trackpad pauses
+/// is GCKeyboard's, never this, and on an iPhone nothing is (FullScreenPolicy.pointerDeviceCounts). While one is,
+/// Use Picture as Trackpad pauses
 /// (FullScreenPolicy.pictureIsTrackpad). DEBUG `-SillPointerDevice 1|0` says so instead for a run. Main thread.
 final class PointerDeviceMonitor: ObservableObject {
     static let shared = PointerDeviceMonitor()
@@ -1677,7 +1678,7 @@ final class PointerDeviceMonitor: ObservableObject {
 
     private init() {
         mice = Set(GCMouse.mice().map(ObjectIdentifier.init))
-        connected = Self.override ?? !mice.isEmpty
+        connected = Self.override ?? FullScreenPolicy.pointerDeviceCounts(miceConnected: !mice.isEmpty, isPad: Self.isPad)
         let center = NotificationCenter.default
         center.addObserver(forName: .GCMouseDidConnect, object: nil, queue: .main) { [weak self] note in
             self?.changed(note.object as? GCMouse, connected: true)
@@ -1696,10 +1697,12 @@ final class PointerDeviceMonitor: ObservableObject {
         #if DEBUG
         print("pointer: GameController says a mouse or trackpad \(now ? "connected" : "went"), \(mice.count) now")
         #endif
-        let any = Self.override ?? !mice.isEmpty
+        let any = Self.override ?? FullScreenPolicy.pointerDeviceCounts(miceConnected: !mice.isEmpty, isPad: Self.isPad)
         guard any != connected else { return }
         connected = any
     }
+
+    private static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     private static var override: Bool? {
         #if DEBUG

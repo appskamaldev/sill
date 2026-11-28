@@ -537,6 +537,17 @@ for on in [false, true] {
     let after = FullScreenPolicy.pictureIsTrackpad(switchOn: on, pointerDeviceConnected: false)
     check(!during && before == on && after == on, "the switch \(on ? "on" : "off"): paused while connected, its own value after")
 }
+// Only an iPad's mice pause it: an iPhone (the Duo, open flat, nothing connected, build 14) keeps the picture the
+// trackpad whatever GameController reports.
+check(FullScreenPolicy.pointerDeviceCounts(miceConnected: true, isPad: true), "an iPad with a mouse or trackpad: it pauses")
+check(!FullScreenPolicy.pointerDeviceCounts(miceConnected: false, isPad: true), "an iPad with none: no pause")
+check(!FullScreenPolicy.pointerDeviceCounts(miceConnected: true, isPad: false), "an iPhone reporting a mouse: no pause")
+check(!FullScreenPolicy.pointerDeviceCounts(miceConnected: false, isPad: false), "an iPhone with none: no pause")
+for mice in [false, true] {
+    let connected = FullScreenPolicy.pointerDeviceCounts(miceConnected: mice, isPad: false)
+    check(FullScreenPolicy.surface(for: .touch, padOverPicture: FullScreenPolicy.pictureIsTrackpad(switchOn: true, pointerDeviceConnected: connected)) == .pad,
+          "an iPhone, the switch on, mice \(mice): fingers are the trackpad's")
+}
 check(FullScreenPolicy.Copy.notOffered == "Full Screen works while Sill fills the screen.", "while Sill does not fill the screen")
 check(FullScreenPolicy.Copy.pictureLabel(mac: "Mac mini") == "Mac mini’s picture. Sill’s controls are hidden.", "the picture's label")
 check(FullScreenPolicy.Copy.inputLabels.first == FullScreenPolicy.Copy.action, "Voice Control's first name is the action's")

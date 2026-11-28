@@ -408,6 +408,14 @@ enum FullScreenPolicy {
         switchOn && !pointerDeviceConnected
     }
 
+    /// Whether GameController's mice count as a mouse or trackpad connected (PointerDeviceMonitor): only on an iPad,
+    /// whose pointer points directly once the picture is not the trackpad. An iPhone has no such pointer (a mouse on
+    /// one is AssistiveTouch's, which touches as a finger does), so nothing it reports pauses the switch: on Kamal's
+    /// Duo, open flat with nothing connected (build 14, 2026-11-28), the picture went back to direct touch.
+    static func pointerDeviceCounts(miceConnected: Bool, isPad: Bool) -> Bool {
+        isPad && miceConnected
+    }
+
     /// Whether this device's own pointer shows (`StreamClient.setPointerLayout`): wherever a trackpad of this
     /// device moves it, the one below the picture upright (`portrait`, never while hidden) or the picture.
     static func showsOwnPointer(portrait: Bool, hidden: Bool, switchOn: Bool, pointerDeviceConnected: Bool) -> Bool {

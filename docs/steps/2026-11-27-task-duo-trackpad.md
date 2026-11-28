@@ -147,3 +147,12 @@ Kamal: with a pointing device the iPad's own pointer should point directly, as w
   all (on iPhone a mouse is AssistiveTouch's). A hover recognizer was not used: it sees a pointer only while it
   moves over the view and has no disconnect. DEBUG `-SillPointerDevice 1|0` stands in for a run.
 - **Verified.** full-screen check and mutants, repo-rules. Not run: the glass with a mouse or the Magic Keyboard.
+
+**Use Picture as Trackpad: only an iPad's mice pause it (2026-11-28, `task/fullscreen-trackpad-fix`, for build 15).**
+Kamal (build 14, the Duo open flat, nothing connected over Bluetooth, the switch on): full screen was direct touch
+again. Direct touch with the switch on can only come from `pictureIsTrackpad` false (the input view refuses every
+touch while the pad is over the picture, whatever lies on top), so PointerDeviceMonitor said a mouse was connected:
+GameController reported one on the iPhone. Now `FullScreenPolicy.pointerDeviceCounts(miceConnected:isPad:)`:
+only on an iPad does a GCMouse pause the switch (an iPhone's mouse is AssistiveTouch's, which touches as a finger).
+The keys button (build 13) was ruled out: a sibling over the picture can only take a touch, never make it direct.
+Checked in Tests/checks/full-screen, two new mutants. Not seen on the glass: what GameController reported on the Duo.
