@@ -84,5 +84,12 @@ check(String(data: Wire.encode(WindowCommand(id: 9, action: .fullScreen)), encod
       || String(data: Wire.encode(WindowCommand(id: 9, action: .fullScreen)), encoding: .utf8) == #"{"action":"fullScreen","id":9}"#,
       "kind 15's payload")
 
+// Two saved computers by one name: neither, even when an address would match (the name is ambiguous).
+check(WindowsRig.autoConnectTarget("x", saved: [(id: "a", name: "X", hosts: ["x"]), (id: "b", name: "x", hosts: [])]) == nil,
+      "two by one name: neither, whatever the addresses")
+// The default steps: the first 4 s after the list, then one every 1.5 s.
+let defaultAts = WindowsRig.windowsSequence().map(\.at)
+check(defaultAts == (0..<defaultAts.count).map { 4 + 1.5 * Double($0) }, "the steps 1.5 s apart from 4 s: \(defaultAts)")
+
 print("windows-rig: \(checks - failures) of \(checks) checks passed")
 exit(failures == 0 ? 0 : 1)
