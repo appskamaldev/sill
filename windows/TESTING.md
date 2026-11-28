@@ -74,6 +74,8 @@ client reads it as "isn't Sill".
 | 2026-11-27 | laptop + Duo | Checkpoint 1 at 4d6f4ab1 | see "Checkpoint 1 results" below: all steps pass except step 5's "Not paired" (R1) |
 | 2026-11-27 | macOS (arm64), loopback | `tlsprobe` against sill-host and against upstream `SillHost --synthetic --remote` | see "R1: what Apple's client sees" below |
 | 2026-11-27 | macOS (arm64) | `cargo test --workspace --locked` (Checkpoint 1 fixes) | 57 passed, 0 failed; clippy `-D warnings` (host and `--target x86_64-pc-windows-msvc` for sill-platform, sill-store) and fmt clean |
+| 2026-11-28 | laptop + Duo, 3198a2b5 | smooth scrolling (WHEEL_PER_POINT 1.2, gesture-end flush) | Kamal: "works like a charm". Edge measured first by SendInput into a test page: 120 units = 100 DIPs, 60 × 1 = 50, horizontal the same |
+| 2026-11-28 | laptop + Duo over Tailscale (5G) | taps, window moving, scrolling | pass. Debug log: every tap a LeftDown/LeftUp pair about 300 ms apart, all injected (no "Windows took" lines) |
 
 ### Colour regression check: the chart through the rig (2026-11-27, ~19:48–20:10 UTC)
 
@@ -370,6 +372,12 @@ tailscale status
 w32tm /stripchart /computer:time.apple.com /samples:5 /dataonly   # PC clock vs Apple's (frame age 0 = PC ahead)
 w32tm /resync                                     # elevated; once the offset above is over ~20 ms
 ```
+Phone on 5G says "didn't answer, may be asleep" while the Mac reaches the phone (2026-11-28): the
+laptop had the phone in its netmap (same node key) but `InEngine=False`, no WireGuard handshake ever,
+and `tailscale ping 100.x` (disco) timed out even after `tailscale down` / `up`. `tailscale ping
+--tsmp <phone>` got a pong at once and started the handshake (then a direct IPv6 path); after that
+the phone connected. Workaround: `tailscale ping --tsmp <phone's 100.x>` on the laptop, then dial.
+Surfshark (service running, adapter disconnected) was not the cause.
 
 ## Performance measurements
 From the host stats line and kind 12: frame age median/max, RTT median/max, fps, drops, encode ms,

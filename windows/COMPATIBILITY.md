@@ -70,8 +70,8 @@ with the original Mac host (verified by connecting to Sill.app on the Mac).
 | Adaptive bitrate | ❌ (report only) | optional improvement, host-side | 4 | planned |
 | Home/away quality pair | ✅ | same, plus "treat Tailscale as home" | 2 | planned |
 | Frame rate follows device (24–120) | ✅ | same | 2 | implemented (kind 17 frame rate limit and the viewport's fps; on the device, 60 Hz monitor only) |
-| Pointer, click, drag, right click | ✅ | SendInput | 2 | tested (Duo, Sill Dev 11, 2026-11-27) |
-| Scroll with phases / momentum | ✅ (trackpad-like) | wheel deltas (phases ignored); precision touchpad later | 2 | tested (Edge, Duo, 2026-11-27) |
+| Pointer, click, drag, right click | ✅ | SendInput | 2 | tested (Duo, Sill Dev 11, 2026-11-27; over Tailscale 5G, taps and window moving, 2026-11-28) |
+| Scroll with phases / momentum | ✅ (trackpad-like) | high-resolution wheel deltas, 1.2 units per point (measured in Edge); `ended`/`momentumEnded` flush the remainder; precision touchpad later | 2 | tested (Duo, LAN and Tailscale 5G, 2026-11-28: "works like a charm") |
 | Text and keys, modifiers | ✅ | SendInput Unicode + scan codes, Cmd→Ctrl; literal PC keys with `pcKeys` (fork extension) | 2 | tested (Notepad, copy/paste, Windows key row, Duo Sill Dev 11, 2026-11-27) |
 | Key repeat (`keyRepeat:1`) | ✅ | system delay/rate | 3 | planned |
 | Trackpad gestures (kind 28) | ✅ Mission Control etc. | Win+Tab, Ctrl+Win+←/→, Win+D, Win | 4 | planned |
