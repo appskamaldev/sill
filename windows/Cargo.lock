@@ -643,6 +643,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sill-client"
+version = "0.1.0"
+dependencies = [
+ "rustls",
+ "serde",
+ "serde_json",
+ "sill-net",
+ "sill-pairing",
+ "sill-store",
+ "sill-wire",
+ "tokio",
+ "tokio-rustls",
+ "tracing",
+]
+
+[[package]]
 name = "sill-encode"
 version = "0.1.0"
 dependencies = [
@@ -745,6 +761,21 @@ dependencies = [
  "serde_json",
  "sill-pairing",
  "sill-platform",
+]
+
+[[package]]
+name = "sill-view"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sill-client",
+ "sill-net",
+ "sill-pairing",
+ "sill-store",
+ "sill-wire",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

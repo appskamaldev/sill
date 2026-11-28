@@ -123,7 +123,8 @@ impl Store {
         &self.dir
     }
 
-    fn read_sealed(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
+    /// A DPAPI-sealed file of this store (None when it is not there).
+    pub fn read_sealed(&self, name: &str) -> io::Result<Option<Vec<u8>>> {
         match fs::read(self.dir.join(name)) {
             Ok(d) => sill_platform::protect::unprotect(&d).map(Some),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -131,7 +132,8 @@ impl Store {
         }
     }
 
-    fn write_sealed(&self, name: &str, plain: &[u8]) -> io::Result<()> {
+    /// Seals `plain` with DPAPI and writes it, atomically.
+    pub fn write_sealed(&self, name: &str, plain: &[u8]) -> io::Result<()> {
         self.write_atomic(name, &sill_platform::protect::protect(plain)?)
     }
 

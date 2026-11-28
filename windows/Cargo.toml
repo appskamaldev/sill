@@ -12,7 +12,9 @@ members = [
     "crates/sill-input",
     "crates/sill-catalog",
     "crates/sill-audio",
+    "crates/sill-client",
     "host",
+    "view",
 ]
 
 [workspace.package]
