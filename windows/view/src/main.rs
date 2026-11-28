@@ -2,6 +2,11 @@
 //! Sill host, as the iPad app does (ADR-11). The command line pairs, lists and forgets computers,
 //! and `probe` runs a session without a window (what arrives, for tests).
 
+#[cfg(windows)]
+mod video;
+#[cfg(windows)]
+mod window;
+
 use sill_client::{host_port, macs, pair, session};
 use sill_wire::{decode, encode, Kind, StreamSource, Viewport, WindowList};
 use std::path::PathBuf;
@@ -12,6 +17,7 @@ const USAGE: &str = "usage: sill-view <command>
                            left out) by the 12-digit code its Sill shows
   list                     the paired computers
   forget NAME              forget a paired computer (its name, Mac ID or the start of its key)
+  connect NAME [ADDRESS]   open a window on that computer's Desktop
   probe NAME [ADDRESS] [SECONDS]
                            a session without a window: the Desktop, at 1280x800, for SECONDS (5);
                            prints what arrives
@@ -61,6 +67,17 @@ fn main() {
             all.retain(|m| m.fingerprint != key);
             macs::save(&store, &all).unwrap_or_else(|e| fail(&e.to_string()));
             println!("Forgotten.");
+        }
+        #[cfg(windows)]
+        Some("connect") if (2..=3).contains(&args.len()) => {
+            let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
+            let mac = macs::find(&all, &args[1]).unwrap_or_else(|e| fail(&e)).clone();
+            let address = args.get(2).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
+            let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
+            drop(rt);
+            if let Err(e) = window::run(store, mac, host, port, device_name()) {
+                fail(&e);
+            }
         }
         Some("probe") if (2..=4).contains(&args.len()) => {
             let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));

@@ -769,6 +769,7 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "sill-client",
+ "sill-encode",
  "sill-net",
  "sill-pairing",
  "sill-store",
@@ -776,6 +777,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "windows",
 ]
 
 [[package]]
