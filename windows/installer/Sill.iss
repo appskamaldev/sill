@@ -5,7 +5,7 @@
 ; Windows Firewall rule is the one elevated step (one UAC prompt, a fixed netsh command line, no
 ; script file): inbound TCP to sill-host.exe on the Private profile only, which is where home Wi-Fi
 ; and Tailscale are; never Public. The uninstaller removes the files, the Start menu entry, the
-; sign-in entry and that rule (elevated, only if it is there), and keeps %LOCALAPPDATA%\Sill (the
+; sign-in entry and that rule (elevated, only if it is there; decided at uninstall), and keeps %LOCALAPPDATA%\Sill (the
 ; identity and paired devices) unless asked to remove it.
 ;
 ; Built by installer\build.ps1, which stages the files and passes Stage and AppVersion.
@@ -75,9 +75,6 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{sys}\cmd.exe"; Parameters: "/c netsh advfirewall firewall delete rule name=""{#RuleName}"" >nul & netsh advfirewall firewall add rule name=""{#RuleName}"" dir=in action=allow program=""{app}\sill-host.exe"" protocol=TCP profile=private enable=yes"; Verb: runas; Flags: shellexec waituntilterminated runhidden; Tasks: firewall; StatusMsg: "Adding the Windows Firewall rule (private networks and Tailscale)..."
 Filename: "{app}\sill-host.exe"; Description: "Start Sill now"; Flags: postinstall nowait skipifsilent
 
-[UninstallRun]
-Filename: "{sys}\cmd.exe"; Parameters: "/c netsh advfirewall firewall delete rule name=""{#RuleName}"""; Verb: runas; Flags: shellexec waituntilterminated runhidden; RunOnceId: "SillFirewallRule"; Check: FirewallRuleExists
-
 [Code]
 function FirewallRuleExists: Boolean;
 var
@@ -116,7 +113,14 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Data: String;
+  Code: Integer;
 begin
+  { The firewall rule, elevated (one UAC prompt), only if it is there. Decided now, at uninstall:
+    an [UninstallRun] entry's Check runs at install time, before the rule exists, so the entry was
+    never recorded and the rule stayed (Kamal's uninstall, 2026-11-28). }
+  if (CurUninstallStep = usUninstall) and FirewallRuleExists then
+    ShellExec('runas', ExpandConstant('{sys}\cmd.exe'),
+      '/c netsh advfirewall firewall delete rule name="{#RuleName}"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   if CurUninstallStep = usPostUninstall then
   begin
     { Also the sign-in entry the app's Network page may have set. }

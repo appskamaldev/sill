@@ -98,6 +98,7 @@ client reads it as "isn't Sill".
 | 2026-11-28 | 〃 | 4. gestures | swipeUp → Task view, swipeLeft/Right → the desktop to the right/left, pinch → Start, spread → closes Start; a swipeDown after a tap in Task view (the tap picked a window and closed it) → nothing, as designed |
 | 2026-11-28 | 〃 | 5. two devices, the PC's pointer (kind 26) | the iPhone and the iPad connected together; each showed the PC's arrow as the other or the laptop's mouse moved it |
 | 2026-11-28 | 〃 | 6. a fit near the screen's edge | `Window fitted to the device: 1373×844 DIPs … moved to stay on screen`, then `Window put back to its own size` |
+| 2026-11-28 | laptop, Kamal, `Sill-Setup-0.1.0.exe` interactive, both tasks | installer: UAC path and uninstall | install: one UAC prompt, Setup log shows the elevated `netsh … add rule`; rule "Sill host (private networks and Tailscale)": In, Private, TCP, `…\Programs\Sill\sill-host.exe`, Allow; host started after. Uninstall: files, folder, Start menu, uninstall entry and the Run value gone; `%LOCALAPPDATA%\Sill` removed (the question answered Yes, to confirm with Kamal). **Bug:** the firewall rule stayed: an `[UninstallRun]` entry's `Check` runs at install time, before the rule exists, so the removal was never recorded. Fixed: the uninstaller's code deletes it (elevated, only if it is there) at uninstall; the re-run waits for Kamal |
 
 ### Colour regression check: the chart through the rig (2026-11-27, ~19:48–20:10 UTC)
 
