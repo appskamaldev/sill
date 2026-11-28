@@ -73,7 +73,7 @@ with the original Mac host (verified by connecting to Sill.app on the Mac).
 | Pointer, click, drag, right click | ✅ | SendInput | 2 | tested (Duo, Sill Dev 11, 2026-11-27; over Tailscale 5G, taps and window moving, 2026-11-28) |
 | Scroll with phases / momentum | ✅ (trackpad-like) | high-resolution wheel deltas, 1.2 units per point (measured in Edge); `ended`/`momentumEnded` flush the remainder; precision touchpad later | 2 | tested (Duo, LAN and Tailscale 5G, 2026-11-28: "works like a charm") |
 | Text and keys, modifiers | ✅ | SendInput Unicode + scan codes, Cmd→Ctrl; literal PC keys with `pcKeys` (fork extension) | 2 | tested (Notepad, copy/paste, Windows key row, Duo Sill Dev 11, 2026-11-27) |
-| Key repeat (`keyRepeat:1`) | ✅ | system delay/rate (`SPI_GETKEYBOARDDELAY/SPEED`), upstream KeyRepeat rules | 3 | implemented; device test pending (hardware keyboard) |
+| Key repeat (`keyRepeat:1`) | ✅ | system delay/rate (`SPI_GETKEYBOARDDELAY/SPEED`), upstream KeyRepeat rules | 3 | tested (iPad Pro, Magic Keyboard): "the keys are repeating when long pressing them" |
 | Trackpad gestures (kind 28) | ✅ Mission Control etc. | Win+Tab, Ctrl+Win+←/→, Win+D, Win | 4 | planned |
 | Cursor shape (kind 14) | ✅ | `GetCursorInfo` + `GetIconInfo` → cropped BGRA → PNG (inverting monochrome pixels: black with a white edge) | 3 | tested (Duo, 2026-11-28: "The cursor changed") |
 | Remote pointer position (kind 26) | ✅ | `GetCursorPos` polling | 3 | planned |
