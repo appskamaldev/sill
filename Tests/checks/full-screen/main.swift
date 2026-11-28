@@ -541,5 +541,59 @@ check(FullScreenPolicy.Copy.notOffered == "Full Screen works while Sill fills th
 check(FullScreenPolicy.Copy.pictureLabel(mac: "Mac mini") == "Mac mini’s picture. Sill’s controls are hidden.", "the picture's label")
 check(FullScreenPolicy.Copy.inputLabels.first == FullScreenPolicy.Copy.action, "Voice Control's first name is the action's")
 
+// MARK: The keys button (fork extension; FullScreenKeys)
+
+do {
+    let K = FullScreenKeys.self
+    let ipad = CGSize(width: 1024, height: 1366), phoneSide = CGSize(width: 844, height: 390)
+    let cover = CGSize(width: 466, height: 678), tiny = CGSize(width: 290, height: 600)
+    for size in [ipad, phoneSide, cover, CGSize(width: 951, height: 669)] {
+        check(K.shows(hidden: true, laptopPose: false, room: size), "full screen at \(size): the keys button shows")
+        check(!K.shows(hidden: false, laptopPose: false, room: size), "the bars at \(size): no keys button")
+        check(!K.shows(hidden: true, laptopPose: true, room: size), "the laptop pose at \(size): its deck has the key row, no button")
+    }
+    check(!K.shows(hidden: true, laptopPose: false, room: tiny), "a room under 300 pt across: no button")
+    check(K.shows(hidden: true, laptopPose: false, room: CGSize(width: 300, height: 300)), "300 pt both ways is room enough")
+    check(K.size >= 44, "a 44 pt touch target")
+    check(K.fadeAfter == 3 && K.fadedOpacity == 0.3, "it fades to 30 % after 3 s")
+    check(K.opacity(idle: 0, panelOpen: false) == 1 && K.opacity(idle: 2.9, panelOpen: false) == 1, "touched lately: full")
+    check(K.opacity(idle: 3, panelOpen: false) == 0.3 && K.opacity(idle: 60, panelOpen: false) == 0.3, "idle 3 s: faded")
+    check(K.opacity(idle: 60, panelOpen: true) == 1, "never faded while its panel is open")
+    // The corner: kept per device, bottom trailing until moved, anything unknown read as that.
+    check(K.corner(stored: nil) == .bottomTrailing && K.corner(stored: "") == .bottomTrailing
+          && K.corner(stored: "middle") == .bottomTrailing, "the default corner is bottom trailing")
+    for c in K.Corner.allCases { check(K.corner(stored: c.rawValue) == c, "\(c) kept") }
+    check(K.cornerKey == "Sill.fullScreenKeysCorner", "the corner's key")
+    let room = CGRect(x: 0, y: 0, width: 1000, height: 800)
+    check(K.nearest(CGPoint(x: 100, y: 100), in: room) == .topLeading, "dropped top left")
+    check(K.nearest(CGPoint(x: 900, y: 100), in: room) == .topTrailing, "dropped top right")
+    check(K.nearest(CGPoint(x: 100, y: 700), in: room) == .bottomLeading, "dropped bottom left")
+    check(K.nearest(CGPoint(x: 900, y: 700), in: room) == .bottomTrailing, "dropped bottom right")
+    check(K.nearest(CGPoint(x: -500, y: 2000), in: room) == .bottomLeading, "thrown past the edge: that corner")
+    check(K.nearest(CGPoint(x: 500, y: 400), in: room) == .bottomTrailing, "the very middle: bottom trailing")
+    // Where it sits: inside the room, clear of the home indicator and of the swipe in's band.
+    let insets = FullScreenPolicy.Insets(top: 0, left: 0, bottom: 34, right: 0)
+    let screen = CGSize(width: 1000, height: 800)
+    let br = K.center(.bottomTrailing, room: room, insets: insets, screen: screen)
+    check(br == CGPoint(x: 1000 - 16 - 22, y: 800 - 34 - 16 - 22), "bottom trailing: 16 pt in, over the home indicator's 34: \(br)")
+    let tl = K.center(.topLeading, room: room, insets: insets, screen: screen)
+    check(tl.y == 16 + 22, "top: 16 pt down")
+    check(tl.x - K.size / 2 > CGFloat(EdgeSwipe.reach(leftInset: 0)), "leading: its touch target clear of the swipe in's band: \(tl)")
+    let sideways = CGRect(x: 47, y: 0, width: 750, height: 390)
+    let l = K.center(.bottomLeading, room: sideways, insets: FullScreenPolicy.Insets(top: 0, left: 47, bottom: 21, right: 47),
+                     screen: CGSize(width: 844, height: 390))
+    check(l.x - K.size / 2 >= 47 + 16 && l.y + K.size / 2 <= 390 - 21 - 16, "an iPhone on its side: clear of the housing and the indicator: \(l)")
+    for c in K.Corner.allCases {
+        let p = K.center(c, room: room, insets: insets, screen: screen)
+        check(room.insetBy(dx: 16, dy: 16).contains(CGRect(x: p.x - 22, y: p.y - 22, width: 44, height: 44)), "\(c) inside the room")
+        check(K.nearest(p, in: room) == c, "\(c)'s own place snaps to it")
+    }
+    // The panel: the button toggles it, a shortcut closes it, a modifier or a key leaves it open (a latch in sight).
+    check(K.open(after: .button, wasOpen: false) && !K.open(after: .button, wasOpen: true), "the button toggles the panel")
+    check(!K.open(after: .shortcut, wasOpen: true), "a shortcut sends and closes it")
+    check(K.open(after: .modifier, wasOpen: true) && K.open(after: .key, wasOpen: true), "a modifier or a key leaves it open")
+    check(K.Copy.label == "Keys and shortcuts", "VoiceOver's name")
+}
+
 print("full-screen: \(checks) checks, \(failures) failed (\(swiped) of 30,000 random strokes swiped in, \(outside) let go at their landing)")
 exit(failures == 0 ? 0 : 1)

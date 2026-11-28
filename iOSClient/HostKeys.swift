@@ -135,6 +135,34 @@ enum HostKeys {
         }
     }
 
+    /// The Shortcuts in full screen's keys panel (FullScreenKeys): a PC's menu as it is; on a Mac, where the
+    /// key row has Spotlight and no menu, Spotlight and the Mac's own counterparts of a PC's shortcuts.
+    static func panelChords(_ platform: HostPlatform) -> [Chord] {
+        switch platform {
+        case .windows: return chords(.windows)
+        case .mac: return [
+            search(.mac),
+            Chord(title: "Switch apps", label: "Switch apps, Command Tab", symbol: "rectangle.on.rectangle", usage: 0x2B, modifiers: .command),
+            Chord(title: "Mission Control", label: "Mission Control, Control Up arrow", symbol: "square.grid.2x2", usage: 0x52, modifiers: .control),
+            Chord(title: "Force Quit", label: "Force Quit, Option Command Escape", symbol: "list.bullet.rectangle",
+                  usage: 0x29, modifiers: [.option, .command]),
+            Chord(title: "Close", label: "Close the window, Command W", symbol: "xmark.square", usage: 0x1A, modifiers: .command),
+            Chord(title: "Quit app", label: "Quit the app, Command Q", symbol: "power", usage: 0x14, modifiers: .command),
+        ]
+        }
+    }
+
+    /// The shortcut's keys as the host's keyboard prints them: "⌥⌘Esc" on a Mac.
+    static func keysText(_ chord: Chord, on platform: HostPlatform) -> String {
+        guard platform == .mac else { return keysText(chord) }
+        var text = ""
+        if chord.modifiers.contains(.control) { text += "⌃" }
+        if chord.modifiers.contains(.option) { text += "⌥" }
+        if chord.modifiers.contains(.shift) { text += "⇧" }
+        if chord.modifiers.contains(.command) { text += "⌘" }
+        return text + keyName(chord.usage)
+    }
+
     /// The shortcut's keys as a PC's keyboard prints them, for the menu's subtitle: "Alt+Tab", "Win+D".
     static func keysText(_ chord: Chord) -> String {
         var parts: [String] = []
@@ -142,15 +170,19 @@ enum HostKeys {
         if chord.modifiers.contains(.control) { parts.append("Ctrl") }
         if chord.modifiers.contains(.shift) { parts.append("Shift") }
         if chord.modifiers.contains(.option) { parts.append("Alt") }
-        let key: String
-        switch chord.usage {
-        case 0x04...0x1D: key = String(UnicodeScalar(UInt8(0x41 + chord.usage - 0x04)))
-        case 0x2B: key = "Tab"
-        case 0x29: key = "Esc"
-        case 0x3A...0x45: key = "F\(chord.usage - 0x39)"
-        default: key = "?"
+        return (parts + [keyName(chord.usage)]).joined(separator: "+")
+    }
+
+    private static func keyName(_ usage: UInt16) -> String {
+        switch usage {
+        case 0x04...0x1D: return String(UnicodeScalar(UInt8(0x41 + usage - 0x04)))
+        case 0x2B: return "Tab"
+        case 0x29: return "Esc"
+        case 0x2C: return "Space"
+        case 0x52: return "↑"
+        case 0x3A...0x45: return "F\(usage - 0x39)"
+        default: return "?"
         }
-        return (parts + [key]).joined(separator: "+")
     }
 
     // MARK: A hardware keyboard's ⌘ on a PC

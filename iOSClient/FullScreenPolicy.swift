@@ -533,3 +533,91 @@ enum FullScreenPolicy {
         static let notOffered = "Full Screen works while Sill fills the screen."
     }
 }
+
+// MARK: - The keys button (fork extension)
+
+/// FORK EXTENSION (appskamaldev/sill; Kamal, 2026-11-28): in full screen the key row and the Shortcuts are hidden
+/// with the bars, so one small glass button over the picture opens them in a panel (FullScreenKeys.swift). Where
+/// it shows, where it sits, the corner it is dragged to, its fade and when its panel closes; pure.
+///
+/// It shows only while the interface is hidden, with a Mac or a PC alike (the panel holds the host's own keys and
+/// shortcuts, HostKeys.panelChords), on an iPad, an iPhone and the iPhone Duo's cover and open flat, wherever the
+/// picture's room is at least `minRoom` both ways; never in the Duo's laptop pose, whose deck below the fold has
+/// the key row.
+enum FullScreenKeys {
+    /// The button's side: a 44 pt touch target, drawn as its circle.
+    static let size: CGFloat = 44
+    /// From the room's edges (and the home indicator's inset at the bottom).
+    static let margin: CGFloat = 16
+    /// The smallest room, either way, that takes the button and its panel (the panel's width and some picture).
+    static let minRoom: CGFloat = 300
+    /// Idle this long, the button fades to `fadedOpacity`; a touch brings it back.
+    static let fadeAfter: Double = 3
+    static let fadedOpacity: Double = 0.3
+
+    static func shows(hidden: Bool, laptopPose: Bool, room: CGSize) -> Bool {
+        hidden && !laptopPose && min(room.width, room.height) >= minRoom
+    }
+
+    enum Corner: String, CaseIterable, Equatable {
+        case topLeading, topTrailing, bottomLeading, bottomTrailing
+        var top: Bool { self == .topLeading || self == .topTrailing }
+        var leading: Bool { self == .topLeading || self == .bottomLeading }
+    }
+
+    /// This device's corner (UserDefaults, never sent): the bottom trailing one until it is dragged elsewhere.
+    static let cornerKey = "Sill.fullScreenKeysCorner"
+    static let defaultCorner = Corner.bottomTrailing
+
+    static func corner(stored: String?) -> Corner { stored.flatMap(Corner.init(rawValue:)) ?? defaultCorner }
+
+    /// Where a drag that ends at `point` (or is thrown there) snaps: the room's quarter it is in.
+    static func nearest(_ point: CGPoint, in room: CGRect) -> Corner {
+        let top = point.y < room.midY, leading = point.x < room.midX
+        switch (top, leading) {
+        case (true, true): return .topLeading
+        case (true, false): return .topTrailing
+        case (false, true): return .bottomLeading
+        case (false, false): return .bottomTrailing
+        }
+    }
+
+    /// The button's centre in `corner`, in the screen's space (`size` the screen's, `insets` its safe area):
+    /// `margin` inside the room, clear of the home indicator at the bottom, and on the leading side clear of the
+    /// swipe in's band (EdgeSwipe.reach), so a touch on the button never starts one.
+    static func center(_ corner: Corner, room: CGRect, insets: FullScreenPolicy.Insets, screen: CGSize) -> CGPoint {
+        let half = size / 2
+        let minX = max(room.minX + margin, CGFloat(EdgeSwipe.reach(leftInset: Double(insets.left))) + 4)
+        let maxX = room.maxX - margin
+        let minY = room.minY + margin
+        let maxY = min(room.maxY, screen.height - insets.bottom) - margin
+        return CGPoint(x: corner.leading ? minX + half : maxX - half, y: corner.top ? minY + half : maxY - half)
+    }
+
+    /// The button's opacity: full while its panel is open or it was touched within `fadeAfter`, else faded.
+    static func opacity(idle: Double, panelOpen: Bool) -> Double {
+        panelOpen || idle < fadeAfter ? 1 : fadedOpacity
+    }
+
+    /// What was tapped while the panel was open.
+    enum Tap: Equatable { case button, modifier, key, shortcut }
+
+    /// Whether the panel is open after a tap: the button toggles it; a shortcut sends and closes it; a modifier
+    /// or a key leaves it open, so that a latched modifier stays in sight and joins the next key, from the
+    /// panel, a hardware keyboard or the trackpad. Nothing else closes it but the interface coming back.
+    static func open(after tap: Tap, wasOpen: Bool) -> Bool {
+        switch tap {
+        case .button: return !wasOpen
+        case .shortcut: return false
+        case .modifier, .key: return wasOpen
+        }
+    }
+
+    enum Copy {
+        static let label = "Keys and shortcuts"
+        static let openAction = "Open keys and shortcuts"
+        static let closeAction = "Close keys and shortcuts"
+        static let hint = "Drag to move it to another corner."
+        static let shortcuts = "Shortcuts"
+    }
+}

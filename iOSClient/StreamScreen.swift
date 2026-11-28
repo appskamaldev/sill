@@ -458,6 +458,16 @@ struct StreamScreen: View {
                         .position(x: geo.size.width / 2, y: room.midY)
                         .transition(.opacity)
                 }
+                // The keys button (fork extension; FullScreenKeys): the key row and the Shortcuts while hidden, in a
+                // corner of the picture's room; not in the laptop pose, whose deck has the key row, nor while the
+                // swipe in drags or anything is open over the stream.
+                if hidden, reveal == nil, !settingsOpen, !overlayShown, tour == nil,
+                   FullScreenKeys.shows(hidden: hidden, laptopPose: posture.info(in: geo.size).horizontalBand != nil, room: room.size) {
+                    FullScreenKeysButton(platform: client.hostPlatform, latched: latched, latch: $latched, room: room,
+                                         insets: insets, screen: geo.size, send: { client.sendFromKeyRow($0) })
+                        .equatable()
+                        .transition(.opacity)
+                }
                 // The clipboard's chip (docs/clipboard-plan.md): a sibling after the layouts, so its
                 // Paste button and Dismiss take their touches over the stream's UIKit input view, and
                 // nothing else does (the frame around it is empty). Near the bar, off the link's line,
