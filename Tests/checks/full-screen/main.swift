@@ -543,6 +543,13 @@ check(FullScreenPolicy.pointerDeviceCounts(miceConnected: true, isPad: true), "a
 check(!FullScreenPolicy.pointerDeviceCounts(miceConnected: false, isPad: true), "an iPad with none: no pause")
 check(!FullScreenPolicy.pointerDeviceCounts(miceConnected: true, isPad: false), "an iPhone reporting a mouse: no pause")
 check(!FullScreenPolicy.pointerDeviceCounts(miceConnected: false, isPad: false), "an iPhone with none: no pause")
+// FORK EXTENSION: an iPad app on a Mac: the Mac's own mouse or trackpad always counts, so the picture points directly.
+check(FullScreenPolicy.pointerDeviceCounts(miceConnected: false, isPad: true, onMac: true), "on a Mac with GameController silent: it pauses")
+check(FullScreenPolicy.pointerDeviceCounts(miceConnected: true, isPad: true, onMac: true), "on a Mac with a mouse reported: it pauses")
+check(!FullScreenPolicy.pointerDeviceCounts(miceConnected: false, isPad: true, onMac: false), "not on a Mac, an iPad with none: no pause")
+check(!FullScreenPolicy.pictureIsTrackpad(switchOn: true,
+                                          pointerDeviceConnected: FullScreenPolicy.pointerDeviceCounts(miceConnected: false, isPad: true, onMac: true)),
+      "on a Mac the switch on: the picture is never the trackpad")
 for mice in [false, true] {
     let connected = FullScreenPolicy.pointerDeviceCounts(miceConnected: mice, isPad: false)
     check(FullScreenPolicy.surface(for: .touch, padOverPicture: FullScreenPolicy.pictureIsTrackpad(switchOn: true, pointerDeviceConnected: connected)) == .pad,
