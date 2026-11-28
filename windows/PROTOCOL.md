@@ -101,7 +101,7 @@ Caps (close the connection when exceeded):
 | 23 | hello | D→H | JSON `Hello` — first message of every session | ✅ |
 | 24/25/27 | macMenu / pressMenuItem / fetchMenu | both | MacMenu.swift | Later (optional) |
 | 26 | macPointer | H→D | JSON `{x?,y?,inside,seen}` | ✅ |
-| 28 | gesture | D→H | JSON `{gesture, fingers}`; only if list says `gestures ≥ 1` | Phase 4 |
+| 28 | gesture | D→H | JSON `{gesture, fingers}`; only if list says `gestures ≥ 1` | ✅ |
 | 32 | clipboard | both | JSON `{text?, image?, stop?}`; only if list says `clipboard ≥ 1` | ✅ |
 | 43 | audio | H→D | type 1 JSON AudioFormat / type 2 binary packets | Phase 4 |
 | 44 | keyframeRequest | D→H | empty; ≤1/s honoured | ✅ |
@@ -238,7 +238,12 @@ are refused as IPv4, not taken as names). `sill-pairing` ports these exactly.
   goes to every other subscriber. At most 4 subscriptions/texts a second per session; a stop is
   never limited. PC copies go to every subscriber; the sequence number at the first subscription
   is taken as seen; the host's own write (its sequence number or marker) is never sent; an emptied
-  clipboard is waited for up to 1 s. `image` is never sent. Contents are never logged.
+  clipboard is waited for up to 1 s. `image` is never sent. Contents are never logged. A copy
+  marked `ExcludeClipboardContentFromMonitorProcessing` stays on the PC (§12).
+- Kind 28 (gestures, upstream GestureChords): the list says `gestures: 1`, left out while the input
+  desktop is not the user's; at most 4 a second per session. Mapping and the opposite-closes rule
+  in §12; the view is forgotten at a click, key down or text, a window picked, an app launched, a
+  window command, or the last device leaving. The device's held keys go up before the chord.
 - Kind 26 (the PC's pointer, upstream PointerControl): one controller, the PC or the session whose
   kind 8 the host read last (any kind 8 hands it over; a pointer or scroll event also opens a
   0.25 s settle in which motion is Sill's own). A read at least 1 px from the last position that
@@ -297,6 +302,17 @@ hello lists; today the client lists only `"aac-eld"` (48 kHz stereo, 480/512 fra
   at its IDR for every viewer. Upstream's remote backlog budgets are not ported.
 - **Unpair while connected:** the running host rereads the paired list when its file changes
   (`--unpair` from another process) and sends goodbye `removed` to that key's sessions.
+- **Clipboard, excluded copies (deliberate, Kamal 2026-11-28):** a PC copy carrying the format
+  `ExcludeClipboardContentFromMonitorProcessing` (password managers set it) is never read nor sent:
+  host log `Clipboard: change N skipped (excluded by its app).` Upstream sends a password manager's
+  copy like any other since 2026-10-29; Windows documents this format as a request to clipboard
+  monitors to leave the copy alone, and this host follows it. `CanIncludeInClipboardHistory` 0 on
+  its own changes nothing. An app that sets and then flushes the clipboard (.NET, OLE) changes it
+  twice with one text; the same text within 1 s is sent once.
+- **Gestures (kind 28):** Windows has no App Exposé, so `swipeDown` sends nothing unless Task view
+  (opened by `swipeUp`) is open, which it closes. The rest: `swipeLeft` Ctrl+Win+→ (next desktop),
+  `swipeRight` Ctrl+Win+← (previous), `pinch` Win (Start), `spread` Win+D (Show desktop); the
+  opposite gesture closes the view the last one opened (upstream GestureChords).
 
 ### Fork extensions (not upstream)
 

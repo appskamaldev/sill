@@ -81,6 +81,7 @@ client reads it as "isn't Sill".
 | 2026-11-28 | laptop, loopback test host, sillclient `--pointer` | PC pointer position (kind 26) | the position at connect, then 21 scripted `SetCursorPos` moves 40 ms apart: 21 reports, x 0.1042…0.5208, y 0.2500 on 1920×1200, `seen=0` |
 | 2026-11-28 | laptop, loopback test host, sillclient window pick + viewport 1000×700 scale 1 | fitted window kept on screen | a test form at 1500,800 (400×300): "Window fitted … moved to stay on screen", outer 913,452 at 1014×707 (frame ends at the 1920×1152 work area), then "Window put back to its own size": 1500,800 at 400×300 |
 | 2026-11-28 | laptop, loopback test host, sillclient `--clipboard` | clipboard (kind 32) | list `clipboard=1`; `--copy` (15 bytes) became the PC's clipboard, host log `change 380 not sent (Own)`; a `clip` copy on the PC reached the client once (18 bytes, 31 of JSON); the clipboard as it was at subscribe was not sent. The person's clipboard text was saved and put back around the test |
+| 2026-11-28 | laptop, loopback test host, sillclient `--clipboard` | clipboard: excluded copies | a .NET copy with `ExcludeClipboardContentFromMonitorProcessing`: `change 479 skipped (excluded by its app)` (and 481, its flush), nothing reached the client; then a normal copy: sent once (`change 488 sent`, `490 not sent (the same text again)`) |
 
 ### Colour regression check: the chart through the rig (2026-11-27, ~19:48–20:10 UTC)
 

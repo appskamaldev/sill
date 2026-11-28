@@ -39,6 +39,7 @@ pub fn window_list(host: &Host) -> WindowList {
     l.host_platform = Some("windows".into());
     l.key_repeat = host.input.get().and_then(|i| i.key_repeat());
     l.clipboard = host.clipboard.advertised();
+    l.gestures = host.input.get().and_then(|i| i.gestures());
     l
 }
 
@@ -227,6 +228,7 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
         literal_keys: false,
         inputs_read: 0,
         clip_arrivals: Vec::new(),
+        gesture_arrivals: Vec::new(),
         settings_arrivals: Vec::new(),
         settings_rx: &mut settings,
     };
@@ -430,6 +432,8 @@ struct SessionState<'a> {
     inputs_read: i64,
     /// When this session's last clipboard subscriptions and texts came (`clipboard::PER_SECOND`).
     clip_arrivals: Vec<f64>,
+    /// When this session's last gestures came (at most 4 a second).
+    gesture_arrivals: Vec<f64>,
     /// When this session's last settings changes came (at most `settings::PER_SECOND` a second).
     settings_arrivals: Vec<Instant>,
     settings_rx: &'a mut tokio::sync::watch::Receiver<crate::settings::Video>,
@@ -498,6 +502,7 @@ impl SessionState<'_> {
                 Some(StreamSource::Window(id)) => {
                     let listed = self.host.windows.get().is_some_and(|w| w.list().iter().any(|x| x.id == id));
                     self.picked = Some(StreamSource::Window(id));
+                    self.forget_view();
                     if listed {
                         info!("{name} at {peer} picked window {id}.");
                         self.video.needs_keyframe.store(true, Ordering::Relaxed);
@@ -568,19 +573,43 @@ impl SessionState<'_> {
                 self.out.send(message(Kind::HostSettings, encode(&host_settings(self.host, change.token))));
             }
             Kind::WindowCommand => match (decode::<sill_wire::WindowCommand>(&m.payload), self.host.windows.get()) {
-                (Some(c), Some(w)) => match w.command(&c) {
-                    Ok(()) => info!("{name} at {peer}: window {} {:?}.", c.id, c.action),
-                    Err(e) => info!("{name} at {peer}: window {} {:?} refused: {e}", c.id, c.action),
-                },
+                (Some(c), Some(w)) => {
+                    self.forget_view();
+                    match w.command(&c) {
+                        Ok(()) => info!("{name} at {peer}: window {} {:?}.", c.id, c.action),
+                        Err(e) => info!("{name} at {peer}: window {} {:?} refused: {e}", c.id, c.action),
+                    }
+                }
                 _ => debug!("{name} at {peer}: a windowCommand this host cannot take."),
             },
             Kind::LaunchApp => match (decode::<LaunchApp>(&m.payload), self.host.apps.get()) {
-                (Some(l), Some(src)) if !src.locked() => match src.launch(&l.bundle_id) {
-                    Ok(()) => info!("{name} at {peer} launched {}.", sill_pairing::safe_text::label64(&l.bundle_id)),
-                    Err(e) => info!("{name} at {peer}: launch refused: {e}"),
-                },
+                (Some(l), Some(src)) if !src.locked() => {
+                    self.forget_view();
+                    match src.launch(&l.bundle_id) {
+                        Ok(()) => {
+                            info!("{name} at {peer} launched {}.", sill_pairing::safe_text::label64(&l.bundle_id))
+                        }
+                        Err(e) => info!("{name} at {peer}: launch refused: {e}"),
+                    }
+                }
                 (Some(_), Some(_)) => info!("{name} at {peer}: launch refused while the computer is locked."),
                 _ => debug!("{name} at {peer}: a launchApp this host cannot take."),
+            },
+            Kind::Gesture => match (decode::<sill_wire::TrackpadGesture>(&m.payload), self.host.input.get()) {
+                (Some(g), Some(sink)) if sink.gestures().is_some() => {
+                    let now = self.host.now_s();
+                    self.gesture_arrivals.retain(|t| now - t < 1.0);
+                    if self.gesture_arrivals.len() >= 4 {
+                        debug!("{name}: a gesture dropped (more than 4 a second).");
+                    } else {
+                        self.gesture_arrivals.push(now);
+                        let spoken: String = g.gesture.chars().filter(|c| c.is_ascii_alphanumeric()).take(32).collect();
+                        let fingers = if g.fingers == Some(4) { ", four fingers" } else { "" };
+                        info!("Gesture from {name}: {spoken}{fingers} → {}", sink.gesture(self.session_id, &g.gesture));
+                    }
+                }
+                (Some(_), _) => debug!("{name} at {peer}: a gesture this host does not take."),
+                (None, _) => debug!("{name} at {peer}: a gesture that does not decode."),
             },
             Kind::Clipboard => {
                 let ask = crate::clipboard::host_receives(&m.payload, &mut self.clip_arrivals, self.host.now_s());
@@ -600,6 +629,13 @@ impl SessionState<'_> {
                 self.input(ev);
             }
             k => debug!("{name} at {peer}: kind {} ({}) skipped.", k.as_u8(), k.name()),
+        }
+    }
+
+    /// A window picked, an app launched or a window's command: a view a gesture opened is left.
+    fn forget_view(&self) {
+        if let Some(sink) = self.host.input.get() {
+            sink.forget_view();
         }
     }
 

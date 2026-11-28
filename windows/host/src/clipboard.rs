@@ -12,13 +12,17 @@
 //! kept too. Written on the session's thread before its next input, so a Ctrl+V the device sends
 //! right after finds it.
 //!
+//! A copy whose app marked it `ExcludeClipboardContentFromMonitorProcessing` (password managers
+//! do) is never read nor sent: "skipped (excluded by its app)". Upstream sends such copies since
+//! 2026-10-29; this follows Windows' documented rule for clipboard monitors instead.
+//!
 //! Never logs what was copied, only sizes.
 
 use sill_net::clipboard::{host_decides, Board, SETTLE};
 use sill_net::Host;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tracing::{debug, warn};
+use tracing::{debug, info, warn};
 use windows::core::w;
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::DataExchange::{
@@ -41,6 +45,9 @@ struct Seen {
     own: Option<u32>,
     /// The first look at a change whose clipboard was still empty.
     first_empty: Option<(u32, Instant)>,
+    /// The last copy sent and when: an app that sets the clipboard and then flushes it (.NET,
+    /// OLE) changes it twice with the same text, which goes once.
+    last_sent: Option<(Vec<u8>, Instant)>,
 }
 
 pub struct WinBoard {
@@ -48,6 +55,7 @@ pub struct WinBoard {
     launch_id: String,
     marker: u32,
     no_cloud: u32,
+    excluded: u32,
     seen: Mutex<Seen>,
 }
 
@@ -145,11 +153,23 @@ impl WinBoard {
             s.first_empty = None;
             s.own
         };
-        let (marker, text) = if own == Some(seq) { (None, None) } else { self.read() };
-        match host_decides(seq, own, marker.as_deref(), &self.launch_id, text.as_deref()) {
+        // Asked without opening the clipboard: an excluded copy is never read.
+        let excluded = unsafe { IsClipboardFormatAvailable(self.excluded) }.is_ok();
+        let (marker, text) = if own == Some(seq) || excluded { (None, None) } else { self.read() };
+        match host_decides(seq, own, marker.as_deref(), &self.launch_id, excluded, text.as_deref()) {
             Ok(p) => {
+                let mut s = self.seen.lock().unwrap();
+                if s.last_sent.as_ref().is_some_and(|(q, t)| *q == p && t.elapsed() < Duration::from_secs(1)) {
+                    debug!("Clipboard: change {seq} not sent (the same text again).");
+                    return;
+                }
+                s.last_sent = Some((p.clone(), Instant::now()));
+                drop(s);
                 debug!("Clipboard: change {seq} sent to the devices ({} bytes of JSON).", p.len());
                 host.clipboard.copied(p);
+            }
+            Err(sill_net::clipboard::Skip::Excluded) => {
+                info!("Clipboard: change {seq} skipped (excluded by its app).");
             }
             Err(why) => debug!("Clipboard: change {seq} not sent ({why:?})."),
         }
@@ -236,7 +256,8 @@ pub fn spawn(host: Arc<Host>) {
         };
         let marker = RegisterClipboardFormatW(w!("me.saffer.sill.clipboard"));
         let no_cloud = RegisterClipboardFormatW(w!("CanUploadToCloudClipboard"));
-        if marker == 0 || no_cloud == 0 {
+        let excluded = RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing"));
+        if marker == 0 || no_cloud == 0 || excluded == 0 {
             warn!("Clipboard: its formats could not be registered; the clipboard is not shared.");
             return;
         }
@@ -245,7 +266,8 @@ pub fn spawn(host: Arc<Host>) {
             launch_id: host.launch_id.clone(),
             marker,
             no_cloud,
-            seen: Mutex::new(Seen { seq: GetClipboardSequenceNumber(), own: None, first_empty: None }),
+            excluded,
+            seen: Mutex::new(Seen { seq: GetClipboardSequenceNumber(), own: None, first_empty: None, last_sent: None }),
         });
         let _ = WATCH.set((board.clone(), host.clone()));
         if AddClipboardFormatListener(hwnd).is_err() {

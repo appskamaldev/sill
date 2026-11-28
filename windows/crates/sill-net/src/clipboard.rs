@@ -12,6 +12,8 @@
 //!   write never goes back out.
 //! - Nothing read or written while the computer is locked (LockPolicy); the list leaves
 //!   `clipboard` out then.
+//! - A copy its app marked `ExcludeClipboardContentFromMonitorProcessing` (a password manager)
+//!   stays on the PC: a deliberate deviation from upstream's rule of 2026-10-29 (`Skip::Excluded`).
 //! - Never logs what was copied, only sizes.
 
 use sill_wire::{Clipboard, MAX_CLIENT_PAYLOAD};
@@ -92,22 +94,32 @@ pub fn host_receives(payload: &[u8], arrivals: &mut Vec<f64>, now: f64) -> FromD
 pub enum Skip {
     /// This host wrote it from a device's text.
     Own,
+    /// Its app marked it `ExcludeClipboardContentFromMonitorProcessing` (a password manager):
+    /// it stays on the PC. A deliberate deviation from upstream, which sends such copies since
+    /// 2026-10-29; Windows documents the format as a request to clipboard monitors to leave it.
+    /// `CanIncludeInClipboardHistory` 0 alone does not skip.
+    Excluded,
     NoText,
     Empty,
     TooLong,
 }
 
 /// A change of the PC's clipboard (`seq`), as the board found it: this host's own write first (the
-/// sequence number after it, or its marker naming this launch), then the text.
+/// sequence number after it, or its marker naming this launch), then a copy its app excluded
+/// (`excluded`: the format is there, whatever its value), then the text.
 pub fn host_decides(
     seq: u32,
     own_seq: Option<u32>,
     marker: Option<&str>,
     launch_id: &str,
+    excluded: bool,
     text: Option<&str>,
 ) -> Result<Vec<u8>, Skip> {
     if own_seq == Some(seq) || marker == Some(launch_id) {
         return Err(Skip::Own);
+    }
+    if excluded {
+        return Err(Skip::Excluded);
     }
     let t = text.ok_or(Skip::NoText)?;
     if t.is_empty() {
@@ -240,12 +252,18 @@ mod tests {
     #[test]
     fn the_hosts_copies() {
         let id = "LAUNCH";
-        assert_eq!(host_decides(5, Some(5), None, id, Some("a")), Err(Skip::Own));
-        assert_eq!(host_decides(6, Some(5), Some(id), id, Some("a")), Err(Skip::Own));
-        assert_eq!(host_decides(6, Some(5), Some("OTHER"), id, Some("a")).unwrap(), br#"{"text":"a"}"#.to_vec());
-        assert_eq!(host_decides(6, None, None, id, None), Err(Skip::NoText));
-        assert_eq!(host_decides(6, None, None, id, Some("")), Err(Skip::Empty));
-        assert_eq!(host_decides(6, None, None, id, Some(&"x".repeat(MAX_TEXT_BYTES + 1))), Err(Skip::TooLong));
+        assert_eq!(host_decides(5, Some(5), None, id, false, Some("a")), Err(Skip::Own));
+        assert_eq!(host_decides(6, Some(5), Some(id), id, false, Some("a")), Err(Skip::Own));
+        assert_eq!(host_decides(6, Some(5), Some("OTHER"), id, false, Some("a")).unwrap(), br#"{"text":"a"}"#.to_vec());
+        assert_eq!(host_decides(6, None, None, id, false, None), Err(Skip::NoText));
+        assert_eq!(host_decides(6, None, None, id, false, Some("")), Err(Skip::Empty));
+        assert_eq!(host_decides(6, None, None, id, false, Some(&"x".repeat(MAX_TEXT_BYTES + 1))), Err(Skip::TooLong));
+        assert_eq!(
+            host_decides(7, Some(5), None, id, true, Some("secret")),
+            Err(Skip::Excluded),
+            "a password manager's copy stays"
+        );
+        assert_eq!(host_decides(7, Some(7), None, id, true, Some("a")), Err(Skip::Own), "its own first");
         // 256 KiB of control characters is more than 1 MiB of JSON.
         assert_eq!(payload(&"\u{1}".repeat(MAX_TEXT_BYTES)), None);
         assert!(payload(&"é".repeat(MAX_TEXT_BYTES / 2)).is_some());

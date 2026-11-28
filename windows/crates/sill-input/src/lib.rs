@@ -18,6 +18,7 @@
 //!   Ctrl, Control → Ctrl, Option → Alt, and Command+Space taps the Windows key (search).
 //! - Every key this device holds down is released when it leaves.
 
+pub mod gestures;
 pub mod keymap;
 pub mod repeat;
 #[cfg(windows)]

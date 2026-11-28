@@ -16,4 +16,14 @@ pub trait InputSink: Send + Sync {
     fn key_repeat(&self) -> Option<i64> {
         None
     }
+    /// What the window list says of trackpad gestures (`gestures`): `Some(1)` when kind 28 is taken.
+    fn gestures(&self) -> Option<i64> {
+        None
+    }
+    /// A trackpad gesture (kind 28) from `session`, already past the rate; the log line.
+    fn gesture(&self, _session: u64, _gesture: &str) -> String {
+        "nothing: this host takes no gestures".into()
+    }
+    /// A window picked, an app launched or a window's command: a view a gesture opened is left.
+    fn forget_view(&self) {}
 }

@@ -31,6 +31,11 @@ reason to drop one.
   documented, off by default.
 - No telemetry, no update pings, no external services. Logs stay local and never contain keys,
   codes or clipboard text.
+- Clipboard (kind 32): text only, nothing read or written while the input desktop is not the
+  user's, contents never logged. A copy marked `ExcludeClipboardContentFromMonitorProcessing`
+  (password managers) is never read nor sent, a deliberate deviation from upstream, which sends
+  them (2026-10-29). The host's own writes carry `CanUploadToCloudClipboard` 0, so Windows' cloud
+  clipboard does not take a device's text to the person's other PCs.
 - No hardcoded credentials; pairing codes and QR secrets are generated per window from the OS CSPRNG
   (`BCryptGenRandom`).
 

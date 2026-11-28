@@ -11,6 +11,7 @@
 //! device is heard, and the window list says `keyRepeat: 1`.
 
 use crate::catalog::Catalog;
+use sill_input::gestures::{GestureChords, Outcome};
 use sill_input::repeat::KeyRepeat;
 use sill_input::{win, Action, Injector, Rect};
 use sill_net::input::InputSink;
@@ -34,6 +35,8 @@ pub struct DesktopInput {
     /// The key held down that repeats, shared with the repeat thread.
     repeat: Arc<Mutex<KeyRepeat>>,
     started: Instant,
+    /// The view the last gesture opened (kind 28).
+    chords: Mutex<GestureChords>,
 }
 
 /// An event that needs the window in front (upstream: a click, a key down, text).
@@ -59,6 +62,7 @@ impl DesktopInput {
             raised: Mutex::new(None),
             repeat: spawn_repeat(started),
             started,
+            chords: Mutex::new(GestureChords::default()),
         }
     }
 
@@ -167,6 +171,14 @@ impl InputSink for DesktopInput {
                 }
             }
         }
+        // A click, a key or text may close a view a gesture opened, or act in it.
+        let closes = matches!(
+            ev,
+            InputEvent::Pointer { action: PointerAction::LeftDown | PointerAction::RightDown, .. }
+                | InputEvent::Key { down: true, .. }
+                | InputEvent::Text(_)
+        );
+        self.chords.lock().unwrap().input(closes);
         let actions = inj.handle(ev, &rect);
         let sent = win::send(&actions);
         self.note_keys(session, ev, &actions);
@@ -184,10 +196,48 @@ impl InputSink for DesktopInput {
         Some(sill_input::repeat::GENERATION)
     }
 
+    fn gestures(&self) -> Option<i64> {
+        // Not while locked (LockPolicy): the list leaves it out.
+        win::user_desktop_active().then_some(sill_input::gestures::GENERATION)
+    }
+
+    fn gesture(&self, session: u64, gesture: &str) -> String {
+        if !win::user_desktop_active() {
+            return "nothing: the screen is locked".into();
+        }
+        // The device's own held keys go up first, so a chord is exactly its keys.
+        if let Some(inj) = self.sessions.lock().unwrap().get_mut(&session) {
+            win::send(&inj.release_all());
+        }
+        self.repeat.lock().unwrap().stop();
+        match self.chords.lock().unwrap().resolve(gesture) {
+            Outcome::Chord { action, closes } => {
+                let keys = action.chord();
+                let sent = win::send(&keys);
+                let what = if closes { format!("closes {}", action.title()) } else { action.title().to_string() };
+                if sent < keys.len() {
+                    format!("{what} (Windows took {sent} of {} keys)", keys.len())
+                } else {
+                    what
+                }
+            }
+            Outcome::Nothing(why) => format!("nothing: {why}"),
+        }
+    }
+
+    fn forget_view(&self) {
+        self.chords.lock().unwrap().forget();
+    }
+
     fn left(&self, session: u64) {
         self.repeat.lock().unwrap().left(session);
-        if let Some(mut inj) = self.sessions.lock().unwrap().remove(&session) {
+        let mut sessions = self.sessions.lock().unwrap();
+        if let Some(mut inj) = sessions.remove(&session) {
             win::send(&inj.release_all());
+        }
+        if sessions.is_empty() {
+            // Whoever comes next did not open it.
+            self.chords.lock().unwrap().forget();
         }
     }
 }
