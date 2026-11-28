@@ -776,29 +776,9 @@ struct HostSettingsPanel: View {
     /// too, Extreme's did not fit beside the title on an iPhone on its side and the row stacked (Noah,
     /// 2026-11-12: "just showing the Mbps in the menu itself would work to solve this"). A menu's own label can
     /// differ from its choices from iOS 18 on; before that the row shows the whole title, as it did.
-    @ViewBuilder private func qualityPicker(_ shown: StreamSettings) -> some View {
-        let selection = binding(shown.bitrate) { HostSettingsChange(bitrate: $0) }
-        if #available(iOS 18.0, *) {
-            Picker("Quality", selection: selection) {
-                qualityChoices(shown)
-            } currentValueLabel: {
-                Text(QualityPreset.name(forBitrate: shown.bitrate))
-            }
-            .pickerStyle(.menu)
-            .fixedSize()     // one line; the row stacks instead when it does not fit beside the title
-        } else {
-            Picker("Quality", selection: selection) { qualityChoices(shown) }
-                .pickerStyle(.menu)
-                .fixedSize()
-        }
-    }
-
-    @ViewBuilder private func qualityChoices(_ shown: StreamSettings) -> some View {
-        ForEach(QualityPreset.allCases) { Text($0.title).tag($0.rawValue) }
-        if QualityPreset(rawValue: shown.bitrate) == nil {
-            // Set by hand on the Mac: shown, never offered (the Mac's menu does the same).
-            Text(QualityPreset.title(forBitrate: shown.bitrate)).tag(shown.bitrate)
-        }
+    private func qualityPicker(_ shown: StreamSettings) -> some View {
+        QualityPicker(bitrate: shown.bitrate) { client.changeSettings(HostSettingsChange(bitrate: $0)) }
+            .equatable()
     }
 
     /// Shows the value the panel displays; moving the control sends that one field. Nothing else
@@ -1224,6 +1204,41 @@ struct HostSettingsPanel: View {
 // MARK: - Rows
 
 /// An inset group of rows on the drawer's control colour.
+/// Quality's menu (HostSettingsPanel.qualityPicker). Equal while the bitrate is: an open menu whose content runs
+/// again rebuilds its UIMenu and flickers, and the panel re-renders on every change of the client it observes
+/// (each second's link figures while streaming). `set` sends the one field, the same from render to render.
+private struct QualityPicker: View, Equatable {
+    let bitrate: Int
+    let set: (Int) -> Void
+
+    static func == (a: Self, b: Self) -> Bool { a.bitrate == b.bitrate }
+
+    var body: some View {
+        let selection = Binding(get: { bitrate }, set: set)
+        if #available(iOS 18.0, *) {
+            Picker("Quality", selection: selection) {
+                choices
+            } currentValueLabel: {
+                Text(QualityPreset.name(forBitrate: bitrate))
+            }
+            .pickerStyle(.menu)
+            .fixedSize()     // one line; the row stacks instead when it does not fit beside the title
+        } else {
+            Picker("Quality", selection: selection) { choices }
+                .pickerStyle(.menu)
+                .fixedSize()
+        }
+    }
+
+    @ViewBuilder private var choices: some View {
+        ForEach(QualityPreset.allCases) { Text($0.title).tag($0.rawValue) }
+        if QualityPreset(rawValue: bitrate) == nil {
+            // Set by hand on the Mac: shown, never offered (the Mac's menu does the same).
+            Text(QualityPreset.title(forBitrate: bitrate)).tag(bitrate)
+        }
+    }
+}
+
 private struct Rows<Content: View>: View {
     let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }
