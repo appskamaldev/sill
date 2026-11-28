@@ -185,7 +185,7 @@ pub fn spawn(
                 continue;
             };
             idle_since = None;
-            let monitor = match sill_capture::primary_monitor() {
+            let monitor = match crate::displays::desktop_monitor(&hub) {
                 Some(m) => m,
                 None => {
                     std::thread::sleep(Duration::from_millis(500));
@@ -209,7 +209,8 @@ pub fn spawn(
                     || p.bitrate != bitrate
                     || p.resized
                     || (target == Target::Monitor
-                        && (p.monitor.width, p.monitor.height) != (monitor.width, monitor.height))
+                        && ((p.monitor.width, p.monitor.height) != (monitor.width, monitor.height)
+                            || p.monitor.device != monitor.device))
             });
             if stale {
                 let p = pipeline.as_ref().expect("stale implies some");

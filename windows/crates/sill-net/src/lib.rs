@@ -8,6 +8,7 @@ pub mod cert;
 pub mod clipboard;
 pub mod conn;
 pub mod control;
+pub mod displays;
 pub mod host;
 pub mod input;
 pub mod pairing;

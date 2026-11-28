@@ -104,7 +104,7 @@ impl DesktopInput {
                 return Some(rect);
             }
         }
-        let m = sill_capture::primary_monitor()?;
+        let m = crate::displays::desktop_monitor(&self.hub)?;
         let rect = Rect { left: m.left, top: m.top, width: m.width, height: m.height, dpi_scale: m.dpi_scale };
         *r = Some((Instant::now(), rect));
         Some(rect)

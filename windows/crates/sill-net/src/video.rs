@@ -195,6 +195,9 @@ pub struct Hub {
     /// The last viewport a device sent with a text scale: (width, height, scale) in points; a
     /// streamed window is fitted to it.
     pub viewport: tokio::sync::watch::Sender<Option<(f64, f64, f64)>>,
+    /// The monitor a device stepped to (kind 47) and when the last device left.
+    display_choice: Mutex<crate::displays::Choice>,
+    epoch: std::time::Instant,
 }
 
 impl Hub {
@@ -208,7 +211,25 @@ impl Hub {
             settings: tokio::sync::watch::channel(crate::settings::Video::default()).0,
             active: tokio::sync::watch::channel(sill_wire::StreamSource::Desktop).0,
             viewport: tokio::sync::watch::channel(None).0,
+            display_choice: Mutex::new(Default::default()),
+            epoch: std::time::Instant::now(),
         }
+    }
+
+    /// The stop the Desktop shows among `stops` (DesktopDisplays.resolve): the primary while
+    /// `locked`, else the one chosen while it stands, else the primary.
+    pub fn desktop_display(&self, stops: &[crate::displays::Stop], locked: bool) -> Option<crate::displays::Stop> {
+        let devices = self.clients.lock().unwrap().len();
+        let chosen = self.display_choice.lock().unwrap().chosen(devices, self.epoch.elapsed().as_secs_f64());
+        crate::displays::resolve(chosen.as_deref(), stops, locked).cloned()
+    }
+
+    /// A device stepped to the monitor `device`: the Desktop shows it, and every list says so.
+    pub fn choose_display(&self, device: String) {
+        self.display_choice.lock().unwrap().choose(device);
+        self.request_keyframe();
+        // The sessions send their lists again (and take a keyframe), as for a new source.
+        self.active.send_modify(|_| {});
     }
 
     pub fn source(&self) -> sill_wire::StreamSource {
@@ -267,7 +288,11 @@ impl Hub {
     }
 
     pub fn leave(&self, id: u64) {
-        self.clients.lock().unwrap().remove(&id);
+        let mut c = self.clients.lock().unwrap();
+        c.remove(&id);
+        if c.is_empty() {
+            self.display_choice.lock().unwrap().all_left(self.epoch.elapsed().as_secs_f64());
+        }
     }
 
     pub fn request_keyframe(&self) {

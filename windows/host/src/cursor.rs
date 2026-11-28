@@ -33,7 +33,7 @@ pub fn spawn(host: Arc<Host>) {
             if let Some(handle) = sill_catalog::cursor::current() {
                 if last != Some(handle) {
                     last = Some(handle);
-                    if let Some(blob) = blob(handle) {
+                    if let Some(blob) = blob(&host, handle) {
                         host.cursor.send_if_modified(|c| {
                             if c.as_deref() == Some(&blob) {
                                 return false;
@@ -49,13 +49,15 @@ pub fn spawn(host: Arc<Host>) {
     });
 }
 
-/// Kind 14's payload for cursor `handle`: hotspot and size in points (the primary monitor's
+/// Kind 14's payload for cursor `handle`: hotspot and size in points (the Desktop's monitor's
 /// pixels over its scale, as the desktop's frame is measured), then the PNG.
-fn blob(handle: isize) -> Option<Vec<u8>> {
+fn blob(host: &Host, handle: isize) -> Option<Vec<u8>> {
     let p = sill_catalog::cursor::picture(handle)?;
     let png = sill_catalog::png_from_bgra(p.width, p.height, &p.bgra).ok()?;
-    let scale =
-        sill_capture::primary_monitor().map(|m| m.dpi_scale).filter(|s| s.is_finite() && *s >= 1.0).unwrap_or(1.0);
+    let scale = crate::displays::desktop_monitor(&host.hub)
+        .map(|m| m.dpi_scale)
+        .filter(|s| s.is_finite() && *s >= 1.0)
+        .unwrap_or(1.0);
     let pt = |v: f64| (v / scale) as f32;
     debug!("Cursor shape: {}x{} px, hotspot {},{}, {} bytes.", p.width, p.height, p.hot_x, p.hot_y, png.len());
     Some(

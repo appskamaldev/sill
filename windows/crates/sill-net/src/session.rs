@@ -40,6 +40,18 @@ pub fn window_list(host: &Host) -> WindowList {
     l.key_repeat = host.input.get().and_then(|i| i.key_repeat());
     l.clipboard = host.clipboard.advertised();
     l.gestures = host.input.get().and_then(|i| i.gestures());
+    // The Desktop's stops, with two or more; none while locked (LockPolicy).
+    if let Some(d) = host.displays.get().filter(|d| !d.locked()) {
+        let stops = d.stops();
+        if stops.len() > 1 {
+            let shown = host.hub.desktop_display(&stops, false);
+            l.desktop_displays = Some(stops.len() as i64);
+            l.desktop_display =
+                crate::displays::number(shown.as_ref().map(|s| s.device.as_str()), &stops).map(|n| n as i64);
+            l.desktop_display_names =
+                Some(stops.iter().map(|s| sill_pairing::safe_text::label64(s.name.as_deref().unwrap_or(""))).collect());
+        }
+    }
     l
 }
 
@@ -595,6 +607,7 @@ impl SessionState<'_> {
                 (Some(_), Some(_)) => info!("{name} at {peer}: launch refused while the computer is locked."),
                 _ => debug!("{name} at {peer}: a launchApp this host cannot take."),
             },
+            Kind::NextDisplay => self.next_display(),
             Kind::Gesture => match (decode::<sill_wire::TrackpadGesture>(&m.payload), self.host.input.get()) {
                 (Some(g), Some(sink)) if sink.gestures().is_some() => {
                     let now = self.host.now_s();
@@ -630,6 +643,38 @@ impl SessionState<'_> {
             }
             k => debug!("{name} at {peer}: kind {} ({}) skipped.", k.as_u8(), k.name()),
         }
+    }
+
+    /// Kind 47: the Desktop moves to the next monitor (upstream DesktopDisplays.next), and the
+    /// pointer to its centre. Only while the Desktop streams; refused while locked.
+    fn next_display(&self) {
+        let name = self.name;
+        let Some(d) = self.host.displays.get() else { return };
+        if self.host.hub.source() != StreamSource::Desktop {
+            debug!("{name}: next display ignored; the Desktop does not stream.");
+            return;
+        }
+        if d.locked() {
+            info!("{name}: next display refused while the computer is locked.");
+            return;
+        }
+        let stops = d.stops();
+        let shown = self.host.hub.desktop_display(&stops, false);
+        let Some(to) = crate::displays::next(shown.as_ref().map(|s| s.device.as_str()), &stops).cloned() else {
+            debug!("{name}: next display ignored; one monitor.");
+            return;
+        };
+        if let Some(at) = crate::displays::pointer_target(d.pointer(), &to) {
+            d.move_pointer(at);
+        }
+        let n = crate::displays::number(Some(&to.device), &stops).unwrap_or(1);
+        info!(
+            "Desktop: {name} moved it to display {n} of {} ({}{}).",
+            stops.len(),
+            to.device,
+            to.name.as_deref().map(|x| format!(", {}", sill_pairing::safe_text::label64(x))).unwrap_or_default()
+        );
+        self.host.hub.choose_display(to.device);
     }
 
     /// A window picked, an app launched or a window's command: a view a gesture opened is left.

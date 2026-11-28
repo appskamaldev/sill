@@ -119,6 +119,8 @@ pub struct Host {
     pub input: std::sync::OnceLock<Arc<dyn crate::input::InputSink>>,
     /// The Apps drawer (set once by the host binary); none: no apps are sent.
     pub apps: std::sync::OnceLock<Arc<dyn crate::apps::AppSource>>,
+    /// The monitors (set once by the host binary); none: one Desktop, no kind 47.
+    pub displays: std::sync::OnceLock<Arc<dyn crate::displays::DisplaySource>>,
     /// The window list (set once by the host binary); none: no windows are listed.
     pub windows: std::sync::OnceLock<Arc<dyn crate::windows::WindowSource>>,
     started: Instant,
@@ -195,6 +197,7 @@ impl Host {
             input: std::sync::OnceLock::new(),
             apps: std::sync::OnceLock::new(),
             windows: std::sync::OnceLock::new(),
+            displays: std::sync::OnceLock::new(),
             stats,
             started: Instant::now(),
             state: Mutex::new(State {

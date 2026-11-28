@@ -1,6 +1,7 @@
 //! The Windows half: D3D11 device, monitor lookup, WGC capture and the NV12 converter.
 
 use std::mem::ManuallyDrop;
+use windows::core::BOOL;
 use windows::core::{Interface, Result};
 use windows::Foundation::TypedEventHandler;
 use windows::Graphics::Capture::{
@@ -9,14 +10,14 @@ use windows::Graphics::Capture::{
 use windows::Graphics::DirectX::Direct3D11::IDirect3DDevice;
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Graphics::SizeInt32;
-use windows::Win32::Foundation::{HMODULE, POINT, RECT};
+use windows::Win32::Foundation::{HMODULE, LPARAM, POINT, RECT};
 use windows::Win32::Graphics::Direct3D::{D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1};
 use windows::Win32::Graphics::Direct3D11::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::Graphics::Dxgi::IDXGIDevice;
 use windows::Win32::Graphics::Gdi::{
-    EnumDisplaySettingsW, GetMonitorInfoW, MonitorFromPoint, DEVMODEW, ENUM_CURRENT_SETTINGS, HMONITOR, MONITORINFO,
-    MONITORINFOEXW, MONITOR_DEFAULTTOPRIMARY,
+    EnumDisplayMonitors, EnumDisplaySettingsW, GetMonitorInfoW, MonitorFromPoint, DEVMODEW, ENUM_CURRENT_SETTINGS, HDC,
+    HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTOPRIMARY,
 };
 use windows::Win32::System::WinRT::Direct3D11::{CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess};
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
@@ -119,45 +120,134 @@ pub struct Monitor {
     pub dpi_scale: f64,
     /// `\\.\DISPLAY1`
     pub device: String,
+    /// The primary monitor (the one holding the virtual desktop's origin).
+    pub primary: bool,
+    /// Its friendly name ("DELL U2723QE") when Windows knows one.
+    pub name: Option<String>,
 }
 
 /// The primary monitor (the one holding the virtual desktop's origin).
 pub fn primary_monitor() -> Option<Monitor> {
-    unsafe {
-        let handle = MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY);
-        let mut info = MONITORINFOEXW::default();
-        info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
-        if !GetMonitorInfoW(handle, &mut info as *mut MONITORINFOEXW as *mut MONITORINFO).as_bool() {
-            return None;
-        }
-        let r = info.monitorInfo.rcMonitor;
-        let mut mode = DEVMODEW { dmSize: std::mem::size_of::<DEVMODEW>() as u16, ..Default::default() };
-        let refresh_hz =
-            if EnumDisplaySettingsW(windows::core::PCWSTR(info.szDevice.as_ptr()), ENUM_CURRENT_SETTINGS, &mut mode)
-                .as_bool()
-            {
-                mode.dmDisplayFrequency
-            } else {
-                60
-            };
-        let n = info.szDevice.iter().position(|c| *c == 0).unwrap_or(info.szDevice.len());
-        let (mut dx, mut dy) = (96u32, 96u32);
-        let dpi_scale = if GetDpiForMonitor(handle, MDT_EFFECTIVE_DPI, &mut dx, &mut dy).is_ok() && dx > 0 {
-            f64::from(dx) / 96.0
-        } else {
-            1.0
-        };
-        Some(Monitor {
-            dpi_scale,
-            handle,
-            left: r.left,
-            top: r.top,
-            width: (r.right - r.left).max(0) as u32,
-            height: (r.bottom - r.top).max(0) as u32,
-            refresh_hz: if refresh_hz <= 1 { 60 } else { refresh_hz },
-            device: String::from_utf16_lossy(&info.szDevice[..n]),
-        })
+    unsafe { monitor_of(MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY), &monitor_names()) }
+}
+
+/// Every monitor on the desktop now (a duplicated pair is one), with its friendly name.
+pub fn monitors() -> Vec<Monitor> {
+    unsafe extern "system" fn add(h: HMONITOR, _: HDC, _: *mut RECT, l: LPARAM) -> BOOL {
+        (*(l.0 as *mut Vec<HMONITOR>)).push(h);
+        BOOL(1)
     }
+    let mut handles: Vec<HMONITOR> = Vec::new();
+    unsafe {
+        let _ = EnumDisplayMonitors(None, None, Some(add), LPARAM(&mut handles as *mut _ as isize));
+    }
+    let names = monitor_names();
+    handles.into_iter().filter_map(|h| unsafe { monitor_of(h, &names) }).collect()
+}
+
+unsafe fn monitor_of(handle: HMONITOR, names: &std::collections::HashMap<String, String>) -> Option<Monitor> {
+    let mut info = MONITORINFOEXW::default();
+    info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+    if !GetMonitorInfoW(handle, &mut info as *mut MONITORINFOEXW as *mut MONITORINFO).as_bool() {
+        return None;
+    }
+    let r = info.monitorInfo.rcMonitor;
+    let mut mode = DEVMODEW { dmSize: std::mem::size_of::<DEVMODEW>() as u16, ..Default::default() };
+    let refresh_hz =
+        if EnumDisplaySettingsW(windows::core::PCWSTR(info.szDevice.as_ptr()), ENUM_CURRENT_SETTINGS, &mut mode)
+            .as_bool()
+        {
+            mode.dmDisplayFrequency
+        } else {
+            60
+        };
+    let n = info.szDevice.iter().position(|c| *c == 0).unwrap_or(info.szDevice.len());
+    let device = String::from_utf16_lossy(&info.szDevice[..n]);
+    let (mut dx, mut dy) = (96u32, 96u32);
+    let dpi_scale = if GetDpiForMonitor(handle, MDT_EFFECTIVE_DPI, &mut dx, &mut dy).is_ok() && dx > 0 {
+        f64::from(dx) / 96.0
+    } else {
+        1.0
+    };
+    Some(Monitor {
+        dpi_scale,
+        handle,
+        left: r.left,
+        top: r.top,
+        width: (r.right - r.left).max(0) as u32,
+        height: (r.bottom - r.top).max(0) as u32,
+        refresh_hz: if refresh_hz <= 1 { 60 } else { refresh_hz },
+        primary: info.monitorInfo.dwFlags & windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY != 0,
+        name: names.get(&device).cloned(),
+        device,
+    })
+}
+
+fn wide(s: &[u16]) -> String {
+    let n = s.iter().position(|c| *c == 0).unwrap_or(s.len());
+    String::from_utf16_lossy(&s[..n])
+}
+
+/// The monitors' friendly names by GDI device name (`\.\DISPLAY1` → "DELL U2723QE"), from the
+/// active display paths; empty when Windows gives none (an internal panel often has none).
+fn monitor_names() -> std::collections::HashMap<String, String> {
+    // Read again at most every 2 s: the Desktop's monitor is looked up at every capture step.
+    type Names = Option<(std::time::Instant, std::collections::HashMap<String, String>)>;
+    static CACHE: std::sync::Mutex<Names> = std::sync::Mutex::new(None);
+    let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((t, n)) = c.as_ref() {
+        if t.elapsed() < std::time::Duration::from_secs(2) {
+            return n.clone();
+        }
+    }
+    let n = read_monitor_names();
+    *c = Some((std::time::Instant::now(), n.clone()));
+    n
+}
+
+fn read_monitor_names() -> std::collections::HashMap<String, String> {
+    use windows::Win32::Devices::Display::*;
+    let mut out = std::collections::HashMap::new();
+    unsafe {
+        let (mut np, mut nm) = (0u32, 0u32);
+        if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut np, &mut nm).is_err() {
+            return out;
+        }
+        let mut paths = vec![DISPLAYCONFIG_PATH_INFO::default(); np as usize];
+        let mut modes = vec![DISPLAYCONFIG_MODE_INFO::default(); nm as usize];
+        if QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &mut np, paths.as_mut_ptr(), &mut nm, modes.as_mut_ptr(), None)
+            .is_err()
+        {
+            return out;
+        }
+        for p in paths.iter().take(np as usize) {
+            let mut src = DISPLAYCONFIG_SOURCE_DEVICE_NAME {
+                header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
+                    r#type: DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
+                    size: std::mem::size_of::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>() as u32,
+                    adapterId: p.sourceInfo.adapterId,
+                    id: p.sourceInfo.id,
+                },
+                ..Default::default()
+            };
+            let mut tgt = DISPLAYCONFIG_TARGET_DEVICE_NAME {
+                header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
+                    r#type: DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
+                    size: std::mem::size_of::<DISPLAYCONFIG_TARGET_DEVICE_NAME>() as u32,
+                    adapterId: p.targetInfo.adapterId,
+                    id: p.targetInfo.id,
+                },
+                ..Default::default()
+            };
+            if DisplayConfigGetDeviceInfo(&mut src.header) == 0 && DisplayConfigGetDeviceInfo(&mut tgt.header) == 0 {
+                let name = wide(&tgt.monitorFriendlyDeviceName);
+                if !name.is_empty() {
+                    out.entry(wide(&src.viewGdiDeviceName)).or_insert(name);
+                }
+            }
+        }
+    }
+    out
 }
 
 /// A frame WGC delivered; the texture is valid while this lives.

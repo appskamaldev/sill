@@ -56,7 +56,7 @@ with the original Mac host (verified by connecting to Sill.app on the Mac).
 | Session basics: window list, host settings, ping/pong, tick, stats log, keyframe request, goodbye quit/removed/busy, 8 remote sessions, 8 s silence | ✅ | tokio session task | 1 | implemented |
 | Synthetic test picture (pre-encoded HEVC clip, 30 fps) | ✅ (`--synthetic`) | `testdata/clip.bin` from `tools/testclip` | 1 | implemented |
 | Full desktop streaming | ✅ | WGC monitor capture | 2 | tested (Duo, App Store 0.6.2, Wi-Fi, 2026-11-27; 1920×1200 at 30–35 fps; TESTING.md Phase 2) |
-| Multiple displays (kind 47 cycle) | ✅ | monitor order main → right | 4 | planned |
+| Multiple displays (kind 47 cycle) | ✅ | primary first, then each monitor to its right, wrapping (upstream `candidates`); friendly names from DisplayConfig; choice kept 30 s after the last device; pointer to the new monitor's centre; primary while locked | 4 | implemented, not tested (one monitor here; 5 unit tests) |
 | Individual window streaming | ✅ (primary feature) | WGC window capture | 3 | planned |
 | Window list, thumbnails, icons, app list, launch app | ✅ | EnumWindows, WGC snapshot/JPEG, shell icons, Start-menu apps; `bundleID` = AppUserModelID or exe path | 3 | planned |
 | Fit window to device (viewport scale) | ✅ (AX resize) | `SetWindowPos`, kept inside its monitor's work area (upstream `keep`), restore on stop | 3 | implemented; loopback checked (a 400×300 window at 1500,800 fitted to 1000×700 moved to stay on screen, put back after) |

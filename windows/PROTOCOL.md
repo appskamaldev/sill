@@ -105,7 +105,7 @@ Caps (close the connection when exceeded):
 | 32 | clipboard | both | JSON `{text?, image?, stop?}`; only if list says `clipboard ≥ 1` | ✅ |
 | 43 | audio | H→D | type 1 JSON AudioFormat / type 2 binary packets | Phase 4 |
 | 44 | keyframeRequest | D→H | empty; ≤1/s honoured | ✅ |
-| 47 | nextDisplay | D→H | empty; only if list says `desktopDisplays ≥ 2` | Phase 4 |
+| 47 | nextDisplay | D→H | empty; only if list says `desktopDisplays ≥ 2` | ✅ (not device-tested) |
 
 Reserved by upstream for open PRs: 29–31, 33–42, 45, 46. Never use them.
 
@@ -240,6 +240,15 @@ are refused as IPv4, not taken as names). `sill-pairing` ports these exactly.
   is taken as seen; the host's own write (its sequence number or marker) is never sent; an emptied
   clipboard is waited for up to 1 s. `image` is never sent. Contents are never logged. A copy
   marked `ExcludeClipboardContentFromMonitorProcessing` stays on the PC (§12).
+- Kind 47 and the Desktop's stops (upstream DesktopDisplays): with two or more monitors the list
+  says `desktopDisplays` (count), `desktopDisplay` (the shown one, from 1) and
+  `desktopDisplayNames` (DisplayConfig friendly names, "" when none); none while locked. Order:
+  the primary, then left to right (ties top to bottom, then device name) wrapping, as upstream's
+  rotation. Kind 47 steps to the next one only while the Desktop streams, refused while locked;
+  the pointer goes to its centre unless already on it; every session gets a new list and a
+  keyframe. The choice stands while a device is connected and 30 s after the last one leaves,
+  then the primary. Upstream's "a stop that does not stream falls back" is not ported (WGC does
+  not refuse a monitor the way ScreenCaptureKit can).
 - Kind 28 (gestures, upstream GestureChords): the list says `gestures: 1`, left out while the input
   desktop is not the user's; at most 4 a second per session. Mapping and the opposite-closes rule
   in §12; the view is forgotten at a click, key down or text, a window picked, an app launched, a
