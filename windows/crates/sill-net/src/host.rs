@@ -128,6 +128,9 @@ pub struct Host {
     pub removed: broadcast::Sender<Vec<u8>>,
     /// Fingerprints the app disconnected: their sessions get goodbye `quit` (they may come back).
     pub kicked: broadcast::Sender<Vec<u8>>,
+    /// The pointer's current shape as kind 14's payload (set by the host binary while a device
+    /// streams); `None` while unknown or the computer is locked, when nothing is sent.
+    pub cursor: watch::Sender<Option<Arc<Vec<u8>>>>,
     /// Connected sessions by the hub's id.
     pub live: Mutex<HashMap<u64, Live>>,
     /// Hosting paused from the app: sessions are closed and new ones turned away.
@@ -201,6 +204,7 @@ impl Host {
             shutdown: watch::channel(false).0,
             removed: broadcast::channel(16).0,
             kicked: broadcast::channel(16).0,
+            cursor: watch::channel(None).0,
             live: Mutex::new(HashMap::new()),
             paused: std::sync::atomic::AtomicBool::new(false),
             offer: Mutex::new(None),

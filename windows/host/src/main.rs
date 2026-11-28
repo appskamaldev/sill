@@ -9,6 +9,8 @@
 #[cfg(windows)]
 mod catalog;
 #[cfg(windows)]
+mod cursor;
+#[cfg(windows)]
 mod desktop;
 #[cfg(windows)]
 mod input;
@@ -477,6 +479,7 @@ async fn run(store: Store, args: Args) -> i32 {
         let _ = host.apps.set(catalog.clone());
         let _ = host.windows.set(catalog.clone());
         let _ = host.input.set(Arc::new(input::DesktopInput::new(host.hub.clone(), catalog.clone())));
+        cursor::spawn(host.clone());
         let h = host.clone();
         desktop::spawn(
             host.hub.clone(),

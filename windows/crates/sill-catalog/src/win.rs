@@ -1,7 +1,7 @@
 //! The shell's Apps folder, icons as PNG through WIC, and the launch.
 
 use crate::App;
-use windows::core::{Result, GUID, HSTRING, PCWSTR};
+use windows::core::{Interface, Result, GUID, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{E_FAIL, SIZE};
 use windows::Win32::Graphics::Gdi::{DeleteObject, HGDIOBJ, HPALETTE};
 use windows::Win32::Graphics::Imaging::{
@@ -95,6 +95,25 @@ fn encode_png(bmp: windows::Win32::Graphics::Gdi::HBITMAP) -> Result<Vec<u8>> {
     unsafe {
         let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
         let bitmap = wic.CreateBitmapFromHBITMAP(bmp, HPALETTE::default(), WICBitmapUseAlpha)?;
+        png_of(&wic, &bitmap.cast()?)
+    }
+}
+
+/// Straight-alpha BGRA pixels (`width`×`height`) as PNG.
+pub fn png_from_bgra(width: u32, height: u32, bgra: &[u8]) -> Result<Vec<u8>> {
+    com();
+    if width == 0 || height == 0 || bgra.len() < (width * height * 4) as usize {
+        return Err(windows::core::Error::from(E_FAIL));
+    }
+    unsafe {
+        let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+        let bitmap = wic.CreateBitmapFromMemory(width, height, &GUID_WICPixelFormat32bppBGRA, width * 4, bgra)?;
+        png_of(&wic, &bitmap.cast()?)
+    }
+}
+
+fn png_of(wic: &IWICImagingFactory, bitmap: &windows::Win32::Graphics::Imaging::IWICBitmapSource) -> Result<Vec<u8>> {
+    unsafe {
         let (mut w, mut h) = (0u32, 0u32);
         bitmap.GetSize(&mut w, &mut h)?;
         let stream = CreateStreamOnHGlobal(Default::default(), true)?;
@@ -107,7 +126,7 @@ fn encode_png(bmp: windows::Win32::Graphics::Gdi::HBITMAP) -> Result<Vec<u8>> {
         frame.SetSize(w, h)?;
         let mut format = GUID_WICPixelFormat32bppBGRA;
         frame.SetPixelFormat(&mut format)?;
-        frame.WriteSource(&bitmap, std::ptr::null())?;
+        frame.WriteSource(bitmap, std::ptr::null())?;
         frame.Commit()?;
         encoder.Commit()?;
         let hg = GetHGlobalFromStream(&stream)?;

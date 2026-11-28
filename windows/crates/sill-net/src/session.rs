@@ -177,6 +177,11 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
         }
         None => None,
     };
+    // The pointer's shape (kind 14): the current one now, then each change.
+    let mut cursor = host.cursor.subscribe();
+    if let Some(shape) = cursor.borrow_and_update().clone() {
+        out.send(message(Kind::CursorShape, shape.to_vec()));
+    }
     let video_id = host.hub.join(video.clone());
     host.live.lock().unwrap().insert(
         video_id,
@@ -290,6 +295,13 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
                         out.send(message(Kind::WindowList, encode(&window_list(&host))));
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => window_events = None,
+                }
+            }
+            changed = cursor.changed() => {
+                if changed.is_ok() {
+                    if let Some(shape) = cursor.borrow_and_update().clone() {
+                        out.send(message(Kind::CursorShape, shape.to_vec()));
+                    }
                 }
             }
             changed = active_rx.changed() => {

@@ -89,7 +89,7 @@ Caps (close the connection when exceeded):
 | 11 | pong | H→D | ping payload and timestamp unchanged, immediately | ✅ |
 | 12 | clientStats | D→H | JSON `{fps,frameAgeMs,rttMs,device,frameAgeMaxMs?,rttMaxMs?,audioBehindMs?,audioLate?}` 1/s | ✅ log |
 | 13 | tick | H→D | empty; every 30 ms while streaming or input in last 3 s (skipped if anything sent within 30 ms) | ✅ |
-| 14 | cursorShape | H→D | `hotX,hotY,width,height` f32 BE (points) ‖ PNG | Phase 3 |
+| 14 | cursorShape | H→D | `hotX,hotY,width,height` f32 BE (points) ‖ PNG | ✅ (polled 20 Hz while a device is connected; sent on change and at connect; none while locked) |
 | 15 | windowCommand | D→H | JSON `{id, action: close|minimize|fullScreen}` | Phase 3 |
 | 16 | hostSettings | H→D | JSON `HostSettingsState` | ✅ minimal |
 | 17 | changeSettings | D→H | JSON `HostSettingsChange{token, …optional}` | Phase 2 |
