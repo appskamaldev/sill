@@ -5,6 +5,8 @@
 #[cfg(windows)]
 mod clipboard;
 #[cfg(windows)]
+mod cursor;
+#[cfg(windows)]
 mod input;
 #[cfg(windows)]
 mod video;
@@ -26,6 +28,8 @@ const USAGE: &str = "usage: sill-view <command>
   testinput NAME [ADDRESS] a scripted input test sent over the session (no window, no input on this
                            PC): a pointer circle, a click at the centre, typing \"Hello from
                            Windows\", Command+A, Right arrow, three scrolls down and up
+  testcursor NAME [ADDRESS] pointer moves only, across the screen, over the session (no clicks, no
+                           keys, no input on this PC); prints each pointer shape (kind 14) received
   testclipboard NAME [ADDRESS]
                            a clipboard test over the session only: subscribes, sends \"Sill
                            clipboard test from Windows\", then waits 60 s for the host's copy of
@@ -124,6 +128,14 @@ fn main() {
                 args.get(2).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
             let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
             rt.block_on(test_input(&store, &mac, &host, port));
+        }
+        Some("testcursor") if (2..=3).contains(&args.len()) => {
+            let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
+            let mac = macs::find(&all, &args[1]).unwrap_or_else(|e| fail(&e)).clone();
+            let address =
+                args.get(2).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
+            let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
+            rt.block_on(test_cursor(&store, &mac, &host, port));
         }
         Some("testclipboard") if (2..=3).contains(&args.len()) => {
             let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
@@ -297,6 +309,87 @@ async fn test_input(store: &sill_store::Store, mac: &macs::PairedMac, host: &str
     }
     println!("5. scrolls sent");
     pause(1000).await;
+}
+
+/// The pointer-shape test: kind 8 pointer moves only (no buttons, no keys), sweeping the screen in
+/// rows for about 13 s, and each kind 14 received printed (its size and hotspot).
+async fn test_cursor(store: &sill_store::Store, mac: &macs::PairedMac, host: &str, port: u16) {
+    use sill_wire::{CursorShape, InputEvent, Message, PointerAction};
+    let mut s = session::open(store, mac, host, port, &device_name()).await.unwrap_or_else(|e| fail(&e));
+    println!("Connected to {} at {}.", mac.name, s.address);
+    let mut shapes = 0u32;
+    let mut say = |m: &Message| {
+        if m.kind == Kind::CursorShape {
+            shapes += 1;
+            match CursorShape::decode(&m.payload) {
+                Some(c) => println!(
+                    "  cursor shape {shapes}: {}x{} pt, hotspot {},{}, {} PNG bytes",
+                    c.width,
+                    c.height,
+                    c.hot_x,
+                    c.hot_y,
+                    c.png.len()
+                ),
+                None => println!("  cursor shape {shapes}: does not decode"),
+            }
+        }
+    };
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let (mut selected, mut pictured) = (false, false);
+    while !pictured && Instant::now() < deadline {
+        match tokio::time::timeout(Duration::from_secs(1), s.events.recv()).await {
+            Ok(Some(session::Event::Message(m))) => {
+                say(&m);
+                match m.kind {
+                    Kind::WindowList if !selected => {
+                        selected = true;
+                        let _ = s.out.send(session::message(Kind::SelectSource, encode(&StreamSource::Desktop)));
+                        let v = Viewport {
+                            width: 1280.0,
+                            height: 800.0,
+                            scale: None,
+                            local_cursor: Some(true),
+                            fps: Some(30),
+                        };
+                        let _ = s.out.send(session::message(Kind::Viewport, encode(&v)));
+                    }
+                    Kind::Frame => pictured = true,
+                    _ => {}
+                }
+            }
+            Ok(Some(session::Event::Closed(why))) => fail(&why),
+            _ => {}
+        }
+    }
+    if !pictured {
+        fail("no picture within 10 s; nothing sent");
+    }
+    // Six rows across the screen, there and back, 100 ms a step: moves only.
+    let mut points = Vec::new();
+    for row in 0..6 {
+        let y = 0.1 + 0.15 * f64::from(row);
+        for step in 0..=20 {
+            let x = 0.02 + 0.048 * f64::from(step);
+            points.push((if row % 2 == 0 { x } else { 1.0 - x }, y));
+        }
+    }
+    let mut tick = tokio::time::interval(Duration::from_millis(100));
+    let mut next = points.into_iter();
+    let end = Instant::now() + Duration::from_secs(14);
+    while Instant::now() < end {
+        tokio::select! {
+            _ = tick.tick() => if let Some((x, y)) = next.next() {
+                let ev = InputEvent::Pointer { action: PointerAction::Move, x, y };
+                let _ = s.out.send(session::message(Kind::Input, encode(&ev)));
+            },
+            ev = s.events.recv() => match ev {
+                Some(session::Event::Message(m)) => say(&m),
+                Some(session::Event::Closed(why)) => fail(&why),
+                None => break,
+            }
+        }
+    }
+    println!("Pointer moves sent; {shapes} cursor shapes received.");
 }
 
 /// The clipboard test over the session only: nothing read from or written to this PC's clipboard.

@@ -10,20 +10,26 @@
 //!   that was up and drops, or a goodbye with `reconnect`, is opened again a few times, with
 //!   backoff, before the window gives up.
 //!
+//! The host's pointer shape (kind 14) is the cursor over the picture (`cursor`); F11, the hook's
+//! own key even while the keyboard is captured, toggles borderless full screen on the window's
+//! monitor (`SILL_VIEW_FULLSCREEN=1` starts so, for tests).
+//!
 //! Per-monitor DPI aware (v2): the swap chain is the window's real pixels; the viewport goes to the
 //! host in points (pixels at 96 DPI), as before. When the host streams at Retina scale a picture
 //! much wider than the window, the viewer asks it once for Standard (kind 17 `captureScale` 1).
 
 use crate::video::{Decoder, Gpu, Picture, Presenter};
 use sill_client::{annexb, macs::PairedMac, session};
-use sill_wire::{decode, encode, Goodbye, Kind, ParameterSets, StreamSource, Viewport, WindowList};
+use sill_wire::{decode, encode, CursorShape, Goodbye, Kind, ParameterSets, StreamSource, Viewport, WindowList};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
 use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, EndPaint, GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{
     AdjustWindowRectExForDpi, GetDpiForSystem, GetDpiForWindow, SetProcessDpiAwarenessContext,
@@ -55,6 +61,10 @@ struct Shared {
     /// "Connecting to X…" or "Reconnecting to X…" until a picture is shown; the title says it.
     banner: Mutex<Option<String>>,
     bannered: AtomicBool,
+    /// The host's newest pointer shape, for the window thread to take.
+    cursor_shape: Mutex<Option<CursorShape>>,
+    /// The host's capture scale (kind 16) in hundredths: picture pixels per host point.
+    capture_scale: AtomicU32,
 }
 
 impl Shared {
@@ -77,12 +87,19 @@ impl Shared {
 
 static SHARED: OnceLock<Arc<Shared>> = OnceLock::new();
 
+/// The window's placement before full screen; `None` while windowed. Window thread.
+static WINDOWED: Mutex<Option<WINDOWPLACEMENT>> = Mutex::new(None);
+
 /// The keyboard hook says the capture changed (wParam 1: captured): the title follows.
 pub const WM_CAPTURE_CHANGED: u32 = WM_APP + 1;
 /// The video thread drew a picture somewhere new (the mouse's frame follows).
 const WM_DRAWN: u32 = WM_APP + 2;
 /// The title follows the banner.
 const WM_TITLE: u32 = WM_APP + 3;
+/// A new pointer shape, or the capture scale changed.
+const WM_CURSOR: u32 = WM_APP + 4;
+/// F11 (from the keyboard hook): full screen on or off.
+pub const WM_FULLSCREEN: u32 = WM_APP + 5;
 
 /// Reconnects after a session that was up drops: the pause before each try, in seconds.
 const BACKOFF_S: [u64; 5] = [1, 2, 4, 8, 15];
@@ -103,9 +120,70 @@ fn viewport(s: &Shared) -> Vec<u8> {
         width: (f64::from(w.max(1)) * k).round().max(1.0),
         height: (f64::from(h.max(1)) * k).round().max(1.0),
         scale: None,
-        local_cursor: None,
+        // This PC draws the pointer itself (kind 14's shape), as the iPad says it does.
+        local_cursor: Some(true),
         fps: Some(60),
     })
+}
+
+/// Client pixels per host point: the picture as drawn over its pixels, times the capture scale.
+fn cursor_scale(s: &Shared) -> f64 {
+    let pw = s.picture_w.load(Ordering::Relaxed);
+    match *s.drawn.lock().unwrap() {
+        Some(r) if pw > 0 && r.right > r.left => {
+            f64::from(r.right - r.left) / f64::from(pw) * f64::from(s.capture_scale.load(Ordering::Relaxed)) / 100.0
+        }
+        _ => f64::from(s.dpi.load(Ordering::Relaxed).max(96)) / 96.0,
+    }
+}
+
+/// Borderless full screen on the window's monitor, or back to where the window was. The viewport
+/// goes again, as after a resize.
+unsafe fn toggle_fullscreen(hwnd: HWND) {
+    let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+    let mut windowed = WINDOWED.lock().unwrap();
+    if let Some(placement) = windowed.take() {
+        SetWindowLongW(hwnd, GWL_STYLE, (style | WS_OVERLAPPEDWINDOW.0) as i32);
+        let _ = SetWindowPlacement(hwnd, &placement);
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED;
+        let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0, flags);
+        tracing::info!("Full screen off.");
+    } else {
+        let mut placement =
+            WINDOWPLACEMENT { length: std::mem::size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if GetWindowPlacement(hwnd, &mut placement).is_err()
+            || !GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mut mi).as_bool()
+        {
+            return;
+        }
+        *windowed = Some(placement);
+        SetWindowLongW(hwnd, GWL_STYLE, (style & !WS_OVERLAPPEDWINDOW.0) as i32);
+        let r = mi.rcMonitor;
+        let _ = SetWindowPos(
+            hwnd,
+            Some(HWND_TOP),
+            r.left,
+            r.top,
+            r.right - r.left,
+            r.bottom - r.top,
+            SWP_NOOWNERZORDER | SWP_FRAMECHANGED,
+        );
+        tracing::info!("Full screen: {}x{} pixels.", r.right - r.left, r.bottom - r.top);
+    }
+    drop(windowed);
+    if let Some(s) = SHARED.get() {
+        send(Kind::Viewport, viewport(s));
+    }
+}
+
+/// The window thread makes the cursor (WIC and the HCURSOR live there).
+fn post_cursor() {
+    if let Some(h) = crate::input::INPUT.get().map(|m| m.lock().unwrap().hwnd) {
+        unsafe {
+            let _ = PostMessageW(Some(HWND(h as *mut _)), WM_CURSOR, WPARAM(0), LPARAM(0));
+        }
+    }
 }
 
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -120,10 +198,33 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             }
             LRESULT(0)
         }
-        WM_DRAWN => {
-            if let (Some(s), Some(m)) = (shared, crate::input::INPUT.get()) {
-                m.lock().unwrap().drawn = *s.drawn.lock().unwrap();
+        WM_DRAWN | WM_CURSOR => {
+            if let Some(s) = shared {
+                let drawn = *s.drawn.lock().unwrap();
+                if let Some(m) = crate::input::INPUT.get() {
+                    m.lock().unwrap().drawn = drawn;
+                }
+                let (k, dpi) = (cursor_scale(s), s.dpi.load(Ordering::Relaxed));
+                let shape = s.cursor_shape.lock().unwrap().take();
+                match shape {
+                    Some(shape) => crate::cursor::set_shape(hwnd, shape, k, dpi, drawn),
+                    None => crate::cursor::refresh(hwnd, k, dpi, drawn),
+                }
             }
+            LRESULT(0)
+        }
+        WM_SETCURSOR if (lp.0 & 0xFFFF) as u32 == HTCLIENT => {
+            let drawn = shared.and_then(|s| *s.drawn.lock().unwrap());
+            match crate::cursor::current() {
+                Some(c) if crate::cursor::over_picture(hwnd, drawn) => {
+                    SetCursor(Some(c));
+                    LRESULT(1)
+                }
+                _ => DefWindowProcW(hwnd, msg, wp, lp),
+            }
+        }
+        WM_FULLSCREEN => {
+            toggle_fullscreen(hwnd);
             LRESULT(0)
         }
         WM_ACTIVATE => {
@@ -227,6 +328,8 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
         picture_w: AtomicU32::new(0),
         banner: Mutex::new(Some(format!("Connecting to {}…", mac.name))),
         bannered: AtomicBool::new(true),
+        cursor_shape: Mutex::new(None),
+        capture_scale: AtomicU32::new(100),
     });
     let _ = SHARED.set(shared.clone());
     let hwnd = unsafe { create_window(&shared.window_title())? };
@@ -240,6 +343,9 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
     crate::input::install(hwnd, send);
     crate::clipboard::install(hwnd);
     let hwnd_raw = hwnd.0 as isize;
+    if std::env::var_os("SILL_VIEW_FULLSCREEN").is_some_and(|v| v == "1") {
+        unsafe { toggle_fullscreen(hwnd) };
+    }
     // The title as the keyboard's capture starts.
     unsafe {
         let _ = PostMessageW(Some(hwnd), WM_TITLE, WPARAM(0), LPARAM(0));
@@ -356,6 +462,28 @@ async fn run_session(
             }
             Kind::Frame => {
                 let _ = vtx.send(ToVideo::Frame { au: m.payload, keyframe: m.is_keyframe });
+            }
+            Kind::CursorShape => match CursorShape::decode(&m.payload) {
+                Some(shape) if crate::cursor::acceptable(&shape) => {
+                    tracing::debug!(
+                        "Cursor shape received: {}x{} pt, hotspot {},{}.",
+                        shape.width,
+                        shape.height,
+                        shape.hot_x,
+                        shape.hot_y
+                    );
+                    *s3.cursor_shape.lock().unwrap() = Some(shape);
+                    post_cursor();
+                }
+                _ => tracing::debug!("Cursor shape refused ({} bytes).", m.payload.len()),
+            },
+            Kind::HostSettings => {
+                if let Some(h) = decode::<sill_wire::HostSettingsState>(&m.payload) {
+                    let k = (h.settings.capture_scale * 100.0).round().clamp(25.0, 400.0) as u32;
+                    if s3.capture_scale.swap(k, Ordering::Relaxed) != k {
+                        post_cursor();
+                    }
+                }
             }
             Kind::Clipboard => {
                 if let Some(text) = decode::<sill_wire::Clipboard>(&m.payload).and_then(|c| c.text) {

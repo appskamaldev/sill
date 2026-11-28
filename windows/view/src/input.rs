@@ -10,7 +10,8 @@
 //!   `sill_client::keys` (Ctrl is ⌘ by default). Ctrl+Alt+Home gives the keyboard back to Windows
 //!   and takes it again (Ctrl and Alt are tracked from the hook's own events: a key the hook
 //!   swallows never reaches `GetAsyncKeyState`). With a screen reader running the keyboard starts
-//!   released, and Win+Ctrl+Enter (Narrator on or off) always reaches Windows. A key Windows saw go
+//!   released, and Win+Ctrl+Enter (Narrator on or off) always reaches Windows. F11 is the viewer's
+//!   own (full screen) and never goes to the host. A key Windows saw go
 //!   down also goes up there. Losing the front lets every key and button up.
 
 use sill_client::keys::Keyboard;
@@ -19,8 +20,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    ReleaseCapture, SetCapture, VK_CONTROL, VK_HOME, VK_LCONTROL, VK_LMENU, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN,
-    VK_RMENU, VK_RWIN,
+    ReleaseCapture, SetCapture, VK_CONTROL, VK_F11, VK_HOME, VK_LCONTROL, VK_LMENU, VK_LWIN, VK_MENU, VK_RCONTROL,
+    VK_RETURN, VK_RMENU, VK_RWIN,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -72,6 +73,7 @@ fn screen_reader() -> bool {
 }
 
 pub static INPUT: OnceLock<Mutex<Input>> = OnceLock::new();
+static F11_DOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Sends one kind 8 (the window's `send`).
 pub type Send = fn(Kind, Vec<u8>);
@@ -124,9 +126,9 @@ pub fn captured() -> bool {
 
 pub fn title_suffix(captured: bool) -> &'static str {
     if captured {
-        " — Ctrl+Alt+Home releases the keyboard"
+        " — Ctrl+Alt+Home releases the keyboard, F11 full screen"
     } else {
-        " — keyboard released (Ctrl+Alt+Home takes it)"
+        " — keyboard released (Ctrl+Alt+Home takes it), F11 full screen"
     }
 }
 
@@ -294,6 +296,16 @@ unsafe extern "system" fn keyboard_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LR
                     WPARAM(usize::from(captured)),
                     LPARAM(0),
                 );
+                return LRESULT(1);
+            }
+            // F11 is the viewer's own (full screen), captured or not: never the host's.
+            if ours && k.vkCode == u32::from(VK_F11.0) {
+                let hwnd = HWND(i.hwnd as *mut _);
+                drop(i);
+                // Once per press, not on the key's repeats.
+                if !F11_DOWN.swap(down, std::sync::atomic::Ordering::Relaxed) && down {
+                    let _ = PostMessageW(Some(hwnd), crate::window::WM_FULLSCREEN, WPARAM(0), LPARAM(0));
+                }
                 return LRESULT(1);
             }
             // Win+Ctrl+Enter (Narrator on or off) always reaches Windows.
