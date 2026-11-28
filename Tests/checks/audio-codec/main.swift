@@ -194,7 +194,7 @@ do {
 check(AudioEncoder.sampleRate == 48_000 && AudioEncoder.channels == 2 && AudioEncoder.bitrate == 128_000, "48 kHz stereo at 128 kbps")
 check((try? AudioEncoder(framesPerPacket: 480))?.encode([Float](repeating: 0, count: 959)) == nil, "a block of the wrong size makes no packet")
 check((try? AudioDecoder(framesPerPacket: 0, cookie: Data())) == nil, "a decoder for 0-frame packets is refused")
-check(AudioDecoder.codecs == ["aac-eld"], "the decoder plays aac-eld")
+check(AudioDecoder.codecs == ["aac-eld", "opus"], "the decoder plays aac-eld (and opus: FORK EXTENSION, Tests/checks/audio-opus)")
 check((try? AudioDecoder(framesPerPacket: 480, cookie: a.cookie))?.decode(Data()) == nil, "an empty packet decodes to nothing")
 
 print("\(checks) checks, \(failures) failed")

@@ -112,7 +112,7 @@ public struct Hello: Codable, Sendable, Equatable {
     /// "iPad (iPad14,1)", as ClientStats.device. The host cleans it (SafeText.label).
     public var device: String?
     /// The codecs of the Mac's sound this device plays, best first (`AudioCodec.devicePlays`:
-    /// ["aac-eld"]). Nil from a device that plays none, every device before 2026-09-27: a host sends
+    /// ["opus", "aac-eld"] in this fork, FORK EXTENSION; upstream ["aac-eld"]; a Mac host picks aac-eld). Nil from a device that plays none, every device before 2026-09-27: a host sends
     /// it no kind 43 (Audio.swift).
     public var audio: [String]?
     /// 1 from a device that shows a Mac's off-console view (`WindowList.offConsoleView`, LockedMac.viewGeneration;
