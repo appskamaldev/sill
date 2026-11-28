@@ -1,7 +1,8 @@
 //! A session with a paired host (ALPN `sill/1`, the host's key pinned): the hello first (a host
 //! with a device floor judges the device by its first message, upstream `StreamClient.sendHello`),
 //! then messages both ways. A ping goes out every second as the iOS client's does: it keeps a
-//! remote door's 8 s silence rule satisfied and measures the round trip.
+//! remote door's 8 s silence rule satisfied and measures the round trip. A host silent for
+//! `SILENCE` (no pong, no frame) is taken as gone: the session closes.
 
 use crate::macs::PairedMac;
 use sill_pairing::SESSION_ALPN;
@@ -10,6 +11,9 @@ use sill_wire::{encode, FrameReader, Hello, Kind, Limits, Message, PROTOCOL_CURR
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
+
+/// A host that sends nothing for this long (its pongs come every second) is gone.
+pub const SILENCE: Duration = Duration::from_secs(10);
 
 /// One message as the device writes it: the wall clock as its time stamp.
 pub fn message(kind: Kind, payload: Vec<u8>) -> Vec<u8> {
@@ -69,7 +73,14 @@ pub async fn open(store: &Store, mac: &PairedMac, host: &str, port: u16, device:
         let mut reader = FrameReader::new(Limits::Device);
         let mut buf = vec![0u8; 256 * 1024];
         loop {
-            match rd.read(&mut buf).await {
+            let read = match tokio::time::timeout(SILENCE, rd.read(&mut buf)).await {
+                Ok(r) => r,
+                Err(_) => {
+                    let _ = tx.send(Event::Closed(format!("the host sent nothing for {} s", SILENCE.as_secs())));
+                    return;
+                }
+            };
+            match read {
                 Ok(0) => {
                     let _ = tx.send(Event::Closed("the host closed the connection".into()));
                     return;

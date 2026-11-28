@@ -43,7 +43,12 @@ fn device_name() -> String {
 }
 
 fn main() {
-    let _ = tracing_subscriber::fmt().with_writer(std::io::stderr).without_time().with_target(false).try_init();
+    let _ = tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stderr()))
+        .without_time()
+        .with_target(false)
+        .try_init();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut dir: Option<PathBuf> = None;
     if let Some(i) = args.iter().position(|a| a == "--data-dir") {
@@ -144,8 +149,10 @@ fn main() {
     }
 }
 
+/// One line on stderr, `sill-view: ` first (the app's Computers page shows it), and exit code 1.
 fn fail(why: &str) -> ! {
-    eprintln!("sill-view: {why}");
+    let line: String = why.split_whitespace().collect::<Vec<_>>().join(" ");
+    eprintln!("sill-view: {line}");
     std::process::exit(1);
 }
 
@@ -180,6 +187,12 @@ async fn probe(store: &sill_store::Store, mac: &macs::PairedMac, host: &str, por
                             bytes += m.payload.len();
                             if m.is_keyframe { keyframes += 1; }
                             if frames == 1 { println!("  first frame at {:.2}s, {} bytes, key {}", start.elapsed().as_secs_f64(), m.payload.len(), m.is_keyframe); }
+                        }
+                        Kind::HostSettings => {
+                            if let Some(h) = decode::<sill_wire::HostSettingsState>(&m.payload) {
+                                let size = h.stream.map(|r| format!(", streaming {}x{}", r.width, r.height)).unwrap_or_default();
+                                println!("  host settings: capture scale {}{size}", h.settings.capture_scale);
+                            }
                         }
                         Kind::Goodbye => println!("  goodbye: {}", String::from_utf8_lossy(&m.payload)),
                         _ => {}

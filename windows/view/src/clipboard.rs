@@ -6,8 +6,16 @@
 //! `ExcludeClipboardContentFromMonitorProcessing` (password managers) stay on the PC, as the
 //! host's rule here does. Never logs what was copied.
 //!
+//! - This PC's copies go only while the viewer's window is in front; one made while it was not
+//!   goes when it comes back to the front (the newest only).
+//! - A later window list without `clipboard` 1 stops the sharing (`stop_sharing`).
+//! - The host's copies are written at most `PER_SECOND` times a second (the network thread
+//!   coalesces), marked to stay out of Windows' clipboard history and cloud clipboard.
+//!
 //! The window is the clipboard's owner and listener (`AddClipboardFormatListener`); the window
-//! thread calls `changed` on `WM_CLIPBOARDUPDATE`, the network thread `set` with the host's text.
+//! thread calls `changed` on `WM_CLIPBOARDUPDATE` and on activation, a writer `set` with the host's
+//! text. `STATE` is never held while the clipboard is being opened, and the window thread's opens
+//! give up within a few milliseconds: that thread also runs the keyboard hook.
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -21,13 +29,20 @@ use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, Global
 use windows::Win32::System::Ole::CF_UNICODETEXT;
 
 const MAX_TEXT: usize = 256 * 1024;
+/// The host's copies written on this PC, at most a second.
+pub const PER_SECOND: u32 = 4;
 
 struct State {
     hwnd: isize,
     marker: u32,
     excluded: u32,
+    /// `CanIncludeInClipboardHistory` and `CanUploadToCloudClipboard`: DWORD 0 on our writes.
+    history: u32,
+    cloud: u32,
     /// The sequence number after this viewer's own last write.
     own: Option<u32>,
+    /// The sequence number `changed` last looked at (sent or not).
+    seen: Option<u32>,
     /// The host takes the clipboard (its list said `clipboard` ≥ 1) and this viewer subscribed.
     shared: bool,
 }
@@ -38,8 +53,19 @@ pub fn install(hwnd: HWND) {
     unsafe {
         let marker = RegisterClipboardFormatW(w!("me.saffer.sill.viewer"));
         let excluded = RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing"));
+        let history = RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory"));
+        let cloud = RegisterClipboardFormatW(w!("CanUploadToCloudClipboard"));
         let _ = AddClipboardFormatListener(hwnd);
-        *STATE.lock().unwrap() = Some(State { hwnd: hwnd.0 as isize, marker, excluded, own: None, shared: false });
+        *STATE.lock().unwrap() = Some(State {
+            hwnd: hwnd.0 as isize,
+            marker,
+            excluded,
+            history,
+            cloud,
+            own: None,
+            seen: None,
+            shared: false,
+        });
     }
 }
 
@@ -49,18 +75,30 @@ pub fn start_sharing() -> bool {
     match s.as_mut() {
         Some(st) if !st.shared => {
             st.shared = true;
+            // What is on the clipboard already stays here; the next copy goes.
+            st.seen = Some(unsafe { GetClipboardSequenceNumber() });
             true
         }
         _ => false,
     }
 }
 
-fn open(hwnd: isize) -> bool {
-    for _ in 0..10 {
+/// The host's list no longer says it takes the clipboard (or the session ended). True when it was
+/// shared.
+pub fn stop_sharing() -> bool {
+    let mut s = STATE.lock().unwrap();
+    s.as_mut().is_some_and(|st| std::mem::replace(&mut st.shared, false))
+}
+
+/// Opens the clipboard, trying `tries` times `pause` apart.
+fn open(hwnd: isize, tries: u32, pause: Duration) -> bool {
+    for n in 0..tries {
         if unsafe { OpenClipboard(Some(HWND(hwnd as *mut _))) }.is_ok() {
             return true;
         }
-        std::thread::sleep(Duration::from_millis(10));
+        if n + 1 < tries {
+            std::thread::sleep(pause);
+        }
     }
     false
 }
@@ -80,10 +118,14 @@ fn global(bytes: &[u8]) -> Option<HGLOBAL> {
 }
 
 /// The host's text becomes this PC's clipboard. True when written.
+/// Not on the window thread: it may wait up to 100 ms for the clipboard.
 pub fn set(text: &str) -> bool {
-    let mut s = STATE.lock().unwrap();
-    let Some(st) = s.as_mut() else { return false };
-    if text.is_empty() || text.len() > MAX_TEXT || !open(st.hwnd) {
+    let Some((hwnd, marker, history, cloud)) =
+        STATE.lock().unwrap().as_ref().map(|st| (st.hwnd, st.marker, st.history, st.cloud))
+    else {
+        return false;
+    };
+    if text.is_empty() || text.len() > MAX_TEXT || !open(hwnd, 10, Duration::from_millis(10)) {
         return false;
     }
     let mut units: Vec<u16> = text.encode_utf16().collect();
@@ -91,7 +133,10 @@ pub fn set(text: &str) -> bool {
     let bytes: Vec<u8> = units.iter().flat_map(|u| u.to_le_bytes()).collect();
     let ok = unsafe {
         let mut ok = EmptyClipboard().is_ok();
-        for (format, data) in [(u32::from(CF_UNICODETEXT.0), &bytes[..]), (st.marker, &[1u8][..])] {
+        let zero = 0u32.to_le_bytes();
+        for (format, data) in
+            [(u32::from(CF_UNICODETEXT.0), &bytes[..]), (marker, &[1u8][..]), (history, &zero[..]), (cloud, &zero[..])]
+        {
             match global(data) {
                 Some(g) => {
                     if SetClipboardData(format, Some(HANDLE(g.0))).is_err() {
@@ -106,28 +151,43 @@ pub fn set(text: &str) -> bool {
         ok
     };
     if ok {
-        st.own = Some(unsafe { GetClipboardSequenceNumber() });
+        if let Some(st) = STATE.lock().unwrap().as_mut() {
+            st.own = Some(unsafe { GetClipboardSequenceNumber() });
+        }
     }
     ok
 }
 
-/// `WM_CLIPBOARDUPDATE`: this PC's copy, as kind 32's JSON for the host, unless it is this
-/// viewer's own write, excluded by its app, not text, empty or too long, or sharing is off.
+/// `WM_CLIPBOARDUPDATE` with the window in front, or the window back in front: this PC's copy, as
+/// kind 32's JSON for the host, unless it was looked at already, is this viewer's own write,
+/// excluded by its app, not text, empty or too long, or sharing is off. The window thread: gives up
+/// on a clipboard another program holds within a few milliseconds.
 pub fn changed() -> Option<Vec<u8>> {
-    let s = STATE.lock().unwrap();
-    let st = s.as_ref()?;
-    if !st.shared {
-        return None;
-    }
-    unsafe {
-        let seq = GetClipboardSequenceNumber();
-        if st.own == Some(seq)
-            || IsClipboardFormatAvailable(st.marker).is_ok()
-            || IsClipboardFormatAvailable(st.excluded).is_ok()
-        {
+    let (hwnd, marker, excluded) = {
+        let mut s = STATE.lock().unwrap();
+        let st = s.as_mut()?;
+        if !st.shared {
             return None;
         }
-        if IsClipboardFormatAvailable(u32::from(CF_UNICODETEXT.0)).is_err() || !open(st.hwnd) {
+        let seq = unsafe { GetClipboardSequenceNumber() };
+        if st.seen == Some(seq) || st.own == Some(seq) {
+            return None;
+        }
+        st.seen = Some(seq);
+        (st.hwnd, st.marker, st.excluded)
+    };
+    unsafe {
+        if IsClipboardFormatAvailable(marker).is_ok() || IsClipboardFormatAvailable(excluded).is_ok() {
+            return None;
+        }
+        if IsClipboardFormatAvailable(u32::from(CF_UNICODETEXT.0)).is_err() {
+            return None;
+        }
+        if !open(hwnd, 3, Duration::from_millis(2)) {
+            // Another program holds it: tried again on the next change or activation.
+            if let Some(st) = STATE.lock().unwrap().as_mut() {
+                st.seen = None;
+            }
             return None;
         }
         let text = GetClipboardData(u32::from(CF_UNICODETEXT.0)).ok().and_then(|h| {

@@ -2,16 +2,22 @@
 //! (ADR-11: a D3D swap chain on an HWND, no WinUI in the video path). Three threads:
 //!
 //! - this one runs the window's messages (and later sends its input to the session);
-//! - the video thread owns the GPU, the decoder and the presenter: it decodes each frame as it
-//!   comes and shows it at once; behind by more than a few frames, it skips to the next keyframe
-//!   and asks for one (kind 44), as the iOS client does;
+//! - the video thread owns the GPU, the decoder and the presenter: it decodes every frame waiting
+//!   (from the newest keyframe among them) and shows only the last picture; a decoder error asks
+//!   for a keyframe (kind 44);
 //! - a tokio thread runs the session: what arrives goes to the video thread (frames, parameter
-//!   sets) or is handled there (the window list: the Desktop is picked once; goodbye).
+//!   sets) or is handled there (the window list: the Desktop is picked once; goodbye). A session
+//!   that was up and drops, or a goodbye with `reconnect`, is opened again a few times, with
+//!   backoff, before the window gives up.
+//!
+//! Per-monitor DPI aware (v2): the swap chain is the window's real pixels; the viewport goes to the
+//! host in points (pixels at 96 DPI), as before. When the host streams at Retina scale a picture
+//! much wider than the window, the viewer asks it once for Standard (kind 17 `captureScale` 1).
 
-use crate::video::{Decoder, Gpu, Presenter};
+use crate::video::{Decoder, Gpu, Picture, Presenter};
 use sill_client::{annexb, macs::PairedMac, session};
-use sill_wire::{decode, encode, Kind, ParameterSets, StreamSource, Viewport, WindowList};
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use sill_wire::{decode, encode, Goodbye, Kind, ParameterSets, StreamSource, Viewport, WindowList};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedSender;
@@ -19,6 +25,10 @@ use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::HiDpi::{
+    AdjustWindowRectExForDpi, GetDpiForSystem, GetDpiForWindow, SetProcessDpiAwarenessContext,
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// What the video thread is given.
@@ -38,6 +48,31 @@ struct Shared {
     frames: AtomicU64,
     title: String,
     drawn: Mutex<Option<RECT>>,
+    /// The window's DPI (96 = 100 %).
+    dpi: AtomicU32,
+    /// The width of the last picture shown, in pixels (0: none yet).
+    picture_w: AtomicU32,
+    /// "Connecting to X…" or "Reconnecting to X…" until a picture is shown; the title says it.
+    banner: Mutex<Option<String>>,
+    bannered: AtomicBool,
+}
+
+impl Shared {
+    fn set_banner(&self, hwnd: isize, banner: Option<String>) {
+        self.bannered.store(banner.is_some(), Ordering::Relaxed);
+        *self.banner.lock().unwrap() = banner;
+        unsafe {
+            let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_TITLE, WPARAM(0), LPARAM(0));
+        }
+    }
+
+    fn window_title(&self) -> String {
+        let suffix = crate::input::title_suffix(crate::input::captured());
+        match self.banner.lock().unwrap().as_ref() {
+            Some(b) => format!("{b} — Sill{suffix}"),
+            None => format!("{}{suffix}", self.title),
+        }
+    }
 }
 
 static SHARED: OnceLock<Arc<Shared>> = OnceLock::new();
@@ -46,6 +81,11 @@ static SHARED: OnceLock<Arc<Shared>> = OnceLock::new();
 pub const WM_CAPTURE_CHANGED: u32 = WM_APP + 1;
 /// The video thread drew a picture somewhere new (the mouse's frame follows).
 const WM_DRAWN: u32 = WM_APP + 2;
+/// The title follows the banner.
+const WM_TITLE: u32 = WM_APP + 3;
+
+/// Reconnects after a session that was up drops: the pause before each try, in seconds.
+const BACKOFF_S: [u64; 5] = [1, 2, 4, 8, 15];
 
 fn send(kind: Kind, payload: Vec<u8>) {
     if let Some(s) = SHARED.get() {
@@ -55,10 +95,13 @@ fn send(kind: Kind, payload: Vec<u8>) {
     }
 }
 
-fn viewport(w: u32, h: u32) -> Vec<u8> {
+/// The window's client area in points (pixels at 96 DPI), as kind 13.
+fn viewport(s: &Shared) -> Vec<u8> {
+    let (w, h) = (s.client.0.load(Ordering::Relaxed), s.client.1.load(Ordering::Relaxed));
+    let k = 96.0 / f64::from(s.dpi.load(Ordering::Relaxed).max(1));
     encode(&Viewport {
-        width: f64::from(w.max(1)),
-        height: f64::from(h.max(1)),
+        width: (f64::from(w.max(1)) * k).round().max(1.0),
+        height: (f64::from(h.max(1)) * k).round().max(1.0),
         scale: None,
         local_cursor: None,
         fps: Some(60),
@@ -71,10 +114,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         return LRESULT(0);
     }
     match msg {
-        WM_CAPTURE_CHANGED => {
+        WM_CAPTURE_CHANGED | WM_TITLE => {
             if let Some(s) = shared {
-                let t = format!("{}{}", s.title, crate::input::title_suffix(wp.0 != 0));
-                let _ = SetWindowTextW(hwnd, &HSTRING::from(t));
+                let _ = SetWindowTextW(hwnd, &HSTRING::from(s.window_title()));
             }
             LRESULT(0)
         }
@@ -87,20 +129,41 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         WM_ACTIVATE => {
             if wp.0 & 0xFFFF == 0 {
                 crate::input::release_all();
+            } else {
+                // Back in front: a copy made meanwhile goes now.
+                send_clipboard();
             }
             DefWindowProcW(hwnd, msg, wp, lp)
         }
         WM_CLIPBOARDUPDATE => {
-            if let Some(json) = crate::clipboard::changed() {
-                tracing::debug!("Clipboard: this PC's copy to the host ({} bytes of JSON).", json.len());
-                send(Kind::Clipboard, json);
+            // Only while in front: copies made in other programs stay on this PC until then.
+            if GetForegroundWindow() == hwnd {
+                send_clipboard();
             }
             LRESULT(0)
         }
         WM_EXITSIZEMOVE => {
             if let Some(s) = shared {
-                let (w, h) = (s.client.0.load(Ordering::Relaxed), s.client.1.load(Ordering::Relaxed));
-                send(Kind::Viewport, viewport(w, h));
+                send(Kind::Viewport, viewport(s));
+            }
+            LRESULT(0)
+        }
+        WM_DPICHANGED => {
+            if let Some(s) = shared {
+                s.dpi.store(((wp.0 >> 16) & 0xFFFF) as u32, Ordering::Relaxed);
+            }
+            let r = &*(lp.0 as *const RECT);
+            let _ = SetWindowPos(
+                hwnd,
+                None,
+                r.left,
+                r.top,
+                r.right - r.left,
+                r.bottom - r.top,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+            if let Some(s) = shared {
+                send(Kind::Viewport, viewport(s));
             }
             LRESULT(0)
         }
@@ -130,9 +193,28 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     }
 }
 
+/// This PC's copy to the host, if there is a new one to send.
+fn send_clipboard() {
+    if let Some(json) = crate::clipboard::changed() {
+        tracing::debug!("Clipboard: this PC's copy to the host ({} bytes of JSON).", json.len());
+        send(Kind::Clipboard, json);
+    }
+}
+
+/// How a session ended.
+enum End {
+    /// For good: the window closes with this.
+    Fatal(String),
+    /// Dropped, or the host asked for a reconnect: why.
+    Retry(String),
+}
+
 /// Opens the window, connects to `mac` at `host:port`, and runs until the window closes or the
-/// session ends.
+/// session ends for good.
 pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, device: String) -> Result<(), String> {
+    if let Err(e) = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) } {
+        tracing::warn!("Per-monitor DPI awareness: {e}");
+    }
     let shared = Arc::new(Shared {
         out: Mutex::new(None),
         video: Mutex::new(None),
@@ -141,23 +223,38 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
         frames: AtomicU64::new(0),
         title: format!("{} — Sill", mac.name),
         drawn: Mutex::new(None),
+        dpi: AtomicU32::new(96),
+        picture_w: AtomicU32::new(0),
+        banner: Mutex::new(Some(format!("Connecting to {}…", mac.name))),
+        bannered: AtomicBool::new(true),
     });
     let _ = SHARED.set(shared.clone());
-    let hwnd = unsafe { create_window(&format!("{}{}", shared.title, crate::input::title_suffix(true)))? };
+    let hwnd = unsafe { create_window(&shared.window_title())? };
+    shared.dpi.store(unsafe { GetDpiForWindow(hwnd) }.max(96), Ordering::Relaxed);
+    tracing::info!(
+        "Window: {}x{} pixels at {} DPI.",
+        shared.client.0.load(Ordering::Relaxed),
+        shared.client.1.load(Ordering::Relaxed),
+        shared.dpi.load(Ordering::Relaxed)
+    );
     crate::input::install(hwnd, send);
     crate::clipboard::install(hwnd);
+    let hwnd_raw = hwnd.0 as isize;
+    // The title as the keyboard's capture starts.
+    unsafe {
+        let _ = PostMessageW(Some(hwnd), WM_TITLE, WPARAM(0), LPARAM(0));
+    }
 
     // The video thread.
     let (vtx, vrx) = mpsc::channel::<ToVideo>();
     *shared.video.lock().unwrap() = Some(vtx.clone());
-    let hwnd_raw = hwnd.0 as isize;
     let s2 = shared.clone();
     let video = std::thread::Builder::new()
         .name("sill-view-video".into())
         .spawn(move || video_thread(HWND(hwnd_raw as *mut _), vrx, s2))
         .map_err(|e| e.to_string())?;
 
-    // The session.
+    // The session, opened again when it drops after it was up.
     let s3 = shared.clone();
     let name = mac.name.clone();
     std::thread::Builder::new()
@@ -168,64 +265,52 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
                 Err(e) => return say(&s3, hwnd_raw, &e.to_string()),
             };
             rt.block_on(async move {
-                let mut sess = match session::open(&store, &mac, &host, port, &device).await {
-                    Ok(s) => s,
-                    Err(e) => return say(&s3, hwnd_raw, &format!("Could not connect to {name}: {e}")),
-                };
-                *s3.out.lock().unwrap() = Some(sess.out.clone());
-                tracing::info!("Connected to {name} at {}.", sess.address);
-                let mut picked = false;
-                while let Some(ev) = sess.events.recv().await {
-                    match ev {
-                        session::Event::Message(m) => match m.kind {
-                            Kind::ParameterSets => {
-                                if let Some(ps) = ParameterSets::decode(&m.payload) {
-                                    let _ = vtx.send(ToVideo::ParameterSets(ps));
-                                }
-                            }
-                            Kind::Frame => {
-                                let _ = vtx.send(ToVideo::Frame { au: m.payload, keyframe: m.is_keyframe });
-                            }
-                            Kind::Clipboard => {
-                                if let Some(text) = decode::<sill_wire::Clipboard>(&m.payload).and_then(|c| c.text) {
-                                    if crate::clipboard::set(&text) {
-                                        tracing::debug!(
-                                            "Clipboard: the host's copy on this PC ({} bytes).",
-                                            text.len()
-                                        );
-                                    }
-                                }
-                            }
-                            Kind::WindowList => {
-                                let list = decode::<WindowList>(&m.payload);
-                                if std::env::var_os("SILL_VIEW_NO_CLIPBOARD").is_none()
-                                    && list.as_ref().and_then(|l| l.clipboard).unwrap_or(0) >= 1
-                                    && crate::clipboard::start_sharing()
-                                {
-                                    // Subscribed: the host's copies come from now on.
-                                    let _ = sess.out.send(session::message(Kind::Clipboard, b"{}".to_vec()));
-                                    tracing::info!("Clipboard shared with {name}.");
-                                }
-                                if !picked && list.is_some() {
-                                    picked = true;
-                                    let (w, h) =
-                                        (s3.client.0.load(Ordering::Relaxed), s3.client.1.load(Ordering::Relaxed));
-                                    let _ = sess
-                                        .out
-                                        .send(session::message(Kind::SelectSource, encode(&StreamSource::Desktop)));
-                                    let _ = sess.out.send(session::message(Kind::Viewport, viewport(w, h)));
-                                }
-                            }
-                            Kind::Goodbye => {
-                                let why = String::from_utf8_lossy(&m.payload).into_owned();
-                                return say(&s3, hwnd_raw, &format!("{name} ended the session: {why}"));
-                            }
-                            _ => {}
-                        },
-                        session::Event::Closed(why) => {
-                            return say(&s3, hwnd_raw, &format!("Disconnected from {name}: {why}"))
+                // The host's copies onto this PC's clipboard: the newest only, at most PER_SECOND a
+                // second, off the window thread.
+                let (clip, mut clip_rx) = tokio::sync::watch::channel(None::<String>);
+                tokio::spawn(async move {
+                    let pause = Duration::from_millis(1000 / u64::from(crate::clipboard::PER_SECOND));
+                    while clip_rx.changed().await.is_ok() {
+                        let Some(text) = clip_rx.borrow_and_update().clone() else { continue };
+                        let n = text.len();
+                        let ok = tokio::task::spawn_blocking(move || crate::clipboard::set(&text)).await;
+                        if matches!(ok, Ok(true)) {
+                            tracing::debug!("Clipboard: the host's copy on this PC ({n} bytes).");
                         }
+                        tokio::time::sleep(pause).await;
                     }
+                });
+                let mut was_up = false;
+                let mut tries = 0usize;
+                loop {
+                    let why = match session::open(&store, &mac, &host, port, &device).await {
+                        Err(e) if !was_up => return say(&s3, hwnd_raw, &format!("Could not connect to {name}: {e}")),
+                        Err(e) => format!("Could not connect to {name}: {e}"),
+                        Ok(sess) => {
+                            was_up = true;
+                            tracing::info!("Connected to {name} at {}.", sess.address);
+                            let began = Instant::now();
+                            let end = run_session(sess, &s3, &vtx, &clip, &name).await;
+                            // Nothing more goes to that session; what this viewer held is let go.
+                            *s3.out.lock().unwrap() = None;
+                            crate::clipboard::stop_sharing();
+                            crate::input::release_all();
+                            if began.elapsed() >= Duration::from_secs(10) {
+                                tries = 0;
+                            }
+                            match end {
+                                End::Fatal(why) => return say(&s3, hwnd_raw, &why),
+                                End::Retry(why) => why,
+                            }
+                        }
+                    };
+                    let Some(&pause) = BACKOFF_S.get(tries) else {
+                        return say(&s3, hwnd_raw, &format!("{why} (gave up after {tries} reconnects)"));
+                    };
+                    tries += 1;
+                    tracing::warn!("{why}; reconnecting in {pause} s ({tries} of {}).", BACKOFF_S.len());
+                    s3.set_banner(hwnd_raw, Some(format!("Reconnecting to {name}…")));
+                    tokio::time::sleep(Duration::from_secs(pause)).await;
                 }
             });
         })
@@ -248,6 +333,69 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
     Ok(())
 }
 
+/// One session, until it ends.
+async fn run_session(
+    mut sess: session::Session,
+    s3: &Shared,
+    vtx: &mpsc::Sender<ToVideo>,
+    clip: &tokio::sync::watch::Sender<Option<String>>,
+    name: &str,
+) -> End {
+    *s3.out.lock().unwrap() = Some(sess.out.clone());
+    let mut picked = false;
+    while let Some(ev) = sess.events.recv().await {
+        let m = match ev {
+            session::Event::Message(m) => m,
+            session::Event::Closed(why) => return End::Retry(format!("Disconnected from {name}: {why}")),
+        };
+        match m.kind {
+            Kind::ParameterSets => {
+                if let Some(ps) = ParameterSets::decode(&m.payload) {
+                    let _ = vtx.send(ToVideo::ParameterSets(ps));
+                }
+            }
+            Kind::Frame => {
+                let _ = vtx.send(ToVideo::Frame { au: m.payload, keyframe: m.is_keyframe });
+            }
+            Kind::Clipboard => {
+                if let Some(text) = decode::<sill_wire::Clipboard>(&m.payload).and_then(|c| c.text) {
+                    clip.send_replace(Some(text));
+                }
+            }
+            Kind::WindowList => {
+                let list = decode::<WindowList>(&m.payload);
+                let takes = list.as_ref().and_then(|l| l.clipboard).unwrap_or(0) >= 1;
+                if takes && std::env::var_os("SILL_VIEW_NO_CLIPBOARD").is_none() {
+                    if crate::clipboard::start_sharing() {
+                        // Subscribed: the host's copies come from now on.
+                        let _ = sess.out.send(session::message(Kind::Clipboard, b"{}".to_vec()));
+                        tracing::info!("Clipboard shared with {name}.");
+                    }
+                } else if list.is_some() && crate::clipboard::stop_sharing() {
+                    let stop = sill_wire::Clipboard { stop: Some(true), ..Default::default() };
+                    let _ = sess.out.send(session::message(Kind::Clipboard, encode(&stop)));
+                    tracing::info!("Clipboard no longer shared with {name}.");
+                }
+                if !picked && list.is_some() {
+                    picked = true;
+                    let _ = sess.out.send(session::message(Kind::SelectSource, encode(&StreamSource::Desktop)));
+                    let _ = sess.out.send(session::message(Kind::Viewport, viewport(s3)));
+                }
+            }
+            Kind::Goodbye => {
+                let (why, again) = match decode::<Goodbye>(&m.payload) {
+                    Some(g) => (g.message.filter(|t| !t.is_empty()).unwrap_or(g.reason), g.reconnect == Some(true)),
+                    None => (String::from_utf8_lossy(&m.payload).into_owned(), false),
+                };
+                let what = format!("{name} ended the session: {why}");
+                return if again { End::Retry(what) } else { End::Fatal(what) };
+            }
+            _ => {}
+        }
+    }
+    End::Retry(format!("Disconnected from {name}"))
+}
+
 /// Records why the session ended and closes the window.
 fn say(s: &Shared, hwnd: isize, what: &str) {
     tracing::warn!("{what}");
@@ -268,8 +416,26 @@ unsafe fn create_window(title: &str) -> Result<HWND, String> {
         ..Default::default()
     };
     RegisterClassW(&wc);
-    let mut r = RECT { left: 0, top: 0, right: 1280, bottom: 800 };
-    let _ = AdjustWindowRect(&mut r, WS_OVERLAPPEDWINDOW, false);
+    // 1280x800 points at the system's DPI, within the work area.
+    let dpi = GetDpiForSystem().max(96);
+    let mut work = RECT::default();
+    let _ = SystemParametersInfoW(
+        SPI_GETWORKAREA,
+        0,
+        Some(&mut work as *mut RECT as *mut core::ffi::c_void),
+        SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+    );
+    let fit = |points: i32, room: i32| {
+        let px = points * dpi as i32 / 96;
+        if room > 0 {
+            px.min(room * 9 / 10)
+        } else {
+            px
+        }
+    };
+    let mut r =
+        RECT { left: 0, top: 0, right: fit(1280, work.right - work.left), bottom: fit(800, work.bottom - work.top) };
+    let _ = AdjustWindowRectExForDpi(&mut r, WS_OVERLAPPEDWINDOW, false, WINDOW_EX_STYLE(0), dpi);
     let hwnd = CreateWindowExW(
         WINDOW_EX_STYLE(0),
         class,
@@ -340,34 +506,27 @@ fn video_thread(hwnd: HWND, rx: mpsc::Receiver<ToVideo>, shared: Arc<Shared>) {
             }
             continue;
         };
-        // Everything already waiting, oldest first: behind by more than a few frames, the
-        // deltas before the newest keyframe go.
+        // Everything already waiting, oldest first: every frame is decoded (from the newest
+        // keyframe among them: the deltas before it are not needed) and only the last picture
+        // is shown; of the resizes, only the last is made.
         let mut batch = vec![first];
         while let Ok(m) = rx.try_recv() {
             batch.push(m);
         }
-        let frames = batch.iter().filter(|m| matches!(m, ToVideo::Frame { .. })).count();
-        if frames > 3 {
-            let last_key = batch.iter().rposition(|m| matches!(m, ToVideo::Frame { keyframe: true, .. }));
-            match last_key {
-                Some(k) => {
-                    let mut i = 0;
-                    batch.retain(|m| {
-                        let keep = !matches!(m, ToVideo::Frame { .. }) || i >= k;
-                        i += 1;
-                        keep
-                    });
-                }
-                None => {
-                    batch.retain(|m| !matches!(m, ToVideo::Frame { .. }));
-                    need_key = true;
-                    ask_key("behind", &mut last_ask);
-                }
-            }
+        if let Some(k) = batch.iter().rposition(|m| matches!(m, ToVideo::Frame { keyframe: true, .. })) {
+            let mut i = 0;
+            batch.retain(|m| {
+                let keep = !matches!(m, ToVideo::Frame { .. }) || i >= k;
+                i += 1;
+                keep
+            });
         }
-        for m in batch {
+        let last_resize = batch.iter().rposition(|m| matches!(m, ToVideo::Resize(..)));
+        let mut latest: Option<Picture> = None;
+        for (n, m) in batch.into_iter().enumerate() {
             match m {
                 ToVideo::Quit => return,
+                ToVideo::Resize(_, _) if Some(n) != last_resize => {}
                 ToVideo::Resize(w, h) => {
                     if let Err(e) = presenter.resize(w, h) {
                         tracing::warn!("{e}");
@@ -391,28 +550,36 @@ fn video_thread(hwnd: HWND, rx: mpsc::Receiver<ToVideo>, shared: Arc<Shared>) {
                     match decoder.decode(&bytes) {
                         Ok(pictures) => {
                             need_key = false;
-                            if let Some(p) = pictures.last() {
-                                if let Err(e) = presenter.show(p) {
-                                    tracing::warn!("{e}");
-                                }
-                                shared.frames.fetch_add(1, Ordering::Relaxed);
-                                let now = Some(presenter.drawn);
-                                let mut d = shared.drawn.lock().unwrap();
-                                if *d != now {
-                                    *d = now;
-                                    unsafe {
-                                        let _ = PostMessageW(Some(hwnd), WM_DRAWN, WPARAM(0), LPARAM(0));
-                                    }
-                                }
+                            if let Some(p) = pictures.into_iter().last() {
+                                latest = Some(p);
                             }
                         }
                         Err(e) => {
                             tracing::warn!("{e}");
                             need_key = true;
+                            latest = None;
                             ask_key("a decoder error", &mut last_ask);
                         }
                     }
                 }
+            }
+        }
+        let Some(p) = latest else { continue };
+        if let Err(e) = presenter.show(&p) {
+            tracing::warn!("{e}");
+        }
+        drop(p);
+        shared.frames.fetch_add(1, Ordering::Relaxed);
+        shared.picture_w.store(presenter.picture.0, Ordering::Relaxed);
+        if shared.bannered.load(Ordering::Relaxed) {
+            shared.set_banner(hwnd.0 as isize, None);
+        }
+        let now = Some(presenter.drawn);
+        let mut d = shared.drawn.lock().unwrap();
+        if *d != now {
+            *d = now;
+            unsafe {
+                let _ = PostMessageW(Some(hwnd), WM_DRAWN, WPARAM(0), LPARAM(0));
             }
         }
     }

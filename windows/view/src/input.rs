@@ -8,15 +8,19 @@
 //! - Keyboard: a low-level hook while the viewer's window is in front and the keyboard is
 //!   captured, so the Windows key and Alt+Tab reach the Mac too; PC keys mapped to a Mac's by
 //!   `sill_client::keys` (Ctrl is ⌘ by default). Ctrl+Alt+Home gives the keyboard back to Windows
-//!   and takes it again. Losing the front lets every key and button up.
+//!   and takes it again (Ctrl and Alt are tracked from the hook's own events: a key the hook
+//!   swallows never reaches `GetAsyncKeyState`). With a screen reader running the keyboard starts
+//!   released, and Win+Ctrl+Enter (Narrator on or off) always reaches Windows. A key Windows saw go
+//!   down also goes up there. Losing the front lets every key and button up.
 
 use sill_client::keys::Keyboard;
 use sill_wire::{encode, InputEvent, Kind, PointerAction};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, ReleaseCapture, SetCapture, VK_CONTROL, VK_HOME, VK_MENU,
+    ReleaseCapture, SetCapture, VK_CONTROL, VK_HOME, VK_LCONTROL, VK_LMENU, VK_LWIN, VK_MENU, VK_RCONTROL, VK_RETURN,
+    VK_RMENU, VK_RWIN,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -29,6 +33,42 @@ pub struct Input {
     /// Where the picture is drawn in the client area, and whether any is.
     pub drawn: Option<RECT>,
     reverse: HashMap<(u16, bool), u16>,
+    /// Ctrl, Alt and Win held, from the hook's events (bits: `modifier_bit`).
+    held: u8,
+    /// The keys Windows saw go down and not yet up (virtual keys): their ups go to Windows too.
+    windows_down: HashSet<u32>,
+}
+
+/// A modifier's bit in `Input::held`, or 0.
+fn modifier_bit(vk: u32) -> u8 {
+    match vk {
+        v if v == u32::from(VK_LCONTROL.0) || v == u32::from(VK_CONTROL.0) => 1,
+        v if v == u32::from(VK_RCONTROL.0) => 2,
+        v if v == u32::from(VK_LMENU.0) || v == u32::from(VK_MENU.0) => 4,
+        v if v == u32::from(VK_RMENU.0) => 8,
+        v if v == u32::from(VK_LWIN.0) => 16,
+        v if v == u32::from(VK_RWIN.0) => 32,
+        _ => 0,
+    }
+}
+
+const CTRL: u8 = 1 | 2;
+const ALT: u8 = 4 | 8;
+const WIN: u8 = 16 | 32;
+
+/// A screen reader is running (Narrator, NVDA, JAWS…): the keyboard starts released.
+fn screen_reader() -> bool {
+    let mut on = windows::core::BOOL(0);
+    unsafe {
+        SystemParametersInfoW(
+            SPI_GETSCREENREADER,
+            0,
+            Some(&mut on as *mut _ as *mut core::ffi::c_void),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+        .is_ok()
+            && on.as_bool()
+    }
 }
 
 pub static INPUT: OnceLock<Mutex<Input>> = OnceLock::new();
@@ -54,19 +94,32 @@ fn reverse_keymap() -> HashMap<(u16, bool), u16> {
     m
 }
 
-pub fn install(hwnd: HWND, send: Send) {
+/// Installs the keyboard hook on this (the window's) thread. Whether the keyboard starts captured.
+pub fn install(hwnd: HWND, send: Send) -> bool {
     let _ = SEND.set(send);
+    let captured = !screen_reader();
+    if !captured {
+        tracing::info!("A screen reader is running: the keyboard starts released (Ctrl+Alt+Home takes it).");
+    }
     let _ = INPUT.set(Mutex::new(Input {
         hwnd: hwnd.0 as isize,
         keyboard: Keyboard::default(),
-        captured: true,
+        captured,
         buttons: (false, false),
         drawn: None,
         reverse: reverse_keymap(),
+        held: 0,
+        windows_down: HashSet::new(),
     }));
     unsafe {
         let _ = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_hook), None, 0);
     }
+    captured
+}
+
+/// Whether the keyboard is captured now.
+pub fn captured() -> bool {
+    INPUT.get().is_some_and(|m| m.lock().unwrap().captured)
 }
 
 pub fn title_suffix(captured: bool) -> &'static str {
@@ -102,6 +155,19 @@ fn point(lp: LPARAM) -> (i32, i32) {
 /// The window's mouse messages. True when handled.
 pub fn mouse(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> bool {
     let Some(m) = INPUT.get() else { return false };
+    if !matches!(
+        msg,
+        WM_MOUSEMOVE
+            | WM_LBUTTONDOWN
+            | WM_RBUTTONDOWN
+            | WM_LBUTTONUP
+            | WM_RBUTTONUP
+            | WM_CAPTURECHANGED
+            | WM_MOUSEWHEEL
+            | WM_MOUSEHWHEEL
+    ) {
+        return false;
+    }
     let mut i = m.lock().unwrap();
     let held = i.buttons.0 || i.buttons.1;
     match msg {
@@ -132,13 +198,30 @@ pub fn mouse(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> bool {
                 i.buttons.1 = down;
             }
             post(&InputEvent::Pointer { action, x: fx, y: fy });
+            let any = i.buttons.0 || i.buttons.1;
+            // Not locked: capture changes send WM_CAPTURECHANGED here at once.
+            drop(i);
             unsafe {
                 if down {
                     SetCapture(hwnd);
-                } else if !(i.buttons.0 || i.buttons.1) {
+                } else if !any {
                     let _ = ReleaseCapture();
                 }
             }
+        }
+        WM_CAPTURECHANGED => {
+            // Windows took the mouse away while a button was held: the host's buttons go up too.
+            if held && lp.0 != hwnd.0 as isize {
+                let (l, r) = i.buttons;
+                i.buttons = (false, false);
+                if l {
+                    post(&InputEvent::Pointer { action: PointerAction::LeftUp, x: 0.5, y: 0.5 });
+                }
+                if r {
+                    post(&InputEvent::Pointer { action: PointerAction::RightUp, x: 0.5, y: 0.5 });
+                }
+            }
+            return false;
         }
         WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
             // Wheel messages carry screen coordinates.
@@ -174,6 +257,8 @@ pub fn release_all() {
         if r {
             post(&InputEvent::Pointer { action: PointerAction::RightUp, x: 0.5, y: 0.5 });
         }
+        // Not locked: ReleaseCapture sends WM_CAPTURECHANGED to the window at once.
+        drop(i);
         unsafe {
             let _ = ReleaseCapture();
         }
@@ -183,53 +268,61 @@ pub fn release_all() {
 unsafe extern "system" fn keyboard_hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         if let Some(m) = INPUT.get() {
-            let ours = GetForegroundWindow().0 as isize == m.lock().unwrap().hwnd;
-            if ours {
-                let k = &*(lp.0 as *const KBDLLHOOKSTRUCT);
-                let down = wp.0 as u32 == WM_KEYDOWN || wp.0 as u32 == WM_SYSKEYDOWN;
-                let held =
-                    |vk: windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY| GetAsyncKeyState(vk.0 as i32) < 0;
-                // Ctrl+Alt+Home: the keyboard back to Windows, or to the Mac again.
-                if k.vkCode == u32::from(VK_HOME.0) && down && held(VK_CONTROL) && held(VK_MENU) {
-                    let captured = {
-                        let mut i = m.lock().unwrap();
-                        i.captured = !i.captured;
-                        i.captured
-                    };
-                    if !captured {
-                        release_all();
-                    }
-                    let hwnd = HWND(m.lock().unwrap().hwnd as *mut _);
-                    let _ = PostMessageW(
-                        Some(hwnd),
-                        crate::window::WM_CAPTURE_CHANGED,
-                        WPARAM(usize::from(captured)),
-                        LPARAM(0),
-                    );
-                    return LRESULT(1);
+            let k = &*(lp.0 as *const KBDLLHOOKSTRUCT);
+            let down = wp.0 as u32 == WM_KEYDOWN || wp.0 as u32 == WM_SYSKEYDOWN;
+            let mut i = m.lock().unwrap();
+            // The modifiers from the events themselves, wherever the keyboard is.
+            let bit = modifier_bit(k.vkCode);
+            if down {
+                i.held |= bit;
+            } else {
+                i.held &= !bit;
+            }
+            let ours = GetForegroundWindow().0 as isize == i.hwnd;
+            // Ctrl+Alt+Home: the keyboard back to Windows, or to the Mac again.
+            if ours && k.vkCode == u32::from(VK_HOME.0) && down && i.held & CTRL != 0 && i.held & ALT != 0 {
+                i.captured = !i.captured;
+                let captured = i.captured;
+                let hwnd = HWND(i.hwnd as *mut _);
+                drop(i);
+                if !captured {
+                    release_all();
                 }
-                let mut i = m.lock().unwrap();
-                if i.captured {
-                    let extended = k.flags.0 & LLKHF_EXTENDED.0 != 0;
-                    // Some programs inject a key with no scan code: Windows' own for its virtual key.
-                    let scan = if k.scanCode != 0 {
-                        k.scanCode
-                    } else {
-                        windows::Win32::UI::Input::KeyboardAndMouse::MapVirtualKeyW(
-                            k.vkCode,
-                            windows::Win32::UI::Input::KeyboardAndMouse::MAPVK_VK_TO_VSC,
-                        )
-                    };
-                    let usage = i.reverse.get(&(scan as u16, extended)).copied();
-                    if let Some(u) = usage {
-                        if let Some((usage, down, modifiers)) = i.keyboard.key(u, down) {
-                            drop(i);
-                            post(&InputEvent::Key { hid_usage: usage, down, modifiers });
-                        }
+                let _ = PostMessageW(
+                    Some(hwnd),
+                    crate::window::WM_CAPTURE_CHANGED,
+                    WPARAM(usize::from(captured)),
+                    LPARAM(0),
+                );
+                return LRESULT(1);
+            }
+            // Win+Ctrl+Enter (Narrator on or off) always reaches Windows.
+            let narrator = k.vkCode == u32::from(VK_RETURN.0) && i.held & CTRL != 0 && i.held & WIN != 0;
+            // A key Windows saw go down goes up there too, captured or not (no stuck Alt).
+            let windows_saw = !down && i.windows_down.remove(&k.vkCode);
+            if ours && i.captured && !narrator && !windows_saw {
+                let extended = k.flags.0 & LLKHF_EXTENDED.0 != 0;
+                // Some programs inject a key with no scan code: Windows' own for its virtual key.
+                let scan = if k.scanCode != 0 {
+                    k.scanCode
+                } else {
+                    windows::Win32::UI::Input::KeyboardAndMouse::MapVirtualKeyW(
+                        k.vkCode,
+                        windows::Win32::UI::Input::KeyboardAndMouse::MAPVK_VK_TO_VSC,
+                    )
+                };
+                let usage = i.reverse.get(&(scan as u16, extended)).copied();
+                if let Some(u) = usage {
+                    if let Some((usage, down, modifiers)) = i.keyboard.key(u, down) {
+                        drop(i);
+                        post(&InputEvent::Key { hid_usage: usage, down, modifiers });
                     }
-                    // Swallowed: Windows never sees it (the Start menu stays shut).
-                    return LRESULT(1);
                 }
+                // Swallowed: Windows never sees it (the Start menu stays shut).
+                return LRESULT(1);
+            }
+            if down {
+                i.windows_down.insert(k.vkCode);
             }
         }
     }
