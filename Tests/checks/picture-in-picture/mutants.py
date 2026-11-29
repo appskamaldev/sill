@@ -69,10 +69,10 @@ MUTANTS = [
     ("M39 every ending stops it", "Effects(stop: PictureInPicturePolicy.stops(ending, pip: state))", "Effects(stop: true)"),
     ("M42 a start tells AVKit nothing", "return Effects(invalidate: true)", "return .none"),
     # Ended with Sill in the background (#379).
-    ("M43 the session ends with Sill in front", ENDS, "old.active && !new.active"),
+    ("M43 the session ends with Bridge in front", ENDS, "old.active && !new.active"),
     ("M44 the session never ends with it", ENDS, "false"),
     ("M45 a stay in the background without it ends the session", ENDS, "!new.active && !appForeground"),
-    ("M46 a pause with Sill away ends the session", ENDS, "old.active && !(new.active && !new.paused) && !appForeground"),
+    ("M46 a pause with Bridge away ends the session", ENDS, "old.active && !(new.active && !new.paused) && !appForeground"),
     ("M47 the session ends while it still shows", ENDS, "old.active && !appForeground"),
     ("M48 ended in the background, no second look", "static let endSettle: Double = 0.5", "static let endSettle: Double = 0"),
     ("M40 a second willStart starts it afresh", "guard !state.active else { return .none }\n            state = State(active: true, paused: false)",

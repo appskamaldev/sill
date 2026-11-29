@@ -9,23 +9,23 @@ SRC = os.path.join(ROOT, "iOSClient/VersionLabel.swift")
 orig = open(SRC).read()
 MUTANTS = [
     # The words shown.
-    ("T1 the build without its parentheses (Sill 0.6.2 1400)", 'if let build { words += " (\\(build))" }', 'if let build { words += " \\(build)" }'),
-    ("T2 the name left out (0.6.2 (1400))", 'var words = "Sill"\n        if let version { words += " \\(version)" }',
+    ("T1 the build without its parentheses (Bridge 0.6.2 1400)", 'if let build { words += " (\\(build))" }', 'if let build { words += " \\(build)" }'),
+    ("T2 the name left out (0.6.2 (1400))", 'var words = "Bridge"\n        if let version { words += " \\(version)" }',
      'var words = ""\n        if let version { words += "\\(version)" }'),
     ("T3 the version and the build the other way round", 'if let version { words += " \\(version)" }\n        if let build { words += " (\\(build))" }',
      'if let build { words += " \\(build)" }\n        if let version { words += " (\\(version))" }'),
-    ("T4 the word build shown (Sill 0.6.2 (build 1400))", 'if let build { words += " (\\(build))" }', 'if let build { words += " (build \\(build))" }'),
+    ("T4 the word build shown (Bridge 0.6.2 (build 1400))", 'if let build { words += " (\\(build))" }', 'if let build { words += " (build \\(build))" }'),
     ("T5 a missing build shown as ()", 'if let build { words += " (\\(build))" }', 'words += " (\\(build ?? ""))"'),
-    ("T6 the version with a v (Sill v0.6.2 (1400))", 'if let version { words += " \\(version)" }', 'if let version { words += " v\\(version)" }'),
+    ("T6 the version with a v (Bridge v0.6.2 (1400))", 'if let version { words += " \\(version)" }', 'if let version { words += " v\\(version)" }'),
     # The words spoken.
-    ("S1 spoken without \"version\" (Sill 0.6.2, build 1400)", 'if let version { words += " version \\(version)" }', 'if let version { words += " \\(version)" }'),
-    ("S2 spoken without the comma (Sill version 0.6.2 build 1400)", 'if let build { words += ", build \\(build)" }', 'if let build { words += " build \\(build)" }'),
-    ("S3 spoken as shown (the parentheses read out)", 'var spoken: String {\n        var words = "Sill"\n        if let version { words += " version \\(version)" }\n        if let build { words += ", build \\(build)" }\n        return words\n    }',
+    ("S1 spoken without \"version\" (Bridge 0.6.2, build 1400)", 'if let version { words += " version \\(version)" }', 'if let version { words += " \\(version)" }'),
+    ("S2 spoken without the comma (Bridge version 0.6.2 build 1400)", 'if let build { words += ", build \\(build)" }', 'if let build { words += " build \\(build)" }'),
+    ("S3 spoken as shown (the parentheses read out)", 'var spoken: String {\n        var words = "Bridge"\n        if let version { words += " version \\(version)" }\n        if let build { words += ", build \\(build)" }\n        return words\n    }',
      'var spoken: String { text }'),
-    ("S4 spoken without the name (version 0.6.2, build 1400)", 'var words = "Sill"\n        if let version { words += " version \\(version)" }',
+    ("S4 spoken without the name (version 0.6.2, build 1400)", 'var words = "Bridge"\n        if let version { words += " version \\(version)" }',
      'var words = ""\n        if let version { words += "version \\(version)" }'),
     # A label at all.
-    ("I1 a label without either value (a lone \"Sill\")", "guard v != nil || b != nil else { return nil }", "guard true else { return nil }"),
+    ("I1 a label without either value (a lone \"Bridge\")", "guard v != nil || b != nil else { return nil }", "guard true else { return nil }"),
     ("I2 a label only with both (no label without a build)", "guard v != nil || b != nil else { return nil }", "guard v != nil && b != nil else { return nil }"),
     ("I3 the Info.plist's keys the other way round", 'self.init(version: info?["CFBundleShortVersionString"], build: info?["CFBundleVersion"])',
      'self.init(version: info?["CFBundleVersion"], build: info?["CFBundleShortVersionString"])'),
