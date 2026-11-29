@@ -62,6 +62,8 @@
                 <ProgressRing x:Name="LoadingRing" Width="16" Height="16" IsActive="False" Visibility="Collapsed" AutomationProperties.Name="Loading the paired computers" />
             </StackPanel>
             <StackPanel x:Name="List" Spacing="4" />
+            <CheckBox x:Name="StartFullScreen" Content="Start in full screen" Margin="2,4,0,0" Click="OnStartFullScreen"
+                      AutomationProperties.Name="Start the viewer in full screen" ToolTipService.ToolTip="F11 switches full screen in the viewer at any time" />
             <Border x:Name="Empty" Style="{StaticResource Card}" Padding="24" Visibility="Collapsed">
                 <StackPanel Spacing="8" HorizontalAlignment="Center">
                     <FontIcon Glyph="&#xE7F4;" FontSize="32" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -70,7 +72,7 @@
                 </StackPanel>
             </Border>
             <TextBlock Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,16,0,0"
-                       Text="In the viewer, Ctrl is ⌘ on a Mac, Alt is ⌥ and the Windows key is ⌃; on a PC, keys work as usual. Ctrl+Alt+Home gives the keyboard back to Windows." />
+                       Text="In the viewer, Ctrl is ⌘ on a Mac, Alt is ⌥ and the Windows key is ⌃; on a PC, keys work as usual. Ctrl+Alt+Home gives the keyboard back to Windows. F11 (or the window menu's Full screen) switches full screen, even while the keyboard is captured." />
         </StackPanel>
     </ScrollViewer>
 </local:SillPage>

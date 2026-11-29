@@ -25,7 +25,29 @@ public sealed partial class ComputersPage : SillPage
     public ComputersPage()
     {
         InitializeComponent();
+        StartFullScreen.IsChecked = File.Exists(FullScreenFile);
         _ = Reload();
+    }
+
+    /// "Start in full screen", remembered for every computer: this file's presence.
+    static string FullScreenFile => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Sill", "viewer", "start-fullscreen");
+
+    void OnStartFullScreen(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (StartFullScreen.IsChecked == true)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FullScreenFile)!);
+                File.WriteAllText(FullScreenFile, "1");
+            }
+            else if (File.Exists(FullScreenFile)) File.Delete(FullScreenFile);
+        }
+        catch (Exception ex)
+        {
+            Show(InfoBarSeverity.Warning, "Not saved", ex.Message);
+        }
     }
 
     protected override void Render(Status? s) { }
@@ -67,7 +89,7 @@ public sealed partial class ComputersPage : SillPage
                 ? (0, Sill.Demo.Computers(), "")
                 : (1, "", "Demo mode: nothing is paired or changed.");
         var exe = Viewer();
-        if (exe is null) return (-1, "", "sill-view.exe is not installed beside Sill.");
+        if (exe is null) return (-1, "", "sill-view.exe is not installed beside Bridge.");
         using var p = Process.Start(Start(exe, true, args));
         if (p is null) return (-1, "", "sill-view.exe did not start.");
         // Both at once, so a full stderr pipe cannot stall the child while stdout is read.
@@ -193,11 +215,13 @@ public sealed partial class ComputersPage : SillPage
             return;
         }
         var exe = Viewer();
-        if (exe is null) { Show(InfoBarSeverity.Error, "Viewer missing", "sill-view.exe is not installed beside Sill."); return; }
+        if (exe is null) { Show(InfoBarSeverity.Error, "Viewer missing", "sill-view.exe is not installed beside Bridge."); return; }
         Process? p;
         try
         {
-            p = Process.Start(Start(exe, false, "connect", id));
+            p = Process.Start(StartFullScreen.IsChecked == true
+                ? Start(exe, false, "connect", id, "--fullscreen")
+                : Start(exe, false, "connect", id));
         }
         catch (Exception ex)
         {

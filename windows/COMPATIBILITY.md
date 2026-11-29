@@ -116,7 +116,7 @@ The other direction: the PC views and controls an unmodified Sill host as a devi
 | Clipboard both ways (kind 32) | tested by protocol | `sill-view testclipboard` on the Mac; the window's path is not yet tested on the Mac |
 | App's Computers page | implemented | checked with `--demo` |
 | Cursor shapes (kind 14) | tested | the Mac's shapes applied over the picture; kind 26 (someone else moving the Mac's pointer) not drawn |
-| Full screen (F11) | implemented | loopback |
+| Full screen (F11, the window menu's "Full screen  F11", the Computers page's "Start in full screen") | implemented | loopback (2026-11-29: started full screen, the 2 s hint "Full screen. Press F11 to exit." shown and gone, the menu item back to windowed). F11 is reserved for the viewer: its keyboard hook takes it while the viewer is in front, captured or not, and never sends it to the host, so F11 alone always exits; the key itself was not pressed (no injection) |
 | Windows and apps, other displays, settings, audio, discovery | planned | Desktop only in v1 |
 
 ## 4. Compatibility rules the Windows host keeps (from upstream `docs/COMPATIBILITY.md`)

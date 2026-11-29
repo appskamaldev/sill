@@ -170,11 +170,116 @@ unsafe fn toggle_fullscreen(hwnd: HWND) {
             SWP_NOOWNERZORDER | SWP_FRAMECHANGED,
         );
         tracing::info!("Full screen: {}x{} pixels.", r.right - r.left, r.bottom - r.top);
+        show_hint(hwnd, &r);
     }
+    let on = windowed.is_some();
     drop(windowed);
+    let menu = GetSystemMenu(hwnd, false);
+    let _ = CheckMenuItem(menu, IDM_FULLSCREEN, (if on { MF_CHECKED } else { MF_UNCHECKED }).0);
     if let Some(s) = SHARED.get() {
         send(Kind::Viewport, viewport(s));
     }
+}
+
+/// The window menu's "Full screen" (title bar right-click, or Alt+Space while the keyboard is
+/// released). System-command ids are below 0xF000 and multiples of 16.
+const IDM_FULLSCREEN: u32 = 0x0010;
+/// The timer that ends the full-screen hint.
+const HINT_TIMER: usize = 7;
+/// What the hint says. F11 is the viewer's own key, captured or not (`input`), so it alone exits.
+const HINT: &str = "Full screen. Press F11 to exit.";
+/// The hint's window while it shows (0: none). Window thread.
+static HINT_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+unsafe fn add_menu_item(hwnd: HWND) {
+    let menu = GetSystemMenu(hwnd, false);
+    let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
+    let _ = AppendMenuW(menu, MF_STRING, IDM_FULLSCREEN as usize, w!("Full screen\tF11"));
+}
+
+/// A small dark label at the top of the monitor for 2 s, which never takes focus or clicks.
+unsafe fn show_hint(owner: HWND, monitor: &RECT) {
+    hide_hint();
+    let instance = GetModuleHandleW(None).unwrap_or_default();
+    let class = w!("SillViewHint");
+    let wc = WNDCLASSW {
+        lpfnWndProc: Some(hint_proc),
+        hInstance: instance.into(),
+        lpszClassName: class,
+        hbrBackground: windows::Win32::Graphics::Gdi::CreateSolidBrush(windows::Win32::Foundation::COLORREF(
+            0x0020_2020,
+        )),
+        ..Default::default()
+    };
+    RegisterClassW(&wc);
+    let k = GetDpiForWindow(owner).max(96) as i32;
+    let (w, h) = (360 * k / 96, 44 * k / 96);
+    let x = monitor.left + (monitor.right - monitor.left - w) / 2;
+    let y = monitor.top + 32 * k / 96;
+    let Ok(hint) = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED,
+        class,
+        &HSTRING::from(HINT),
+        WS_POPUP,
+        x,
+        y,
+        w,
+        h,
+        Some(owner),
+        None,
+        Some(instance.into()),
+        None,
+    ) else {
+        return;
+    };
+    let _ = SetLayeredWindowAttributes(hint, windows::Win32::Foundation::COLORREF(0), 230, LWA_ALPHA);
+    let _ = ShowWindow(hint, SW_SHOWNOACTIVATE);
+    HINT_HWND.store(hint.0 as isize, Ordering::Relaxed);
+    SetTimer(Some(owner), HINT_TIMER, 2000, None);
+}
+
+unsafe fn hide_hint() {
+    let h = HINT_HWND.swap(0, Ordering::Relaxed);
+    if h != 0 {
+        let _ = DestroyWindow(HWND(h as *mut _));
+    }
+}
+
+unsafe extern "system" fn hint_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    use windows::Win32::Graphics::Gdi::*;
+    if msg == WM_PAINT {
+        let mut ps = PAINTSTRUCT::default();
+        let dc = BeginPaint(hwnd, &mut ps);
+        let k = GetDpiForWindow(hwnd).max(96) as i32;
+        let font = CreateFontW(
+            -15 * k / 96,
+            0,
+            0,
+            0,
+            FW_NORMAL.0 as i32,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY,
+            0,
+            w!("Segoe UI"),
+        );
+        let old = SelectObject(dc, font.into());
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, windows::Win32::Foundation::COLORREF(0x00FF_FFFF));
+        let mut r = RECT::default();
+        let _ = GetClientRect(hwnd, &mut r);
+        let mut text: Vec<u16> = HINT.encode_utf16().collect();
+        DrawTextW(dc, &mut text, &mut r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        SelectObject(dc, old);
+        let _ = DeleteObject(font.into());
+        let _ = EndPaint(hwnd, &ps);
+        return LRESULT(0);
+    }
+    DefWindowProcW(hwnd, msg, wp, lp)
 }
 
 /// The window thread makes the cursor (WIC and the HCURSOR live there).
@@ -225,6 +330,15 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         }
         WM_FULLSCREEN => {
             toggle_fullscreen(hwnd);
+            LRESULT(0)
+        }
+        WM_SYSCOMMAND if (wp.0 as u32 & 0xFFF0) == IDM_FULLSCREEN => {
+            toggle_fullscreen(hwnd);
+            LRESULT(0)
+        }
+        WM_TIMER if wp.0 == HINT_TIMER => {
+            let _ = KillTimer(Some(hwnd), HINT_TIMER);
+            hide_hint();
             LRESULT(0)
         }
         WM_ACTIVATE => {
@@ -312,7 +426,14 @@ enum End {
 
 /// Opens the window, connects to `mac` at `host:port`, and runs until the window closes or the
 /// session ends for good.
-pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, device: String) -> Result<(), String> {
+pub fn run(
+    store: sill_store::Store,
+    mac: PairedMac,
+    host: String,
+    port: u16,
+    device: String,
+    fullscreen: bool,
+) -> Result<(), String> {
     if let Err(e) = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) } {
         tracing::warn!("Per-monitor DPI awareness: {e}");
     }
@@ -343,7 +464,8 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
     crate::input::install(hwnd, send);
     crate::clipboard::install(hwnd);
     let hwnd_raw = hwnd.0 as isize;
-    if std::env::var_os("SILL_VIEW_FULLSCREEN").is_some_and(|v| v == "1") {
+    unsafe { add_menu_item(hwnd) };
+    if fullscreen || std::env::var_os("SILL_VIEW_FULLSCREEN").is_some_and(|v| v == "1") {
         unsafe { toggle_fullscreen(hwnd) };
     }
     // The title as the keyboard's capture starts.

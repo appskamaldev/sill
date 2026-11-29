@@ -24,7 +24,9 @@ const USAGE: &str = "usage: sill-view <command>
   pairlink URL [ADDRESS]   pair by a sill://pair link (its QR code), at the link's addresses or ADDRESS
   list [--json]            the paired computers
   forget NAME              forget a paired computer (its name, Mac ID or the start of its key)
-  connect NAME [ADDRESS]   open a window on that computer's Desktop
+  connect NAME [ADDRESS] [--fullscreen]
+                           open a window on that computer's Desktop (in full screen with
+                           --fullscreen; F11, or the window menu's Full screen, toggles it)
   testinput NAME [ADDRESS] a scripted input test sent over the session (no window, no input on this
                            PC): a pointer circle, a click at the centre, typing \"Hello from
                            Windows\", Command+A, Right arrow, three scrolls down and up
@@ -66,6 +68,8 @@ fn main() {
         dir = Some(PathBuf::from(args.remove(i + 1)));
         args.remove(i);
     }
+    let fullscreen = args.iter().any(|a| a == "--fullscreen");
+    args.retain(|a| a != "--fullscreen");
     let store = macs::open_store(dir).unwrap_or_else(|e| fail(&format!("the viewer's store: {e}")));
     let rt = tokio::runtime::Runtime::new().unwrap_or_else(|e| fail(&e.to_string()));
     match args.first().map(String::as_str) {
@@ -121,7 +125,7 @@ fn main() {
                 args.get(2).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
             let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
             drop(rt);
-            if let Err(e) = window::run(store, mac, host, port, device_name()) {
+            if let Err(e) = window::run(store, mac, host, port, device_name(), fullscreen) {
                 fail(&e);
             }
         }
