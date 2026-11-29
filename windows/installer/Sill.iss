@@ -88,15 +88,26 @@ begin
     and (Code = 0);
 end;
 
-procedure StopSill;
+{ Ends Image's processes, giving taskkill at most 10 s. Setup runs unelevated (lowest), so only this
+  user's processes can be ended: no USERNAME filter, whose owner lookup hung taskkill on Kamal's
+  laptop and left Setup on "Preparing to Install" (2026-11-29). }
+procedure EndProcesses(Image: String);
 var
   Code: Integer;
 begin
-  { This user's host and app only (the files are about to change or go). }
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM sill-host.exe /FI "USERNAME eq ' + GetUserNameString + '"',
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$p = Start-Process -FilePath ''' +
+    ExpandConstant('{sys}\taskkill.exe') + ''' -ArgumentList ''/F /T /IM ' + Image +
+    ''' -WindowStyle Hidden -PassThru; if (-not $p.WaitForExit(10000)) { $p.Kill() }"',
     '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Sill.exe /FI "USERNAME eq ' + GetUserNameString + '"',
-    '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+procedure StopSill;
+begin
+  { This user's host, app and viewer (the files are about to change or go). }
+  EndProcesses('sill-host.exe');
+  EndProcesses('Sill.exe');
+  EndProcesses('sill-view.exe');
   Sleep(500);
 end;
 
