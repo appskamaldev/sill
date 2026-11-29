@@ -30,7 +30,7 @@ struct AboutView: View {
                         .textSelection(.enabled)
                 }
             }
-            .navigationTitle("About Bridge")
+            .navigationTitle("About Bridge Remote")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

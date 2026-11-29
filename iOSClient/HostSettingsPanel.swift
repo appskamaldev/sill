@@ -688,7 +688,7 @@ struct HostSettingsPanel: View {
     /// FORK EXTENSION: About Bridge, Sill's attribution and licence (AboutView), under the version line.
     private var aboutLink: some View {
         Button { showAbout = true } label: {
-            Text("About Bridge and Licences").font(.footnote).foregroundStyle(Palette.accent)
+            Text("About Bridge Remote and Licences").font(.footnote).foregroundStyle(Palette.accent)
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity, alignment: .leading)
