@@ -150,6 +150,7 @@ final class AppModel {
                                               homePairing: true, testHooks: !Self.bundled,
                                               hostVersion: SillVersion(Self.version) != nil ? Self.version : nil)
                 c.keepRunningOnListenerFailure()
+                c.files.pickFiles = { done in FilePicker.present(done) }   // FORK EXTENSION: Get File from Mac…
                 coordinator = c
                 // One path from the controls to the host, synchronous: the host's target equals
                 // settings.config at every main-actor turn, so a device's change and a menu click

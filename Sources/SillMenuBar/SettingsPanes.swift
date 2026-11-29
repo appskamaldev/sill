@@ -162,6 +162,12 @@ private struct GeneralPane: View {
             ClipboardSection(shareClipboard: $settings.config.shareClipboard,
                              access: previewClipboardAccess ?? model.permissions.clipboardAccess,
                              allow: { model.permissions.allowClipboard() })
+            // FORK EXTENSION (docs/file-transfer-plan.md): file transfer both ways, at once, no restart.
+            Section {
+                Toggle("Allow file transfer", isOn: $settings.config.allowFileTransfer)
+            } footer: {
+                Footnote("Devices can send files to Downloads › Sill on this Mac, and ask for files you choose here. Received files are marked as downloaded, so macOS checks them before they open.")
+            }
             if let preview = previewUpdates {
                 UpdatesSection(pane: preview, automatic: .constant(true))
             } else {

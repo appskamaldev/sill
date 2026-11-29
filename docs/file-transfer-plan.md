@@ -66,3 +66,28 @@ peer that didn't say it takes it.
   chunk gap, an unknown state, an over-cap chunk.
 - Compatibility: an old hello or list with no `files` gets no file kinds; the old shapes decode.
 - Golden vectors so the Windows Rust side matches the Swift shapes exactly.
+
+## As built on the Apple side (2026-11-29)
+- Wire and rules: `Sources/StreamProtocol/FileTransfer.swift` (FileOffer, FileStatus, FilePick, FileChunk,
+  FileName, IncomingFile, OutgoingFile, FileOfferAnswer, the words). Checked by `Tests/checks/file-transfer`
+  (with mutants) and `Tests/checks/compatibility`.
+- Golden vectors for the Windows host: `docs/file-transfer-vectors.json`, written by
+  `Scripts/file-transfer-vectors/run.sh`.
+- Two clarifications (sent to the main session): ids are per sender, so a device numbers its sends from 1
+  and a host from 0x8000_0001; a receiver that gets `cancel` first looks for an incoming file of that id,
+  then an outgoing one. An empty file is accepted and then `done` at once, with no chunks.
+- Names: after the last "/" or "\", SafeText.label, each of `: * ? " < > |` becomes "_", leading and
+  trailing dots and spaces trimmed, "file" when empty, at most 255 bytes cut by characters with an
+  extension of up to 16 bytes kept; a taken name becomes "stem (2).ext", "stem (3).ext"… Windows may
+  also deal with its reserved device names (CON, NUL…) itself.
+- Mac host: `Sources/SillHost/HostFileTransfer.swift` (its own queue; chunks out through
+  `StreamServer.sendFileChunk`, one in flight, only while no frame of that device is in flight, never
+  counted against a remote link's pacing); Sill.app's open dialog: `Sources/SillMenuBar/FilePicker.swift`;
+  Settings › General › "Allow file transfer" (`HostConfig.allowFileTransfer`, defaults key
+  `allowFileTransfer`). Refused while the Mac is locked; the locked list drops `files`.
+- Test hooks (synthetic hosts only): `SILL_TEST_FILES_DIR` (where files land; a temporary folder
+  otherwise, never Downloads), `SILL_TEST_FILE_PICK` (colon-separated paths a pick sends, no dialog).
+  Test device: `Scripts/sillfiles.py PORT send FILE | get DIR | offer NAME SIZE | gap`.
+- Loopback result: 5 MiB each way, SHA-256 equal; a second send became "up (2).bin"; a hostile name
+  "../../evil/.hidden:x" was written as "hidden_x"; over 2 GiB refused; a gap refused and its .part deleted;
+  com.apple.quarantine set.
