@@ -761,15 +761,15 @@ enum MockCatalog {
             client.macs = [home("Mac mini", .wifi, saved: true, homeTLS: true), studio]
             client.status = DiscoveryPolicy.reconnectLine(mac: "Mac mini", failed: DiscoveryPolicy.reconnectQuietAfter, direct: false)
         case .gallery, .galleryconnecting, .gallerybanner:
-            let pro = home("Kamal\u{2019}s MacBook Pro", .wifi, saved: true, homeTLS: true)
-            client.macs = [pro, remote("KAMALELTAYEB", "A3C5HR4RBV67YR21"), home("Office Mac mini", .wifi),
+            let pro = home("Studio Mac", .wifi, saved: true, homeTLS: true)
+            client.macs = [pro, remote("Office PC", "A3C5HR4RBV67YR21"), home("Office Mac mini", .wifi),
                            home("Studio", .wired, saved: true, revoked: true, homeTLS: true)]
             client.macPreviews = [pro.macID ?? "": thumbnail(seed: 0, size: CGSize(width: 320, height: 200)),
                                   "A3C5HR4RBV67YR21": thumbnail(seed: 2, size: CGSize(width: 320, height: 200))]
-            if c == .galleryconnecting { client.status = "Connecting to KAMALELTAYEB remotely\u{2026}" }
+            if c == .galleryconnecting { client.status = "Connecting to Office PC remotely\u{2026}" }
             if c == .gallerybanner {
-                client.status = GoodbyePolicy.outcome(Goodbye(reason: Goodbye.removed), mac: "KAMALELTAYEB", device: device, saved: true).text
-                client.banner = HomeGallery.goodbyeBanner(reason: Goodbye.removed, mac: "KAMALELTAYEB", device: device, source: client.status)
+                client.status = GoodbyePolicy.outcome(Goodbye(reason: Goodbye.removed), mac: "Office PC", device: device, saved: true).text
+                client.banner = HomeGallery.goodbyeBanner(reason: Goodbye.removed, mac: "Office PC", device: device, source: client.status)
             }
         case .tiles:
             // The Mac mini twice, as on Noah's iPad (2026-10-27): its Wired row, taken for it by its Bonjour

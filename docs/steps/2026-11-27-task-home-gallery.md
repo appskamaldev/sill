@@ -14,7 +14,7 @@ approved the design that day). Our fork only (Sill Dev), not for upstream.** Cli
   paired), Update Sill, Not available (a computer away whose tap's dial ended with no session and no banner;
   "Not answering. Tap to try again." for the latest; its picture desaturated). The card under the finger gives
   at once (`CardPress`) and shows Connecting… before the dial's own line. Which card dials is read from the
-  status line (`HomeGallery.dialed`). VoiceOver: one element per card, "KAMALELTAYEB, computer, Away,
+  status line (`HomeGallery.dialed`). VoiceOver: one element per card, "Office PC, computer, Away,
   Connecting", a hint per state, Cancel as an action. The kind is "computer": every host is a "Mac" to the app.
 - **Banners** (`StreamClient.banner`, `HomeGallery.Banner`): raised where the status line gets the same words:
   a goodbye's removed, remoteOff and update (StreamClient+Remote), a remote dial's revoked, wrongMac, remoteOff

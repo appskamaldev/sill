@@ -2,22 +2,22 @@
 
 TEST ONLY, a fork extension (appskamaldev/sill, not upstream). Runs Sill Dev (Debug) on the
 simulator **Sill-Duo** (iPhone Duo, iOS 27.1) against a host with no hands: the Windows host on
-Kamal's laptop, or a synthetic host on this Mac. Debug-only code; Release builds are unchanged.
+a test PC, or a synthetic host on this Mac. Debug-only code; Release builds are unchanged.
 
 ## Commands
 
 ```
-nc -z -G 3 100.90.47.26 7455                            # is the Windows host up? (LAN: 192.168.100.67)
-Tests/windowsrig/run.sh pair 100.90.47.26 123456789012  # pair by the host's 12-digit code, save it, connect
-Tests/windowsrig/run.sh connect                         # connect to the saved computer at 100.90.47.26
-Tests/windowsrig/run.sh connect KAMAL-LAPTOP            # ... or by its saved name, or another address
+nc -z -G 3 "$RIG_PC" 7455                              # is the Windows host up? (RIG_PC: its address)
+Tests/windowsrig/run.sh pair "$RIG_PC" 123456789012  # pair by the host's 12-digit code, save it, connect
+Tests/windowsrig/run.sh connect                         # connect to the saved computer at $RIG_PC
+Tests/windowsrig/run.sh connect OFFICE-PC            # ... or by its saved name, or another address
 Tests/windowsrig/run.sh input                           # connect, then send the Windows input sequence
 Tests/windowsrig/run.sh shot                            # launch plainly, one screenshot
 Tests/windowsrig/run.sh window Notepad                  # connect, pick the first window whose title or app has "notepad"
 Tests/windowsrig/run.sh window Notepad 1.25             # ... with Aa at 1.25×: the host fits the real window to it
 RIG_INPUT=1 Tests/windowsrig/run.sh window Notepad      # ... and send the input sequence (it types into what streams)
 Tests/windowsrig/run.sh cmd Notepad minimize            # send minimize|close|fullScreen for that window (kind 15)
-RIG_HOST=KAMAL-LAPTOP Tests/windowsrig/run.sh window …  # window and cmd: another saved computer
+RIG_HOST=OFFICE-PC Tests/windowsrig/run.sh window …  # window and cmd: another saved computer
 RIG_NO_BUILD=1 Tests/windowsrig/run.sh connect          # skip the build (reuse the last one)
 ```
 

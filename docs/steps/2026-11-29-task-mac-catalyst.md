@@ -8,7 +8,7 @@
   Downloads, and keychain-access-groups `$(AppIdentifierPrefix)com.appskamaldev.sill`. The sandbox is what carries the
   pairings over: a sandboxed Catalyst app with the Designed-for-iPad app's bundle ID gets its container (the UUID
   one), so `Sill.savedMacs` and the rig log are where they were; the access group gives it the same Keychain items.
-  Verified: build 21 reconnected to the Windows host (KAMALELTAYEB over Tailscale) and streamed with no new pairing.
+  Verified: build 21 reconnected to the Windows host (the test PC over Tailscale) and streamed with no new pairing.
   The device key is "when unlocked": while the Mac's screen is locked, a dial says "This Mac has no key…" (seen
   2026-11-29 10:29 UTC); unlocking fixes it.
 - Gated on `isMacCatalystApp` (true for an iPad app on a Mac too; `isiOSAppOnMac` is false under Catalyst) and

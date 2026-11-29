@@ -1,9 +1,9 @@
 #!/bin/bash
 # windowsrig (TEST ONLY, a fork extension; README.md): Sill Dev on the "Sill-Duo" simulator against a host
-# (the Windows host on Kamal's laptop, or a synthetic host on this Mac), with no hands.
+# (the Windows host on a test PC, or a synthetic host on this Mac), with no hands.
 #
 #   Tests/windowsrig/run.sh pair HOST[:PORT] CODE   pair by the 12-digit code as Add a Mac… does, then connect
-#   Tests/windowsrig/run.sh connect [NAME|ADDRESS]  connect to a saved computer (default 100.90.47.26)
+#   Tests/windowsrig/run.sh connect [NAME|ADDRESS]  connect to a saved computer (default $RIG_PC)
 #   Tests/windowsrig/run.sh input [NAME|ADDRESS]    connect, then send the Windows input sequence
 #   Tests/windowsrig/run.sh shot                    launch plainly, one screenshot
 #   Tests/windowsrig/run.sh window TEXT [SCALE]     connect, pick the window whose title or app has TEXT, Aa at SCALE
@@ -11,7 +11,7 @@
 #
 # Environment: RIG_NO_BUILD=1 (reuse the last build), RIG_WAIT=<s> (how long to wait for the result;
 # default 60, input 90), RIG_KEEP_BOOTED=1 (leave Sill-Duo booted: only for a run straight after),
-# RIG_HOST=<name|address> (window and cmd: the saved computer, default 100.90.47.26), RIG_INPUT=1 (window:
+# RIG_HOST=<name|address> (window and cmd: the saved computer, default $RIG_PC), RIG_PC=<address> (the Windows host), RIG_INPUT=1 (window:
 # also send the Windows input sequence, which types into whatever streams), RIG_ARGS='<-SillX v …>' (more
 # launch arguments, split on spaces, after the mode's: e.g. RIG_ARGS='-SillSettings 1' for the Settings panel).
 # Results: .build/windowsrig/results/<time>-<mode>/ (rig.log, console.out.log, console.err.log, *.png, summary.txt).
@@ -28,6 +28,8 @@ derived="$work/DerivedData"
 logname="sill-rig.log"
 
 usage() { sed -n '5,10p' "$0" | sed 's/^# //' >&2; exit 2; }
+# The computer: the one named, else RIG_PC (the Windows host's address, kept out of the repository).
+pc() { local t="${1:-${RIG_PC:-}}"; [ -n "$t" ] || { echo "windowsrig: name a computer or set RIG_PC" >&2; exit 2; }; echo "$t"; }
 mode="${1:-}"; [ -n "$mode" ] || usage; shift
 args=()
 wait_s="${RIG_WAIT:-60}"
@@ -36,20 +38,20 @@ case "$mode" in
         [ $# -eq 2 ] || usage
         [[ "$2" =~ ^[0-9]{12}$ ]] || { echo "windowsrig: the code is 12 digits" >&2; exit 2; }
         args=(-SillPairAddress "$1" -SillPairCode "$2") ;;
-    connect) args=(-SillAutoConnect "${1:-100.90.47.26}") ;;
+    connect) args=(-SillAutoConnect "$(pc "${1:-}")") ;;
     input)
-        args=(-SillAutoConnect "${1:-100.90.47.26}" -SillInputScript windows -SillAllowRemoteInputTest 1)
+        args=(-SillAutoConnect "$(pc "${1:-}")" -SillInputScript windows -SillAllowRemoteInputTest 1)
         wait_s="${RIG_WAIT:-90}" ;;
     shot) args=(-SillRigLog 1); wait_s="${RIG_WAIT:-8}" ;;
     window)
         [ $# -ge 1 ] && [ $# -le 2 ] || usage
-        args=(-SillAutoConnect "${RIG_HOST:-100.90.47.26}" -SillPickWindow "$1")
+        args=(-SillAutoConnect "$(pc "${RIG_HOST:-}")" -SillPickWindow "$1")
         [ $# -eq 2 ] && args+=(-SillTextScale "$2")
         if [ -n "${RIG_INPUT:-}" ]; then args+=(-SillInputScript windows -SillAllowRemoteInputTest 1); wait_s="${RIG_WAIT:-90}"; fi ;;
     cmd)
         [ $# -eq 2 ] || usage
         case "$2" in minimize|close|fullScreen) ;; *) echo "windowsrig: the action is minimize, close or fullScreen" >&2; exit 2 ;; esac
-        args=(-SillAutoConnect "${RIG_HOST:-100.90.47.26}" -SillCommandWindow "$1" -SillCommandAction "$2") ;;
+        args=(-SillAutoConnect "$(pc "${RIG_HOST:-}")" -SillCommandWindow "$1" -SillCommandAction "$2") ;;
     *) usage ;;
 esac
 # shellcheck disable=SC2206

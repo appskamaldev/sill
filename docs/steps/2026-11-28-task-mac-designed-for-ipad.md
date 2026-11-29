@@ -17,6 +17,6 @@ Apple-silicon Mac as "Mac (Designed for iPad)". Client only, no wire change.
   `~/Library/Containers/<uuid>/Data/Documents/sill-rig.log`. Views are scaled about 0.77 on the Mac, so the
   viewport is in larger points than the window.
 - **Verified.** `Tests/checks/run-all.sh full-screen hardware-keyboard` passed, mutants 90/90 and 39/39. Built for
-  `platform=macOS,variant=Designed for iPad`. Paired by code with the Windows host on Kamal's laptop over
+  `platform=macOS,variant=Designed for iPad`. Paired by code with the Windows host on a test PC over
   Tailscale, connected (hostPlatform windows), the PC's desktop streamed in the Mac window (screencapture -l).
   Not tested: input to the PC (clicks, keys, scrolling), iPhone and iPad (the gate is false there).

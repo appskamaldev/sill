@@ -59,7 +59,7 @@ check(G.connects(.here(.wifi)) && G.connects(.away) && !G.connects(.removed) && 
 
 // MARK: - VoiceOver
 
-check(G.label(name: "KAMALELTAYEB", state: .away, connecting: true) == "KAMALELTAYEB, computer, Away, Connecting", "the spec's label")
+check(G.label(name: "Office PC", state: .away, connecting: true) == "Office PC, computer, Away, Connecting", "the spec's label")
 check(G.label(name: "Mac mini", state: .here(.wifi), connecting: false) == "Mac mini, computer, Wi\u{2011}Fi", "a Here card's label")
 check(G.label(name: "Mac mini", state: .offline(justFailed: true), connecting: false) == "Mac mini, computer, Not available", "an offline card's label is short")
 for s in all { check(!G.hint(state: s, connecting: false, device: "iPhone").isEmpty, "\(s): a hint says what a tap does") }
@@ -111,11 +111,11 @@ for failure in ["revoked", "wrongMac", "remoteOff", "localNetwork"] {
 for failure in ["busy", "refused", "vpnOff", "nameNotFound", "notSill", "noAnswer"] {
     check(G.dialBanner(failure: failure, mac: "M", device: device, source: "s") == nil, "dial failure \(failure): no banner")
 }
-let removed = G.goodbyeBanner(reason: "removed", mac: "KAMALELTAYEB", device: device, source: "KAMALELTAYEB removed this iPhone. To use it again, pair it again.")!
-check(removed.title == "KAMALELTAYEB removed this iPhone", "removed: the mockup's title: \(removed.title)")
+let removed = G.goodbyeBanner(reason: "removed", mac: "Office PC", device: device, source: "Office PC removed this iPhone. To use it again, pair it again.")!
+check(removed.title == "Office PC removed this iPhone", "removed: the mockup's title: \(removed.title)")
 check(removed.line == "Pair again to use it." && removed.actionTitle == "Pair Again", "removed: its line and Pair Again")
-check(removed.source == "KAMALELTAYEB removed this iPhone. To use it again, pair it again.", "the status line it stands for")
-check(removed.announcement == "KAMALELTAYEB removed this iPhone. Pair again to use it.", "what VoiceOver says")
+check(removed.source == "Office PC removed this iPhone. To use it again, pair it again.", "the status line it stands for")
+check(removed.announcement == "Office PC removed this iPhone. Pair again to use it.", "what VoiceOver says")
 let update = G.goodbyeBanner(reason: "update", mac: "Mac mini", device: device, source: "s", storeAvailable: true, message: "Update Bridge on your iPhone to keep using Mac mini.")!
 check(update.action == .update && update.actionTitle == "Update", "update with the App Store: Update")
 check(update.line == "Update Bridge on your iPhone to keep using Mac mini.", "update: the computer's own words")

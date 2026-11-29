@@ -102,7 +102,7 @@ enum HomeGallery {
         return false
     }
 
-    /// VoiceOver's one element per card: "KAMALELTAYEB, computer, Away, Connecting". The kind is
+    /// VoiceOver's one element per card: "Office PC, computer, Away, Connecting". The kind is
     /// "computer" until a host says which it is (every host is a "Mac" to this build).
     static func label(name: String, state: State, connecting: Bool) -> String {
         var parts = [name, "computer"]

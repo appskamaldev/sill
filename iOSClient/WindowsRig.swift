@@ -60,7 +60,7 @@ enum WindowsRig {
         return saved.first { $0.hosts.contains { $0.lowercased() == host } }?.id
     }
 
-    /// "100.90.47.26:7455" → "100.90.47.26", "[fd7a::1]:7455" → "fd7a::1", "fd7a::1" as it is.
+    /// "100.101.102.104:7455" → "100.101.102.104", "[fd7a::1]:7455" → "fd7a::1", "fd7a::1" as it is.
     static func bareHost(_ text: String) -> String {
         var s = text.lowercased()
         if s.hasPrefix("["), let close = s.firstIndex(of: "]") { return String(s[s.index(after: s.startIndex)..<close]) }

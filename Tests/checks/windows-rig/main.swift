@@ -10,13 +10,13 @@ func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
 // MARK: -SillAutoConnect's target
 
 let saved: [(id: String, name: String, hosts: [String])] = [
-    (id: "pc1", name: "KAMAL-LAPTOP", hosts: ["100.90.47.26", "192.168.100.67"]),
+    (id: "pc1", name: "OFFICE-PC", hosts: ["100.101.102.104", "192.168.1.67"]),
     (id: "mac1", name: "Mac mini", hosts: ["fd7a:115c::1", "mac-mini.tail.ts.net"]),
 ]
-check(WindowsRig.autoConnectTarget("kamal-laptop", saved: saved) == "pc1", "a name, any case")
+check(WindowsRig.autoConnectTarget("office-pc", saved: saved) == "pc1", "a name, any case")
 check(WindowsRig.autoConnectTarget("Mac mini", saved: saved) == "mac1", "a name with a space")
-check(WindowsRig.autoConnectTarget("100.90.47.26", saved: saved) == "pc1", "an address")
-check(WindowsRig.autoConnectTarget("192.168.100.67:7455", saved: saved) == "pc1", "an address with a port")
+check(WindowsRig.autoConnectTarget("100.101.102.104", saved: saved) == "pc1", "an address")
+check(WindowsRig.autoConnectTarget("192.168.1.67:7455", saved: saved) == "pc1", "an address with a port")
 check(WindowsRig.autoConnectTarget("[fd7a:115c::1]:7455", saved: saved) == "mac1", "bracketed IPv6 with a port")
 check(WindowsRig.autoConnectTarget("FD7A:115C::1", saved: saved) == "mac1", "bare IPv6, any case")
 check(WindowsRig.autoConnectTarget("Mac-Mini.Tail.ts.net", saved: saved) == "mac1", "a host name, any case")
