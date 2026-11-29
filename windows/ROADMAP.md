@@ -17,6 +17,8 @@ left out is below; COMPATIBILITY.md's matrix has it feature by feature, TESTING.
 | 4 Advanced | clipboard both ways, gestures, Opus audio (Sill Dev): tested on the Duo and iPad Pro (2026-11-28); multiple displays (kind 47) built, waiting for a second monitor |
 | 5 Optimisation and distribution | oneVPL encoder, 60 fps at 1920×1200 (ADR-9; colour checked on the rig); capture helper process (ADR-10); per-user installer (unsigned); security review (SECURITY.md, one fix). oneVPL tested on the Duo at 60 fps; the installer's UAC path and uninstall tested (the uninstaller's firewall removal fixed after); waiting: the Public-network path (needs administrator rights to stage) |
 
+**Shown as "Bridge" (Kamal, 2026-11-29):** display only (app, tray, Setup, Downloads\Bridge); exe, folder, data, Run-value, firewall-rule, protocol and crate names keep "Sill", Setup's AppId is unchanged (upgrades in place), and About credits Sill.
+
 ### Waiting for Kamal's hardware
 Multiple displays (kind 47), the R1 "Not paired" re-run, and a reinstall that checks the
 uninstaller's firewall fix and that devices reconnect without pairing again. Tested on the Duo and the iPad Pro on 2026-11-28 ("flawlessly"):

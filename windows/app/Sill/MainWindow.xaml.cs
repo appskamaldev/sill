@@ -47,7 +47,7 @@ public sealed partial class MainWindow : Window
         NoHost.Visibility = s.Reached && s.Current is null ? Visibility.Visible : Visibility.Collapsed;
         if (!HostClient.HostInstalled)
         {
-            NoHostText.Text = "The Sill host (sill-host.exe) is not beside this app. Reinstall Sill.";
+            NoHostText.Text = "The Bridge host (sill-host.exe) is not beside this app. Reinstall Bridge.";
             StartButton.Visibility = Visibility.Collapsed;
         }
     }

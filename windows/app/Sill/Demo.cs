@@ -30,11 +30,11 @@ static class Demo
             Version = "0.1.0",
             Now = now,
             Source = "desktop",
-            Sessions = new() { new Session { Name = "iPad Pro", Key = "demo-ipad-key-0001", Peer = "192.168.1.40", Door = "home", App = "Sill 0.6.3", Since = now - 1260 } },
+            Sessions = new() { new Session { Name = "iPad Pro", Key = "demo-ipad-key-0001", Peer = "192.168.1.40", Door = "home", App = "Bridge 0.6.3", Since = now - 1260 } },
             Devices = new()
             {
-                new Device { Key = "demo-ipad-key-0001", Name = "iPad Pro", Model = "iPad16,5", App = "Sill 0.6.3", PairedAt = now - 86400 * 3, Method = "code", Connected = true },
-                new Device { Key = "demo-iphone-key-02", Name = "iPhone", Model = "iPhone17,1", App = "Sill 0.6.3", PairedAt = now - 86400 * 9, Method = "qr", Connected = false },
+                new Device { Key = "demo-ipad-key-0001", Name = "iPad Pro", Model = "iPad16,5", App = "Bridge 0.6.3", PairedAt = now - 86400 * 3, Method = "code", Connected = true },
+                new Device { Key = "demo-iphone-key-02", Name = "iPhone", Model = "iPhone17,1", App = "Bridge 0.6.3", PairedAt = now - 86400 * 9, Method = "qr", Connected = false },
             },
             Addresses = new() { new Address { Ip = "100.100.10.20", Kind = "tailscale" }, new Address { Ip = "192.168.1.20", Kind = "lan" } },
             RemotePort = 7455,

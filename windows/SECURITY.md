@@ -41,7 +41,7 @@ reason to drop one.
   clipboard does not take a device's text to the person's other PCs.
 - File transfer (fork extension, kinds 200–203, PROTOCOL.md §13): only for paired, pinned
   sessions whose hello asks, and only while "Allow file transfer" is on (the Network page; off
-  stops a transfer under way). A device's file lands in `Downloads\Sill` under a cleaned name
+  stops a transfer under way). A device's file lands in `Downloads\Bridge` under a cleaned name
   (no path, no stream, no device name, ≤ 255 bytes), never replacing a file, through a `.part` file
   deleted on cancel, error or disconnect, with the mark of the web (zone 3) so SmartScreen and
   Office treat it as downloaded; it is never opened, and only its name and size are logged. At

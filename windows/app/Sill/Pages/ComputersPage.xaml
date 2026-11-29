@@ -25,7 +25,7 @@
         <StackPanel MaxWidth="1000" Padding="40,28,40,40" Spacing="4">
             <TextBlock Text="Computers" Style="{StaticResource PageTitle}" />
             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
-                       Text="Macs and PCs this PC can see and control. On the other computer, open Sill's pairing window; then type its address and code here, or paste its pairing link." />
+                       Text="Macs and PCs this PC can see and control. On the other computer, open Bridge's pairing window; then type its address and code here, or paste its pairing link." />
 
             <Border Style="{StaticResource Card}" Padding="20">
                 <StackPanel Spacing="12">
@@ -66,7 +66,7 @@
                 <StackPanel Spacing="8" HorizontalAlignment="Center">
                     <FontIcon Glyph="&#xE7F4;" FontSize="32" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock Text="No computers yet" Style="{StaticResource BodyStrongTextBlockStyle}" HorizontalAlignment="Center" />
-                    <TextBlock Text="Pair a Mac or a PC running Sill to see and control it from here." Style="{StaticResource Secondary}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+                    <TextBlock Text="Pair a Mac or a PC running Bridge to see and control it from here." Style="{StaticResource Secondary}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
                 </StackPanel>
             </Border>
             <TextBlock Style="{StaticResource Secondary}" TextWrapping="Wrap" Margin="0,16,0,0"

@@ -150,7 +150,7 @@ public sealed partial class ComputersPage : SillPage
             var digits = new string(code.Where(char.IsDigit).ToArray());
             if (address.Length == 0 || digits.Length != 12)
             {
-                Show(InfoBarSeverity.Warning, "Address and code needed", "Type the other computer's address and the 12-digit code its Sill shows, or paste its pairing link.");
+                Show(InfoBarSeverity.Warning, "Address and code needed", "Type the other computer's address and the 12-digit code its Bridge shows, or paste its pairing link.");
                 return;
             }
             args = new[] { "pair", address, digits };

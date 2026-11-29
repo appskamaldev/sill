@@ -1,6 +1,6 @@
 //! FORK EXTENSION, not upstream: file transfer (kinds 200–203, PROTOCOL.md §13), the host's side.
 //!
-//! Receiving: a device's file is written to `Downloads\Sill\<name>` through a `.part` file, renamed
+//! Receiving: a device's file is written to `Downloads\Bridge\<name>` through a `.part` file, renamed
 //! when the last byte is in and deleted on cancel, error or disconnect; a name already there gets
 //! " (2)", " (3)"… and is never overwritten; the file carries the mark of the web (zone 3,
 //! Internet), so Windows treats it as downloaded. It is never opened. Only its name and size are

@@ -71,7 +71,7 @@ unsafe fn dialog(display: Option<String>) -> windows::core::Result<Vec<PathBuf>>
     let owner = CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
         w!("STATIC"),
-        w!("Sill"),
+        w!("Bridge"),
         WS_POPUP,
         x,
         y,

@@ -1,4 +1,4 @@
-//! The local control protocol the Sill app (tray flyout and window) speaks to the host over a
+//! The local control protocol the Bridge app (tray flyout and window) speaks to the host over a
 //! per-user named pipe: one JSON object per line each way, a request then its reply. Every request
 //! is untrusted input: unknown commands, wrong types and out-of-range values are refused with an
 //! error, never acted on. Pairing codes go out only in a `status` while a window is open, and are
@@ -141,21 +141,21 @@ impl Control {
             "status" => self.status(),
             "pair" => match self.host.open_pairing() {
                 Ok(_) => {
-                    tracing::info!("Pairing window opened from the Sill app.");
+                    tracing::info!("Pairing window opened from the Bridge app.");
                     self.status()
                 }
                 Err(e) => err(e.to_string()),
             },
             "cancelPairing" => {
                 self.host.close_pairing();
-                tracing::info!("Pairing window closed from the Sill app.");
+                tracing::info!("Pairing window closed from the Bridge app.");
                 json!({"ok": true})
             }
             "unpair" => match key() {
                 Some(k) => match self.host.unpair(k) {
                     Ok(gone) if !gone.is_empty() => {
                         tracing::info!(
-                            "Unpaired {} from the Sill app.",
+                            "Unpaired {} from the Bridge app.",
                             gone.iter().map(|d| d.name.as_str()).collect::<Vec<_>>().join(", ")
                         );
                         json!({"ok": true})
@@ -182,12 +182,12 @@ impl Control {
                         let _ = self.host.kicked.send(fp);
                     }
                 }
-                tracing::info!("Hosting paused from the Sill app.");
+                tracing::info!("Hosting paused from the Bridge app.");
                 json!({"ok": true})
             }
             "resume" => {
                 self.host.paused.store(false, Ordering::Relaxed);
-                tracing::info!("Hosting resumed from the Sill app.");
+                tracing::info!("Hosting resumed from the Bridge app.");
                 json!({"ok": true})
             }
             "set" => self.set(&req),
@@ -204,7 +204,7 @@ impl Control {
                 json!({"ok": true, "lines": tail})
             }
             "quit" => {
-                tracing::info!("Quit from the Sill app.");
+                tracing::info!("Quit from the Bridge app.");
                 self.platform.quit();
                 json!({"ok": true})
             }
@@ -224,7 +224,7 @@ impl Control {
             if let Err(e) = self.host.set_allow_files(on) {
                 return err(e.to_string());
             }
-            tracing::info!("Allow file transfer turned {} from the Sill app.", if on { "on" } else { "off" });
+            tracing::info!("Allow file transfer turned {} from the Bridge app.", if on { "on" } else { "off" });
         }
         if let Some(v) = req.get("startAtLogin") {
             let Some(on) = v.as_bool() else { return err("startAtLogin: true or false") };
@@ -244,7 +244,7 @@ impl Control {
             return err(format!("refused: {}", refused.join(", ")));
         }
         if after != before {
-            tracing::info!("Settings from the Sill app: {}", crate::settings::changes(&before, &after));
+            tracing::info!("Settings from the Bridge app: {}", crate::settings::changes(&before, &after));
             self.host.hub.settings.send_replace(after);
         }
         json!({"ok": true})

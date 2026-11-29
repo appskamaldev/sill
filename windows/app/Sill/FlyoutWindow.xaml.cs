@@ -103,7 +103,7 @@ public sealed partial class FlyoutWindow : Window
         var s = StatusService.Shared.Current;
         if (s is null && !StatusService.Shared.Reached)
         {
-            StateText.Text = "Checking Sill…";
+            StateText.Text = "Checking Bridge…";
             Dot.Fill = (Brush)Application.Current.Resources["ControlStrongFillColorDisabledBrush"];
             PauseButton.IsEnabled = false;
             return;
@@ -111,10 +111,10 @@ public sealed partial class FlyoutWindow : Window
         PauseButton.IsEnabled = true;
         if (s is null)
         {
-            StateText.Text = "Sill isn't running";
+            StateText.Text = "Bridge isn't running";
             Ui.Announce(StateText);
             Dot.Fill = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
-            PauseButton.Content = "Start Sill";
+            PauseButton.Content = "Start Bridge";
             PcName.Text = "";
             return;
         }
@@ -188,7 +188,7 @@ public sealed partial class FlyoutWindow : Window
             var confirm = new ContentDialog
             {
                 XamlRoot = Root.XamlRoot,
-                Title = "Quit Sill?",
+                Title = "Quit Bridge?",
                 Content = $"{string.Join(", ", live)} will be disconnected.",
                 PrimaryButtonText = "Quit",
                 CloseButtonText = "Cancel",

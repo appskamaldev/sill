@@ -7,7 +7,7 @@
         <StackPanel MaxWidth="1000" Padding="40,28,40,40" Spacing="4">
             <TextBlock Text="Network" Style="{StaticResource PageTitle}" />
             <TextBlock Style="{StaticResource BodyTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12"
-                       Text="Sill listens on your home network and on Tailscale, never on the open internet. Nothing goes through a server." />
+                       Text="Bridge listens on your home network and on Tailscale, never on the open internet. Nothing goes through a server." />
 
             <TextBlock Text="Addresses" Style="{StaticResource SectionHeader}" Margin="2,4,0,8" />
             <StackPanel x:Name="AddressList" Spacing="4" />
@@ -32,7 +32,7 @@
                     <FontIcon Glyph="&#xE8B7;" FontSize="20" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                         <TextBlock Text="Allow file transfer" Style="{StaticResource BodyTextBlockStyle}" />
-                        <TextBlock Text="Paired devices can send files to Downloads\Sill and ask for files you pick here. Sill never opens them." Style="{StaticResource Secondary}" />
+                        <TextBlock Text="Paired devices can send files to Downloads\Bridge and ask for files you pick here. Bridge never opens them." Style="{StaticResource Secondary}" />
                     </StackPanel>
                     <ToggleSwitch x:Name="AllowFiles" Grid.Column="2" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnAllowFiles" AutomationProperties.Name="Allow file transfer" />
                 </Grid>
@@ -44,10 +44,10 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <FontIcon Glyph="&#xE7E8;" FontSize="20" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock Text="Start Sill when you sign in" Style="{StaticResource BodyTextBlockStyle}" />
-                        <TextBlock Text="Sill waits in the notification area, ready for your devices." Style="{StaticResource Secondary}" />
+                        <TextBlock Text="Start Bridge when you sign in" Style="{StaticResource BodyTextBlockStyle}" />
+                        <TextBlock Text="Bridge waits in the notification area, ready for your devices." Style="{StaticResource Secondary}" />
                     </StackPanel>
-                    <ToggleSwitch x:Name="StartAtLogin" Grid.Column="2" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnStartAtLogin" AutomationProperties.Name="Start Sill when you sign in" />
+                    <ToggleSwitch x:Name="StartAtLogin" Grid.Column="2" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnStartAtLogin" AutomationProperties.Name="Start Bridge when you sign in" />
                 </Grid>
             </Border>
         </StackPanel>

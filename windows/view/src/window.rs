@@ -79,7 +79,7 @@ impl Shared {
     fn window_title(&self) -> String {
         let suffix = crate::input::title_suffix(crate::input::captured());
         match self.banner.lock().unwrap().as_ref() {
-            Some(b) => format!("{b} — Sill{suffix}"),
+            Some(b) => format!("{b} — Bridge{suffix}"),
             None => format!("{}{suffix}", self.title),
         }
     }
@@ -322,7 +322,7 @@ pub fn run(store: sill_store::Store, mac: PairedMac, host: String, port: u16, de
         client: (AtomicU32::new(1280), AtomicU32::new(800)),
         status: Mutex::new(String::new()),
         frames: AtomicU64::new(0),
-        title: format!("{} — Sill", mac.name),
+        title: format!("{} — Bridge", mac.name),
         drawn: Mutex::new(None),
         dpi: AtomicU32::new(96),
         picture_w: AtomicU32::new(0),

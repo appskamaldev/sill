@@ -460,7 +460,7 @@ fn bytes(n: usize, seed: u8) -> Vec<u8> {
     (0..n).map(|i| (i as u32).wrapping_mul(2654435761).to_be_bytes()[0] ^ seed).collect()
 }
 
-/// A paired session whose hello says `files` 1: the host, its session, Downloads\Sill and the list.
+/// A paired session whose hello says `files` 1: the host, its session, Downloads\Bridge and the list.
 async fn files_session(picks: Vec<std::path::PathBuf>) -> (Arc<Host>, Running, Conn, std::path::PathBuf, WindowList) {
     let downloads = temp_dir();
     let dl = downloads.clone();
@@ -472,7 +472,7 @@ async fn files_session(picks: Vec<std::path::PathBuf>) -> (Arc<Host>, Running, C
     s.send(Kind::Hello, br#"{"appVersion":"1.0","protocol":1,"files":1}"#.to_vec()).await;
     let list = decode::<WindowList>(&s.next_of(Kind::WindowList).await.payload).unwrap();
     s.next_of(Kind::HostSettings).await;
-    (host, r, s, downloads.join("Sill"), list)
+    (host, r, s, downloads.join("Bridge"), list)
 }
 
 async fn status(s: &mut Conn) -> FileStatus {
@@ -556,7 +556,7 @@ async fn files_a_5_mb_file_each_way_arrives_whole() {
 #[tokio::test]
 async fn files_hostile_names_oversize_gaps_and_empty_files() {
     let (_host, _r, mut s, dir, _) = files_session(Vec::new()).await;
-    // Paths and stream names stay inside Downloads\Sill.
+    // Paths and stream names stay inside Downloads\Bridge.
     for (id, name, want) in [
         (1, "../../evil.bat", "evil.bat"),
         (2, "C:\\Windows\\win.ini", "win.ini"),

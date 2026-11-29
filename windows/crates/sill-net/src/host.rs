@@ -282,9 +282,9 @@ impl Host {
         Ok(())
     }
 
-    /// Where a device's files go: `Downloads\Sill`.
+    /// Where a device's files go: `Downloads\Bridge`.
     pub fn received_files_dir(&self) -> Option<std::path::PathBuf> {
-        self.config.downloads.as_ref().map(|d| d.join("Sill"))
+        self.config.downloads.as_ref().map(|d| d.join("Bridge"))
     }
 
     /// Saves the stream settings (every change, so a restart keeps them).

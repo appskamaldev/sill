@@ -38,7 +38,7 @@ public sealed partial class StatusPage : SillPage
             StateTitle.Text = "Ready for your devices";
             StateDetail.Text = s.Devices.Count == 0
                 ? "Pair your iPhone or iPad to see and control this PC from it."
-                : "Open Sill on your iPhone or iPad to see and control this PC.";
+                : "Open Bridge on your iPhone or iPad to see and control this PC.";
             StateIcon.Glyph = "";
             StateDisc.Fill = Ui.B("AccentFillColorDefaultBrush");
         }

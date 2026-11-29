@@ -607,11 +607,11 @@ async fn run(store: Store, args: Args) -> i32 {
                     every.tick().await;
                     let names: Vec<String> = h.live.lock().unwrap().values().map(|l| l.name.clone()).collect();
                     let tip = if h.paused.load(std::sync::atomic::Ordering::Relaxed) {
-                        "Sill · Paused".to_string()
+                        "Bridge · Paused".to_string()
                     } else if names.is_empty() {
-                        "Sill · Ready".to_string()
+                        "Bridge · Ready".to_string()
                     } else {
-                        format!("Sill · Streaming to {}", names.join(", "))
+                        format!("Bridge · Streaming to {}", names.join(", "))
                     };
                     shell::set_tooltip(&tip);
                 }

@@ -392,7 +392,7 @@ have 200–203: a peer that did not negotiate them skips them as unknown kinds.
   when empty; at most 255 UTF-8 bytes by whole characters, an extension of at most 16 bytes kept.
   Taken names get " (2)", " (3)"… before the extension. The Windows host also puts `_` before a
   reserved device name (CON, NUL, COM1…, with or without an extension).
-- **Windows host receiving:** `Downloads\Sill\<name>` (the Downloads known folder) through a
+- **Windows host receiving:** `Downloads\Bridge\<name>` (the Downloads known folder) through a
   `.sill-<random>.part` file in the same folder, made the final name by a hard link (never
   replacing a file) when the last byte is in, deleted on cancel, error or disconnect; the mark of
   the web (`Zone.Identifier`, ZoneId=3) set on it; never opened; only its name and size logged.

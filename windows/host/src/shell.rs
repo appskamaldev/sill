@@ -54,7 +54,7 @@ pub fn app_exe() -> PathBuf {
 pub fn open_app(args: &str) {
     let exe = app_exe();
     if !exe.exists() {
-        warn!("The Sill app is not installed beside the host ({}).", exe.display());
+        warn!("The Bridge app is not installed beside the host ({}).", exe.display());
         return;
     }
     unsafe {
@@ -249,7 +249,7 @@ fn create_server(name: &str, sddl: &str, first: bool) -> std::io::Result<NamedPi
 /// Serves the control pipe until the process ends.
 pub async fn serve_control(control: Arc<Control>, any_client: bool) {
     let Some(sid) = user_sid() else {
-        warn!("Control pipe: this user's SID could not be read; the Sill app cannot reach the host.");
+        warn!("Control pipe: this user's SID could not be read; the Bridge app cannot reach the host.");
         return;
     };
     let name = pipe_name(&sid);
@@ -361,7 +361,7 @@ fn icon_data(hwnd: HWND) -> NOTIFYICONDATAW {
         ..Default::default()
     };
     let tip = TIP.lock().unwrap().clone();
-    let t: Vec<u16> = (if tip.is_empty() { "Sill".to_string() } else { tip }).encode_utf16().take(127).collect();
+    let t: Vec<u16> = (if tip.is_empty() { "Bridge".to_string() } else { tip }).encode_utf16().take(127).collect();
     nid.szTip[..t.len()].copy_from_slice(&t);
     nid.Anonymous.uVersion = NOTIFYICON_VERSION_4;
     nid
@@ -382,12 +382,12 @@ fn show_menu(hwnd: HWND) {
     let paused = t.control.host.paused.load(Ordering::Relaxed);
     unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
-        let _ = AppendMenuW(menu, MF_STRING, ID_OPEN, w!("&Open Sill"));
+        let _ = AppendMenuW(menu, MF_STRING, ID_OPEN, w!("&Open Bridge"));
         let _ = AppendMenuW(menu, MF_STRING, ID_PAIR, w!("&Pair a device…"));
         let _ =
             AppendMenuW(menu, MF_STRING, ID_PAUSE, if paused { w!("&Resume hosting") } else { w!("Pa&use hosting") });
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
-        let _ = AppendMenuW(menu, MF_STRING, ID_QUIT, w!("&Quit Sill"));
+        let _ = AppendMenuW(menu, MF_STRING, ID_QUIT, w!("&Quit Bridge"));
         let _ = SetMenuDefaultItem(menu, ID_OPEN as u32, 0);
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);
@@ -476,7 +476,7 @@ pub fn start_tray(control: Arc<Control>, quit: Arc<tokio::sync::Notify>) {
     });
 }
 
-/// Updates the icon's tooltip ("Sill · Streaming to iPhone").
+/// Updates the icon's tooltip ("Bridge · Streaming to iPhone").
 pub fn set_tooltip(text: &str) {
     let mut t = TIP.lock().unwrap();
     if *t == text {

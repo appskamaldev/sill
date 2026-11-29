@@ -28,8 +28,8 @@ public static class Format
         return string.IsNullOrWhiteSpace(name) ? kind ?? "Device" : name;
     }
 
-    /// The app a device runs, as it reports it ("Sill 0.6.2"), or "Sill" when it does not say.
-    public static string App(string? app) => app ?? "Sill";
+    /// The app a device runs, as it reports it ("Bridge 0.6.2"), or "Bridge" when it does not say.
+    public static string App(string? app) => app ?? "Bridge";
 
     public static string Ago(double then, double now)
     {

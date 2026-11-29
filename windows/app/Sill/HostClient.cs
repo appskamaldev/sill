@@ -201,7 +201,7 @@ public sealed class HostClient : IDisposable
     public async Task<string?> CommandAsync(JsonObject request)
     {
         var n = await RequestAsync(request).ConfigureAwait(false);
-        if (n is null) return "The Sill host isn't running.";
+        if (n is null) return "The Bridge host isn't running.";
         return n["ok"]?.GetValue<bool>() == true ? null : n["error"]?.GetValue<string>() ?? "Something went wrong.";
     }
 

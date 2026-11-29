@@ -21,10 +21,10 @@
 
 [Setup]
 AppId={{7B2E5C1A-4D3F-4E8B-9A61-0C5D2F8E3B47}
-AppName=Sill
+AppName=Bridge
 AppVersion={#AppVersion}
-AppVerName=Sill {#AppVersion}
-AppPublisher=Sill for Windows
+AppVerName=Bridge {#AppVersion}
+AppPublisher=Bridge for Windows
 VersionInfoVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\Sill
 DisableDirPage=yes
@@ -39,7 +39,7 @@ OutputDir=Output
 OutputBaseFilename=Sill-Setup-{#AppVersion}
 SetupIconFile=..\host\assets\sill.ico
 UninstallDisplayIcon={app}\sill-host.exe
-UninstallDisplayName=Sill
+UninstallDisplayName=Bridge
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -47,7 +47,7 @@ CloseApplications=no
 SetupLogging=yes
 
 [Tasks]
-Name: "autostart"; Description: "Start Sill when I sign in"
+Name: "autostart"; Description: "Start Bridge when I sign in"
 Name: "firewall"; Description: "Let devices on private networks and Tailscale connect (asks once for administrator approval; never public networks)"
 
 [Files]
@@ -60,6 +60,9 @@ Source: "{#Stage}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversio
 [InstallDelete]
 ; A newer app may have fewer files: the old ones go.
 Type: filesandordirs; Name: "{app}\app"
+; Shown as "Bridge" since 2026-11-29 (display only: files, folders, the Run value and the firewall
+; rule keep "Sill"): the old Start menu entry goes.
+Type: files; Name: "{userprograms}\Sill.lnk"
 
 [UninstallDelete]
 ; Files the host or app wrote beside themselves, and the folder itself once empty.
@@ -67,7 +70,7 @@ Type: dirifempty; Name: "{app}\app"
 Type: dirifempty; Name: "{app}"
 
 [Icons]
-Name: "{userprograms}\Sill"; Filename: "{app}\app\Sill.exe"; WorkingDir: "{app}\app"; Comment: "Stream this PC to your iPhone or iPad"
+Name: "{userprograms}\Bridge"; Filename: "{app}\app\Sill.exe"; WorkingDir: "{app}\app"; Comment: "Stream this PC to your iPhone or iPad"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Sill"; ValueData: """{app}\sill-host.exe"""; Tasks: autostart; Flags: uninsdeletevalue
@@ -75,7 +78,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 ; The one elevated step: replace this rule by name, then add it.
 Filename: "{sys}\cmd.exe"; Parameters: "/c netsh advfirewall firewall delete rule name=""{#RuleName}"" >nul & netsh advfirewall firewall add rule name=""{#RuleName}"" dir=in action=allow program=""{app}\sill-host.exe"" protocol=TCP localport=7455,7456 profile=private enable=yes"; Verb: runas; Flags: shellexec waituntilterminated runhidden; Tasks: firewall; StatusMsg: "Adding the Windows Firewall rule (private networks and Tailscale)..."
-Filename: "{app}\sill-host.exe"; Description: "Start Sill now"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\sill-host.exe"; Description: "Start Bridge now"; Flags: postinstall nowait skipifsilent
 
 [Code]
 function FirewallRuleExists: Boolean;
@@ -140,7 +143,7 @@ begin
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Sill');
     Data := ExpandConstant('{localappdata}\Sill');
     if (not UninstallSilent) and DirExists(Data) then
-      if MsgBox('Also remove Sill''s pairing data?' + #13#10 + #13#10 +
+      if MsgBox('Also remove Bridge''s pairing data?' + #13#10 + #13#10 +
         'This is this PC''s identity and the list of paired iPhones and iPads (' + Data + '). ' +
         'Keep it to reinstall later without pairing again.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
         DelTree(Data, True, True, True);
