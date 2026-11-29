@@ -225,9 +225,9 @@ func random() {
     var pending = Data()
     func next() {
         while pending.count < 300_000, index < count {
-            // StreamMessage has no .unknown to send: an unknown kind is a raw kind byte of 200.
+            // StreamMessage has no .unknown to send: an unknown kind is a raw kind byte of 210 (200–203 are the fork's file kinds).
             var m = message(index, chosen[index] == .unknown ? .frame : chosen[index], sizes[index])
-            if chosen[index] == .unknown { m[m.startIndex] = 200 }
+            if chosen[index] == .unknown { m[m.startIndex] = 210 }
             pending.append(m)
             index += 1
         }

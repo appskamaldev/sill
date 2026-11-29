@@ -123,7 +123,14 @@ struct FullScreenEdges: UIViewRepresentable {
                 DispatchQueue.main.async { report(now) }
             }
             let frame = window.convert(window.bounds, to: screen.coordinateSpace)
-            let now = FullScreenPolicy.offered(window: frame, screen: screen.bounds)
+            // FORK EXTENSION: on a Mac, the window's own full screen (green button, Window › Enter Full Screen).
+            var macFullScreen: Bool?
+            if ProcessInfo.processInfo.isiOSAppOnMac, let scene = window.windowScene,
+               scene.responds(to: NSSelectorFromString("isFullScreen")) {
+                macFullScreen = scene.value(forKey: "fullScreen") as? Bool
+            }
+            let now = FullScreenPolicy.covers(frameCovers: FullScreenPolicy.offered(window: frame, screen: screen.bounds),
+                                              macFullScreen: macFullScreen)
             guard now != covers else { return }
             covers = now
             #if DEBUG
@@ -304,6 +311,8 @@ struct FullScreenKeysButton: View, Equatable {
     let send: (InputEvent) -> Void
     /// The panel's Show Controls (FORK EXTENSION).
     var showControls: () -> Void = {}
+    /// FORK EXTENSION: the panel's Files row (DeviceFiles), shown while the host takes files.
+    var files: DeviceFiles? = nil
 
     static func == (a: Self, b: Self) -> Bool {
         a.platform == b.platform && a.latched == b.latched && a.room == b.room && a.insets == b.insets && a.screen == b.screen
@@ -370,7 +379,7 @@ struct FullScreenKeysButton: View, Equatable {
                               : center.y - half - gap - self.room.minY - FullScreenKeys.margin
         let content = FullScreenKeysPanel(platform: platform, latched: latch, send: send,
                                           shortcutSent: { tapped(.shortcut) },
-                                          showControls: { open = false; showControls() })
+                                          showControls: { open = false; showControls() }, files: files)
         // The glass on each of the two, not on the frame: the frame is as tall as the room leaves, the panel only
         // as tall as its contents, against the button's side of it.
         return ViewThatFits(in: .vertical) {
@@ -485,3 +494,4 @@ extension FullScreenKeys {
     /// The keys button's and panel's background over the video: dark glass drawn once, no live blur.
     static let fill = Color(white: 0.1).opacity(0.82)
 }
+

@@ -241,7 +241,7 @@ final class StreamClient: ObservableObject {
     /// access (updateDiscovery); any other status (a disconnect, a failure) stays as it was set.
     static let lookingOnNetwork = "Looking for computers on this network"
     static let lookingNearby = "Looking for computers on this network and nearby"
-    static let allowLocalNetwork = "To find your computer, allow Local Network for Sill in Settings."
+    static let allowLocalNetwork = "To find your computer, allow Local Network for Bridge in Settings."
 
     // Switcher catalog, as the host sends it. Published on main.
     @Published var macName = ""
@@ -1062,6 +1062,8 @@ final class StreamClient: ObservableObject {
     /// Where every message to the Mac goes, in the order sent, also across a move's hand-over from
     /// the direct connection to the network one (SessionLink).
     private let link = SessionLink()
+    /// FORK EXTENSION: file transfer, kinds 200–203 (DeviceFiles; docs/file-transfer-plan.md).
+    let files = DeviceFiles()
     let queue = DispatchQueue(label: "sill.net", qos: .userInteractive)
     private var lastParameterSets: ParameterSets?
     /// The session's last keyframe with the parameter sets it came with (the Mac sends them before
@@ -1129,6 +1131,10 @@ final class StreamClient: ObservableObject {
         // The hello is built here, on the main thread: it reads UIDevice (the device's name), which
         // the network queue, where connections become ready and send it, must not be first to touch.
         _ = Self.helloPayload
+        // FORK EXTENSION: file transfer's messages go out of the session's one door, from DeviceFiles' own queue.
+        files.send = { [link] kind, payload in
+            link.send(StreamMessage(kind: kind, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload).serialized())
+        }
         #if DEBUG
         // Read from the command line itself: the argument domain drops a value that starts like a
         // property list but is not one, and JSON's "[" is such a start.
@@ -1292,7 +1298,7 @@ final class StreamClient: ObservableObject {
             else {
                 #if DEBUG
                 let why = !self.connected || self.connection !== c ? "the session ended another way, or moved to another connection"
-                    : !self.appInBackground ? "Sill is in front again: the session goes on"
+                    : !self.appInBackground ? "Bridge is in front again: the session goes on"
                     : "Picture in Picture is on again: the session goes on"
                 print("pip: Picture in Picture's end, looked at again: \(why)")
                 #endif
@@ -2268,7 +2274,7 @@ final class StreamClient: ObservableObject {
         // The codecs of the Mac's sound it plays: a Mac sends kind 43 only to a device that lists one.
         return Wire.encode(Hello(appVersion: version, build: build, protocol: SillProtocol.current, device: ClientStatsReporter.deviceName,
                                  audio: AudioCodec.devicePlays, offConsoleView: LockedMac.viewGeneration,
-                                 pcKeys: HostKeys.pcKeysGeneration))
+                                 pcKeys: HostKeys.pcKeysGeneration, files: FileTransfer.generation))
     }()
 
     /// The hello, the first thing on every session connection, written straight to `c` before
@@ -2723,7 +2729,7 @@ final class StreamClient: ObservableObject {
             // and a kind 18 captured before this session are not enough either way.
             let why: String?
             if !DiscoveryPolicy.sameHost(sessionHost, host) {
-                why = "\(hostName) on the network is another launch of Sill, or another Mac"
+                why = "\(hostName) on the network is another launch of Bridge, or another Mac"
             } else if !homeInfoChecks(macInfo) {
                 why = "the home door's kind 18 is not this Mac's, or older than this session's"
             } else {
@@ -3784,6 +3790,7 @@ final class StreamClient: ObservableObject {
         // Picture in Picture shows nothing of a session that has ended: it stops (PictureInPicturePolicy.stops;
         // the reconnect runs when Sill comes back, as after any stay in the background).
         pictureInPicture.end(.sessionEnded, why: "the session ended (\(status))")
+        files.sessionEnded()   // FORK EXTENSION
         abandonMove()
         resetPath()
         lastMoveAttempt = nil
@@ -4556,6 +4563,7 @@ final class StreamClient: ObservableObject {
                 self.hostKeyRepeat = list.keyRepeat
                 let platform = HostPlatform(wire: list.hostPlatform)
                 if self.hostPlatform != platform { self.hostPlatform = platform }
+                if let from { self.files.listCame(from: ObjectIdentifier(from), files: list.files, hostWord: HostKeys.hostWord(platform)) }   // FORK EXTENSION
                 self.desktopStopsChanged(list)
                 // A locked Mac's list has no windows: the drawer and the panel say why, the cover over the
                 // stream too (LockedMac).
@@ -4750,6 +4758,8 @@ final class StreamClient: ObservableObject {
                 guard self.connection === from else { return }
                 self.receiveMenus(menu)
             }
+        case .fileOffer, .fileChunk, .fileStatus:
+            files.received(header.kind, data)   // FORK EXTENSION: file transfer (DeviceFiles)
         default:
             break // client → host kinds, and anything a newer host invents
         }

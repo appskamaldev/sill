@@ -50,6 +50,7 @@ final class HostSettings {
         static let logShowsStats = "logShowsStats"
         static let updateCheck = "updateCheck"
         static let shareClipboard = "shareClipboard"
+        static let allowFileTransfer = "allowFileTransfer"   // FORK EXTENSION
         static let sendAudio = "sendAudio"
         static let offConsoleView = "offConsoleView"
         static let lockAfterSession = "lockAfterSession"
@@ -141,6 +142,8 @@ final class HostSettings {
             Key.updateCheck: true,
             // On, like the CLI: each device has its own switch.
             Key.shareClipboard: base.shareClipboard,
+            // FORK EXTENSION: on, like the CLI (docs/file-transfer-plan.md).
+            Key.allowFileTransfer: base.allowFileTransfer,
             // On, unlike the CLI (Noah, 2026-10-27: "Send Audio should be on by default"); a saved key
             // wins. The Mac keeps playing its own sound too.
             Key.sendAudio: base.sendAudio,
@@ -155,7 +158,7 @@ final class HostSettings {
             // Off: whoever can see this Mac's screen remotely could read a code (PairingWindowSharing).
             Key.showPairingWindowToScreenSharing: false,
         ])
-        config = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
+        var loaded = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
                             captureScale: CGFloat(defaults.double(forKey: Key.captureScale)),
                             bitrate: defaults.integer(forKey: Key.bitrate),
                             awayBitrate: defaults.integer(forKey: Key.awayBitrate),
@@ -176,6 +179,8 @@ final class HostSettings {
                             lockAfterSession: defaults.bool(forKey: Key.lockAfterSession),
                             lockSleepsDisplay: defaults.bool(forKey: Key.lockSleepsDisplay),
                             lockOnlyAfterAway: defaults.bool(forKey: Key.lockOnlyAfterAway)).validated()
+        loaded.allowFileTransfer = defaults.bool(forKey: Key.allowFileTransfer)   // FORK EXTENSION
+        config = loaded
         remoteAddressName = defaults.string(forKey: Key.remoteAddressName) ?? ""
         updateCheck = defaults.bool(forKey: Key.updateCheck)
         showPairingWindowToScreenSharing = defaults.bool(forKey: Key.showPairingWindowToScreenSharing)
@@ -201,6 +206,7 @@ final class HostSettings {
         if config.remotePort != old.remotePort { defaults.set(config.remotePort, forKey: Key.remotePort) }
         if config.internetAccess != old.internetAccess { defaults.set(config.internetAccess, forKey: Key.internetAccess) }
         if config.shareClipboard != old.shareClipboard { defaults.set(config.shareClipboard, forKey: Key.shareClipboard) }
+        if config.allowFileTransfer != old.allowFileTransfer { defaults.set(config.allowFileTransfer, forKey: Key.allowFileTransfer) }
         if config.sendAudio != old.sendAudio { defaults.set(config.sendAudio, forKey: Key.sendAudio) }
         if config.offConsoleView != old.offConsoleView { defaults.set(config.offConsoleView, forKey: Key.offConsoleView) }
         if config.lockAfterSession != old.lockAfterSession { defaults.set(config.lockAfterSession, forKey: Key.lockAfterSession) }

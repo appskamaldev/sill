@@ -2068,7 +2068,7 @@ struct ConnectScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 24)
                 .accessibilityAddTraits(.isHeader)
-            Text("Open Sill on your Mac or PC and show its pairing code.")
+            Text("Open Bridge on your Mac or PC and show its pairing code.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -2107,7 +2107,7 @@ struct ConnectScreen: View {
                 .padding(.top, 32)
             }
             Link(destination: SillLinks.download) {
-                Text("Get Sill for Mac or Windows")
+                Text("Get Bridge for Mac or Windows")
                     .font(.subheadline)
                     .foregroundStyle(Palette.accent)
                     .frame(minHeight: 44)
@@ -2121,7 +2121,7 @@ struct ConnectScreen: View {
     /// Nothing listed after the network's first seconds: why, and Search Nearby (also in the ⋯ menu).
     @ViewBuilder private var nearbyHint: some View {
         if client.showsNearbyHint {
-            Text("Your computer has to be on the same Wi\u{2011}Fi network as this \(device), or have Direct Wireless Connection turned on in Sill. Away from home, add it once with a code from your computer.")
+            Text("Your computer has to be on the same Wi\u{2011}Fi network as this \(device), or have Direct Wireless Connection turned on in Bridge. Away from home, add it once with a code from your computer.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -2181,7 +2181,7 @@ struct ConnectScreen: View {
                 if !footerShown {
                     Section {
                         Button { openURL(SillLinks.download) } label: {
-                            Label("Get Sill for Mac or Windows", systemImage: "arrow.down.circle")
+                            Label("Get Bridge for Mac or Windows", systemImage: "arrow.down.circle")
                         }
                         Button { openURL(SillLinks.support) } label: { Label("Support", systemImage: "questionmark.circle") }
                         Button { openURL(SillLinks.privacy) } label: { Label("Privacy Policy", systemImage: "hand.raised") }
@@ -2395,7 +2395,7 @@ struct ConnectScreen: View {
     }
 
     private var needsMac: some View {
-        Text("Needs the free Sill app on your Mac or PC.")
+        Text("Needs the free Bridge app on your Mac or PC.")
             .foregroundStyle(Palette.muted)
             .fixedSize(horizontal: false, vertical: true)
     }

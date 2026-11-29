@@ -74,16 +74,16 @@ enum PairingProblem: Equatable {
         case .wrongCode(let left):
             // A no-break space keeps the count with its word when the line wraps ("4 / tries left").
             return "That code didn’t work. Check the code on your computer. \(left)\u{00A0}tr\(left == 1 ? "y" : "ies") left."
-        case .notPairing(let mac): return "\(mac) isn’t pairing right now. Open pairing in Sill on that computer first."
+        case .notPairing(let mac): return "\(mac) isn’t pairing right now. Open pairing in Bridge on that computer first."
         case .stopped(let mac):
-            return "\(mac) stopped pairing after too many wrong codes. Open pairing again in Sill on that computer for a new code."
-        case .expired: return "That code expired. Open pairing again in Sill on your computer for a new one."
+            return "\(mac) stopped pairing after too many wrong codes. Open pairing again in Bridge on that computer for a new code."
+        case .expired: return "That code expired. Open pairing again in Bridge on your computer for a new one."
         case .proofFailed(let host):
             return "Pairing didn’t finish: \(host) couldn’t confirm the code. Try again on the same network as your computer, or scan the code instead."
-        case .nothingAnswered(let host): return "Nothing answered at \(host). Check the address, and that Sill is open on your computer."
-        case .notSill(let host): return "Something answered at \(host), but it isn’t Sill, or its Sill is too old to pair."
-        case .localNetwork(let host): return "To reach \(host), allow Local Network for Sill in Settings."
-        case .notALink: return "That’s not a Sill code."
+        case .nothingAnswered(let host): return "Nothing answered at \(host). Check the address, and that Bridge is open on your computer."
+        case .notSill(let host): return "Something answered at \(host), but it isn’t Bridge, or its Bridge is too old to pair."
+        case .localNetwork(let host): return "To reach \(host), allow Local Network for Bridge in Settings."
+        case .notALink: return "That’s not a Bridge code."
         case .noKey(let reason): return "This \(StreamClient.deviceWord) couldn’t make its key (\(reason))."
         case .homeStopped(let mac): return DiscoveryPolicy.HomeCopy.stopped(mac: mac)
         case .homeExpired(let mac): return DiscoveryPolicy.HomeCopy.expired(mac: mac)
@@ -149,7 +149,7 @@ extension StreamClient {
         setGroup(nil, for: macID)
         removePreview(for: macID)
         persistSavedMacs()
-        status = "Forgot \(name). It still lists this \(Self.deviceWord) until you remove it in Sill on that computer."
+        status = "Forgot \(name). It still lists this \(Self.deviceWord) until you remove it in Bridge on that computer."
     }
 
     // MARK: Connection groups and preview pictures (ConnectionList)

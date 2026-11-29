@@ -277,8 +277,8 @@ enum PictureInPicturePolicy {
         /// keeps it in Settings › General › Picture in Picture, and iPadOS 26 moved the iPad's (a person's
         /// report puts it under Multitasking & Gestures), so a path could be wrong on one of them.
         static func footnote(mac: String) -> String {
-            "Leave Sill while \(mac)’s picture shows, and it keeps playing in a small window over your other apps, "
-                + "with its sound when Send Audio is on. That window only shows the picture: tap it to come back to Sill. "
+            "Leave Bridge while \(mac)’s picture shows, and it keeps playing in a small window over your other apps, "
+                + "with its sound when Send Audio is on. That window only shows the picture: tap it to come back to Bridge. "
                 + "iOS starts it only while its own Start PiP Automatically setting is on."
         }
     }

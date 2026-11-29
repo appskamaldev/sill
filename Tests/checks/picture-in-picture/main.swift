@@ -109,7 +109,7 @@ eq(P.chosen([w(1, used: 100), w(2, front: false, used: 200)], previous: 2), 1,
    "the one used last is in the background (a window put away): the one in front")
 eq(P.chosen([w(1, front: false, q: false), w(2)], previous: 1), 2, "one in front qualifies: it, not the last choice")
 eq(P.chosen([w(1, front: false), w(2, front: false)], previous: 2), 2,
-   "none in front (Sill leaving, or away): the last choice stands")
+   "none in front (Bridge leaving, or away): the last choice stands")
 eq(P.chosen([w(1, front: false, used: 900), w(2, front: false, used: 100)], previous: 2), 2,
    "none in front: the last choice, not the one used last")
 eq(P.chosen([w(1, front: false, q: false)], previous: 1), 1,
@@ -190,17 +190,17 @@ for pip in states {
     eq(P.stops(.pausedTooLong, pip: pip), pip.active && pip.paused, "ten minutes paused stops it exactly while paused, \(pip)")
 }
 let playing = S(active: true, paused: false), paused = S(active: true, paused: true)
-eq(P.pictureWatched(sceneForegroundActive: false, pip: playing), true, "Sill away, Picture in Picture playing: watched (keyframes asked for)")
+eq(P.pictureWatched(sceneForegroundActive: false, pip: playing), true, "Bridge away, Picture in Picture playing: watched (keyframes asked for)")
 eq(P.pictureWatched(sceneForegroundActive: false, pip: paused), false, "paused: not watched (the frozen picture needs nothing)")
-eq(P.pictureWatched(sceneForegroundActive: false, pip: .off), false, "Sill away without it: not watched, as before")
-eq(P.soundHeard(appForeground: false, sceneForeground: false, pip: playing), true, "Sill away, Picture in Picture playing: heard")
+eq(P.pictureWatched(sceneForegroundActive: false, pip: .off), false, "Bridge away without it: not watched, as before")
+eq(P.soundHeard(appForeground: false, sceneForeground: false, pip: playing), true, "Bridge away, Picture in Picture playing: heard")
 eq(P.soundHeard(appForeground: false, sceneForeground: false, pip: paused), false, "paused: silent")
 eq(P.soundHeard(appForeground: true, sceneForeground: false, pip: .off), false, "this window's scene away, another in front: silent, as before")
 eq(P.running(appForeground: false, pip: paused), true, "paused: still running (iOS keeps the app while it shows)")
 eq(P.running(appForeground: false, pip: .off), false, "away without it: not running, as before")
-eq(P.onlyInPictureInPicture(sceneForegroundActive: true, pip: playing), false, "back in front, before it stops: the person is at Sill")
+eq(P.onlyInPictureInPicture(sceneForegroundActive: true, pip: playing), false, "back in front, before it stops: the person is at Bridge")
 eq(P.onlyInPictureInPicture(sceneForegroundActive: false, pip: paused), true, "away, paused: still only there (nothing of the device's own goes)")
-eq(P.onlyInPictureInPicture(sceneForegroundActive: false, pip: .off), false, "away without it: as before (Sill is suspended there)")
+eq(P.onlyInPictureInPicture(sceneForegroundActive: false, pip: .off), false, "away without it: as before (Bridge is suspended there)")
 
 // endsSession (#379): all 32 inputs against the rule written out, then its cases by name.
 for old in states {
@@ -211,13 +211,13 @@ for old in states {
         }
     }
 }
-eq(P.endsSession(from: playing, to: .off, appForeground: false), true, "the device locks while it plays, Sill away: the session ends")
-eq(P.endsSession(from: paused, to: .off, appForeground: false), true, "ten minutes paused, Sill away: the session ends")
-eq(P.endsSession(from: playing, to: .off, appForeground: true), false, "the return button, Sill in front: the session goes on")
-eq(P.endsSession(from: playing, to: paused, appForeground: false), false, "paused, Sill away: the connection is kept")
-eq(P.endsSession(from: paused, to: playing, appForeground: false), false, "played again, Sill away: goes on")
-eq(P.endsSession(from: .off, to: playing, appForeground: false), false, "iOS starts it as Sill leaves: goes on")
-eq(P.endsSession(from: .off, to: .off, appForeground: false), false, "Sill away without it: as before (iOS suspends Sill)")
+eq(P.endsSession(from: playing, to: .off, appForeground: false), true, "the device locks while it plays, Bridge away: the session ends")
+eq(P.endsSession(from: paused, to: .off, appForeground: false), true, "ten minutes paused, Bridge away: the session ends")
+eq(P.endsSession(from: playing, to: .off, appForeground: true), false, "the return button, Bridge in front: the session goes on")
+eq(P.endsSession(from: playing, to: paused, appForeground: false), false, "paused, Bridge away: the connection is kept")
+eq(P.endsSession(from: paused, to: playing, appForeground: false), false, "played again, Bridge away: goes on")
+eq(P.endsSession(from: .off, to: playing, appForeground: false), false, "iOS starts it as Bridge leaves: goes on")
+eq(P.endsSession(from: .off, to: .off, appForeground: false), false, "Bridge away without it: as before (iOS suspends Bridge)")
 
 // pauseEnds at its edges.
 eq(P.pauseEnds(pip: paused, pausedAt: 100, now: 100), false, "paused just now: not yet")
@@ -234,7 +234,7 @@ eq(P.pauseEnds(pip: paused, pausedAt: 700, now: 100), false, "a clock gone back:
 
 let footnote = P.Copy.footnote(mac: "Mac mini")
 eq(P.Copy.title, "Picture in Picture", "the switch's title, iOS's own name for it")
-check("the footnote names the Mac: \(footnote)", footnote.hasPrefix("Leave Sill while Mac mini’s picture shows"))
+check("the footnote names the Mac: \(footnote)", footnote.hasPrefix("Leave Bridge while Mac mini’s picture shows"))
 check("the footnote says the sound comes with Send Audio", footnote.contains("with its sound when Send Audio is on"))
 check("the footnote says nothing goes to the Mac from it", footnote.contains("only shows the picture"))
 check("the footnote names iOS's own switch, and no path to it (an iPhone's and an iPad's differ)",
@@ -364,14 +364,14 @@ for life in 0..<20_000 {
         let appForeground = rngApp.coin()
         let ends = P.endsSession(from: before.state, to: l.state, appForeground: appForeground)
         if ends != (event == 1 && before.state.active && !appForeground) {
-            lifeViolated("L8 the session's end not exactly at didStop while on with Sill away", detail + ", the app \(appForeground ? "in front" : "away")")
+            lifeViolated("L8 the session's end not exactly at didStop while on with Bridge away", detail + ", the app \(appForeground ? "in front" : "away")")
         }
         if ends { sessionEnds += 1 }
     }
 }
 for (what, n) in lifeViolations.sorted(by: { $0.key < $1.key }) { check("\(what): \(n) times; first: \(lifeFirst[what] ?? "")", false) }
 check("20,000 random lives (\(starts) starts, \(pauses) pauses, \(pauseStops) stopped at the pause's limit, \(endingStops) by an ending, "
-      + "\(sessionEnds) sessions ended with Sill away): L1–L8",
+      + "\(sessionEnds) sessions ended with Bridge away): L1–L8",
       lifeViolations.isEmpty && starts > 10_000 && pauses > 5_000 && pauseStops > 500 && endingStops > 5_000 && sessionEnds > 2_000)
 
 print("\(passes) passed, \(fails) failed")

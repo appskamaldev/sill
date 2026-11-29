@@ -301,7 +301,7 @@ enum RemoteCopy {
         let at = candidate?.display ?? "its address"
         switch failure {
         case .wrongMac:
-            return "This isn’t the \(mac) this \(device) paired with. If Sill was set up again on it, forget it here and pair again."
+            return "This isn’t the \(mac) this \(device) paired with. If Bridge was set up again on it, forget it here and pair again."
         case .revoked:
             return "\(mac) no longer accepts this \(device). Pair again from this \(device)."
         case .remoteOff:
@@ -309,7 +309,7 @@ enum RemoteCopy {
         case .busy:
             return "\(mac) is already serving 8 devices."
         case .refused:
-            return "\(mac) answered, but Sill isn’t accepting remote connections there. Check that Sill is open and Remote Access is on. If you changed its port, connect at home once."
+            return "\(mac) answered, but Bridge isn’t accepting remote connections there. Check that Bridge is open and Remote Access is on. If you changed its port, connect at home once."
         case .vpnOff:
             // Either end's VPN may be the one off (#309): a lookup or a dial that fails tells the device no more.
             let name = candidate.flatMap { vpnLabel($0) } ?? "Your VPN"
@@ -319,16 +319,16 @@ enum RemoteCopy {
             return RemoteDialPolicy.isTailscaleName(host) ? "This \(device) can’t look up \(host). Is Tailscale on, here and on \(mac)?"
                                                         : "This \(device) can’t look up \(host)."
         case .localNetwork:
-            return "To reach \(at), allow Local Network for Sill in Settings."
+            return "To reach \(at), allow Local Network for Bridge in Settings."
         case .notSill:
             // Over a VPN address the home's internet address is not the cause (the audit's m10).
             if let c = candidate, c.kind == MacAddress.vpn || RemoteDialPolicy.isVPNAddress(c.host) {
-                return "Something answered at \(at), but it isn’t Sill. Check that the address is \(mac)’s."
+                return "Something answered at \(at), but it isn’t Bridge. Check that the address is \(mac)’s."
             }
-            return "Something answered at \(at), but it isn’t Sill. Your home’s internet address may have changed."
+            return "Something answered at \(at), but it isn’t Bridge. Your home’s internet address may have changed."
         case .noAnswer:
             if let c = candidate, c.kind == MacAddress.internet, !c.isName {
-                return "\(mac) didn’t answer at \(at). If your home’s internet address changed, connect at home once to update it, or add an address name in Sill on that computer."
+                return "\(mac) didn’t answer at \(at). If your home’s internet address changed, connect at home once to update it, or add an address name in Bridge on that computer."
             }
             return vpnName.map { "\(mac) didn’t answer. It may be asleep, or \($0) may be off on it." } ?? "\(mac) didn’t answer. It may be asleep: wake it, then tap \(mac) again."
         }

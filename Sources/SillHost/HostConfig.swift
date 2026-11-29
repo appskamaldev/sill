@@ -94,6 +94,10 @@ package struct HostConfig: Equatable, Sendable {
     /// away from home (AwayPolicy.isAway), so an iPad used beside the Mac never locks it. Off in both `standard` and
     /// `app`: every session counts (#283's words). The Mac's alone, applied at once, like `lockAfterSession`.
     package var lockOnlyAfterAway: Bool
+    /// FORK EXTENSION (docs/file-transfer-plan.md): Allow file transfer, on unless the Mac's user turns it off
+    /// in Settings. The Mac's alone, applied at once. Outside the initializer, so upstream's call sites stay as
+    /// they are.
+    package var allowFileTransfer = true
 
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
@@ -195,6 +199,7 @@ package struct HostConfig: Equatable, Sendable {
         if internetAccess != new.internetAccess { parts.append("internet access \(onOff(internetAccess)) → \(onOff(new.internetAccess))") }
         if requirePairing != new.requirePairing { parts.append("require pairing \(onOff(requirePairing)) → \(onOff(new.requirePairing))") }
         if shareClipboard != new.shareClipboard { parts.append("share clipboard \(onOff(shareClipboard)) → \(onOff(new.shareClipboard))") }
+        if allowFileTransfer != new.allowFileTransfer { parts.append("file transfer \(onOff(allowFileTransfer)) → \(onOff(new.allowFileTransfer))") }
         if sendAudio != new.sendAudio { parts.append("send audio \(onOff(sendAudio)) → \(onOff(new.sendAudio))") }
         if offConsoleView != new.offConsoleView { parts.append("off-console view \(onOff(offConsoleView)) → \(onOff(new.offConsoleView))") }
         if lockAfterSession != new.lockAfterSession {

@@ -421,8 +421,8 @@ for (s, reason) in reasons { check(!FullScreenPolicy.hideAllowed(s), "no hide wh
 // MARK: - The shake and the Settings rows
 
 check(FullScreenPolicy.shakeShows(.hidden, switchOn: true), "hidden, the switch on: a shake brings the controls back")
-check(!FullScreenPolicy.shakeShows(.hidden, switchOn: false), "the switch off: a shake does nothing of Sill's")
-check(!FullScreenPolicy.shakeShows(.shown, switchOn: true), "shown: a shake does nothing of Sill's")
+check(!FullScreenPolicy.shakeShows(.hidden, switchOn: false), "the switch off: a shake does nothing of Bridge's")
+check(!FullScreenPolicy.shakeShows(.shown, switchOn: true), "shown: a shake does nothing of Bridge's")
 check(FullScreenPolicy.shakeToUndoOff(.hidden, switchOn: true), "hidden, the switch on: Shake to Undo off for the app")
 check(!FullScreenPolicy.shakeToUndoOff(.hidden, switchOn: false) && !FullScreenPolicy.shakeToUndoOff(.shown, switchOn: true),
       "otherwise Shake to Undo stays as it is")
@@ -472,7 +472,7 @@ check(FullScreenPolicy.room(size: CGSize(width: 10, height: 10), insets: I(top: 
 check(ChromeLevel.shown.afterHide == .hidden && ChromeLevel.hidden.afterReveal == .shown, "one level: Full Screen hides it all, a swipe brings it all")
 check(ChromeLevel.shown < ChromeLevel.hidden && ChromeLevel.allCases.count == 2, "two levels in this build, ordered")
 check(ChromeLevel.hidden.rawValue - ChromeLevel.shown.rawValue == 2, "room for a level between (#279's second step)")
-check(FullScreenPolicy.Copy.footnote == "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge, or choose Show Controls in the keys button, to bring them back.",
+check(FullScreenPolicy.Copy.footnote == "Hides Bridge’s controls, so only the picture shows. Swipe in from the left edge, or choose Show Controls in the keys button, to bring them back.",
       "Full Screen's words")
 check(FullScreenPolicy.Copy.shakeTitle == "Shake to Show Controls", "the switch's title")
 check(FullScreenPolicy.Copy.shakeFootnote(device: "iPad") == "Shaking your iPad brings the controls back too.", "the switch's words name the device")
@@ -559,8 +559,8 @@ for mice in [false, true] {
     check(FullScreenPolicy.surface(for: .touch, padOverPicture: FullScreenPolicy.pictureIsTrackpad(switchOn: true, pointerDeviceConnected: connected)) == .pad,
           "an iPhone, the switch on, mice \(mice): fingers are the trackpad's")
 }
-check(FullScreenPolicy.Copy.notOffered == "Full Screen works while Sill fills the screen.", "while Sill does not fill the screen")
-check(FullScreenPolicy.Copy.pictureLabel(mac: "Mac mini") == "Mac mini’s picture. Sill’s controls are hidden.", "the picture's label")
+check(FullScreenPolicy.Copy.notOffered == "Full Screen works while Bridge fills the screen.", "while Bridge does not fill the screen")
+check(FullScreenPolicy.Copy.pictureLabel(mac: "Mac mini") == "Mac mini’s picture. Bridge’s controls are hidden.", "the picture's label")
 check(FullScreenPolicy.Copy.inputLabels.first == FullScreenPolicy.Copy.action, "Voice Control's first name is the action's")
 
 // MARK: The keys button (fork extension; FullScreenKeys)
@@ -615,6 +615,29 @@ do {
     check(!K.open(after: .shortcut, wasOpen: true), "a shortcut sends and closes it")
     check(K.open(after: .modifier, wasOpen: true) && K.open(after: .key, wasOpen: true), "a modifier or a key leaves it open")
     check(K.Copy.label == "Keys and shortcuts", "VoiceOver's name")
+}
+
+// FORK EXTENSION (Kamal, 2026-11-29): Start in Full Screen and ⌃⌘F.
+do {
+    typealias P = FullScreenPolicy
+    check(P.startKey == "Sill.startInFullScreen" && P.startDefault == false, "Start in Full Screen: its key, off by default")
+    for on in [false, true] { for pending in [false, true] { for allowed in [false, true] {
+        check(P.startsHidden(switchOn: on, pending: pending, hideAllowed: allowed) == (on && pending && allowed),
+              "startsHidden(on \(on), pending \(pending), allowed \(allowed))")
+    } } }
+    let shift = 1 << 17, control = 1 << 18, option = 1 << 19, command = 1 << 20, caps = 1 << 16, pad = 1 << 21
+    check(P.isToggleChord(usage: 9, modifierFlags: control | command, macOrPad: true), "⌃⌘F toggles")
+    check(P.isToggleChord(usage: 9, modifierFlags: control | command | caps | pad, macOrPad: true), "Caps Lock and the keypad flag ignored")
+    check(!P.isToggleChord(usage: 9, modifierFlags: control | command, macOrPad: false), "never on an iPhone")
+    check(!P.isToggleChord(usage: 10, modifierFlags: control | command, macOrPad: true), "⌃⌘G is not it")
+    for m in [command, control, control | command | shift, control | command | option, 0, option | command] {
+        check(!P.isToggleChord(usage: 9, modifierFlags: m, macOrPad: true), "F with \(m) is the host's")
+    }
+    check(P.Copy.startTitle == "Start in Full Screen", "the switch's title")
+    for frame in [false, true] {
+        check(P.covers(frameCovers: frame, macFullScreen: nil) == frame, "no Mac answer: the frames")
+        check(P.covers(frameCovers: frame, macFullScreen: true) && !P.covers(frameCovers: frame, macFullScreen: false), "a Mac: its window's full screen")
+    }
 }
 
 print("full-screen: \(checks) checks, \(failures) failed (\(swiped) of 30,000 random strokes swiped in, \(outside) let go at their landing)")

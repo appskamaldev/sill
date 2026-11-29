@@ -124,12 +124,17 @@ public struct Hello: Codable, Sendable, Equatable {
     /// Win, 0xE0 with control is Ctrl, 0xE2 with option is Alt; HostKeys.pcKeysGeneration). Nil from every
     /// upstream device; a Mac host ignores it.
     public var pcKeys: Int?
+    /// FORK EXTENSION (appskamaldev/sill, not upstream): 1 from a device that takes file transfer, kinds
+    /// 200–203 (FileTransfer.generation; docs/file-transfer-plan.md). Nil from every upstream device: a host
+    /// sends it none of them.
+    public var files: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
-                audio: [String]? = nil, offConsoleView: Int? = nil, pcKeys: Int? = nil) {
+                audio: [String]? = nil, offConsoleView: Int? = nil, pcKeys: Int? = nil, files: Int? = nil) {
         self.appVersion = appVersion; self.build = build; self.protocol = `protocol`; self.device = device
         self.audio = audio
         self.offConsoleView = offConsoleView
         self.pcKeys = pcKeys
+        self.files = files
     }
 }

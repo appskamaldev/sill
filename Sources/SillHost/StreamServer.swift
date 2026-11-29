@@ -151,6 +151,12 @@ final class StreamServer {
         /// Its hello said it shows a Mac's off-console view (`Hello.offConsoleView`; docs/off-console-plan.md):
         /// it is sent the view's window list (`broadcastList`), every other device the plain one.
         var viewsOffConsole = false
+        /// FORK EXTENSION (docs/file-transfer-plan.md): its hello said `files` 1, so kinds 200–203 go both
+        /// ways; a file kind from any other device is dropped.
+        var takesFiles = false
+        /// FORK EXTENSION: file chunks waiting behind its frames (`sendFileChunk`), at most one in flight.
+        var fileChunks: [(data: Data, sent: () -> Void)] = []
+        var fileChunkInFlight = false
         init(_ c: NWConnection) { connection = c }
     }
 
@@ -204,6 +210,10 @@ final class StreamServer {
     /// A device's hello (kind 23), the first of its connection, once it is registered. Called on the
     /// network queue.
     var onClientHello: ((NWConnection, Hello) -> Void)?
+    /// FORK EXTENSION (docs/file-transfer-plan.md): a kind 200–203 from a device whose hello said `files` 1,
+    /// and a connection's end, for HostFileTransfer. Called on the network queue.
+    var onFileMessage: ((StreamMessage, NWConnection) -> Void)?
+    var onFileClientGone: ((NWConnection) -> Void)?
     /// A device's link changed (LinkJudge, docs/remote-bundle-plan.md §6): behind, stalled, fine again,
     /// fine because the stream restarted at another quality (`reset`), or the same state once its
     /// carried rate is first measured. Called on the network queue, from the once-a-second sweep and
@@ -1315,6 +1325,7 @@ final class StreamServer {
         // The Mac's sound goes only to a device that said it plays a codec this host makes.
         client.audioCodec = AudioCodec.choose(offered: hello.audio)
         client.viewsOffConsole = (hello.offConsoleView ?? 0) >= LockedMac.viewGeneration
+        client.takesFiles = FileTransfer.takes(hello.files)   // FORK EXTENSION
         updateAudioListeners()
         onClientHello?(c, hello)
     }
@@ -1415,6 +1426,7 @@ final class StreamServer {
         pointerWatch?.clientLeft(id)
         print("Client left: \(client.connection.endpoint)")
         onClientDisconnected?(client.connection)
+        onFileClientGone?(client.connection)
         onClientCountChanged?(clients.count)
         updateTicking()
         updateSweep()
@@ -1599,6 +1611,12 @@ final class StreamServer {
                     if !client.helloSeen {
                         client.helloSeen = true
                         if let hello = Wire.decode(Hello.self, from: payload) { self.took(hello, from: client) }
+                    }
+                } else if FileTransfer.isFileKind(header.kind) {
+                    // FORK EXTENSION: file transfer, only from a device that said it takes it, straight to
+                    // HostFileTransfer (its own queue writes the disk), never through the main actor.
+                    if client.takesFiles {
+                        self.onFileMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: false, payload: payload), c)
                     }
                 } else if header.kind == .pairingWanted && client.route.isRemote {
                     // "Show your pairing code" comes only from a device near the Mac: ignored here.
@@ -1862,6 +1880,32 @@ final class StreamServer {
     /// No eviction while the connect burst (catalog + first keyframe) is still draining.
     private static let graceAfterConnect: TimeInterval = 8.0
 
+    /// FORK EXTENSION (docs/file-transfer-plan.md): one file chunk (a serialized kind 201) to one device, at
+    /// the lowest priority: it waits until no frame of that device is in flight, and at most one chunk is
+    /// in flight, so a frame never queues behind more than one chunk. `sent` runs on `queue` once the
+    /// connection has taken it (or at once when the device is gone). Thread-safe.
+    func sendFileChunk(_ data: Data, to connection: NWConnection, sent: @escaping () -> Void) {
+        queue.async { [self] in
+            guard let client = clients[ObjectIdentifier(connection)], client.connection.state == .ready else { sent(); return }
+            client.fileChunks.append((data, sent))
+            pumpFileChunks(client)
+        }
+    }
+
+    /// On `queue`.
+    private func pumpFileChunks(_ client: Client) {
+        guard !client.fileChunkInFlight, client.inflightFrames <= 0, !client.fileChunks.isEmpty else { return }
+        let next = client.fileChunks.removeFirst()
+        client.fileChunkInFlight = true
+        // Not counted in `pendingBytes`: a remote link's pacing must never drop a frame for a chunk.
+        client.connection.send(content: next.data, completion: .contentProcessed { [weak self, weak client] _ in
+            guard let self, let client else { next.sent(); return }
+            client.fileChunkInFlight = false
+            next.sent()
+            self.pumpFileChunks(client)
+        })
+    }
+
     private func send(_ data: Data, to client: Client, isFrame: Bool = false, isKeyframe: Bool = false) {
         let now = Date().timeIntervalSince1970
         let remote = client.route.isRemote
@@ -1904,6 +1948,7 @@ final class StreamServer {
                 client.inflightFrames -= 1
                 if client.inflightFrames <= 0 {
                     client.inflightFrames = 0; client.oldestUnackedFrameAt = nil
+                    self.pumpFileChunks(client)   // FORK EXTENSION: a chunk waits for a gap between frames
                 } else {
                     // Progress: a slow but live peer on a saturated link never drains to zero.
                     client.oldestUnackedFrameAt = Date().timeIntervalSince1970

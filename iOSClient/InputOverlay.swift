@@ -1098,9 +1098,30 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private var takesEscape: Bool { isFirstResponder && !composition.isComposing && !EscapeKey.onScreen(in: window) }
 
     override var keyCommands: [UIKeyCommand]? {
-        guard takesEscape else { return super.keyCommands }
-        return (super.keyCommands ?? []) + Self.escapeCommands
+        // FORK EXTENSION: ⌃⌘F on a Mac or an iPad, while this view is first responder.
+        let toggle = isFirstResponder && Self.macOrPad ? [Self.fullScreenCommand] : []
+        guard takesEscape else { return (super.keyCommands ?? []) + toggle }
+        return (super.keyCommands ?? []) + Self.escapeCommands + toggle
     }
+
+    /// FORK EXTENSION (Kamal, 2026-11-29): ⌃⌘F toggles full screen (FullScreenPolicy.isToggleChord), never sent to
+    /// the host: the stream screen hears this notification. Both the key command and pressesBegan may see it;
+    /// one press toggles once (`lastToggle`).
+    static let toggleFullScreen = Notification.Name("SillToggleFullScreen")
+    static let macOrPad = ProcessInfo.processInfo.isiOSAppOnMac || UIDevice.current.userInterfaceIdiom == .pad
+    private static let fullScreenCommand: UIKeyCommand = {
+        let c = UIKeyCommand(input: "f", modifierFlags: [.control, .command], action: #selector(InputOverlayView.fullScreenKeyCommand(_:)))
+        c.wantsPriorityOverSystemBehavior = true
+        return c
+    }()
+    private var lastToggle: TimeInterval = 0
+    private func toggleFullScreenOnce() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastToggle > 0.3 else { return }
+        lastToggle = now
+        NotificationCenter.default.post(name: Self.toggleFullScreen, object: nil)
+    }
+    @objc private func fullScreenKeyCommand(_ command: UIKeyCommand) { toggleFullScreenOnce() }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(InputOverlayView.escapeKeyCommand(_:)) { return takesEscape }
@@ -1200,6 +1221,11 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             guard let key = press.key else { unhandled.insert(press); continue }
             let usage = UInt16(key.keyCode.rawValue)
             let modifiers = UInt64(key.modifierFlags.rawValue)
+            // FORK EXTENSION: ⌃⌘F is Bridge's own, never the host's (FullScreenPolicy.isToggleChord).
+            if FullScreenPolicy.isToggleChord(usage: usage, modifierFlags: Int(key.modifierFlags.rawValue), macOrPad: Self.macOrPad) {
+                if down { toggleFullScreenOnce() }
+                continue
+            }
             #if DEBUG
             // `-SillEscViaCommand 1`: this view leaves Esc to the text system, as a device that keeps it
             // from pressesBegan does, so the simulator's Esc fires the key command instead.

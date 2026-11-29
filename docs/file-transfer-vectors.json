@@ -1,0 +1,969 @@
+{
+  "_source" : "FORK EXTENSION, NOT UPSTREAM: file transfer (docs/file-transfer-plan.md), written by Scripts/file-transfer-vectors/run.sh from Sources/StreamProtocol; do not edit",
+  "caps" : {
+    "chunkHeaderLength" : 12,
+    "deviceFirstID" : 1,
+    "fallbackName" : "file",
+    "generation" : 1,
+    "hostFirstID" : 2147483649,
+    "maxChunkData" : 262144,
+    "maxFileSize" : "2147483648",
+    "nameLimitBytes" : 255,
+    "progressEvery" : "1048576",
+    "spaceMargin" : "67108864",
+    "window" : "2097152"
+  },
+  "chunk" : {
+    "decode" : [
+      {
+        "bytes" : "",
+        "length" : 0,
+        "ok" : false
+      },
+      {
+        "bytes" : "0000000000000000000000",
+        "length" : 11,
+        "ok" : false
+      },
+      {
+        "bytes" : "000000000000000000000000",
+        "length" : 12,
+        "ok" : false
+      },
+      {
+        "bytes" : "00000001000000000000000209",
+        "dataLength" : 1,
+        "id" : 1,
+        "length" : 13,
+        "offset" : "2",
+        "ok" : true
+      },
+      {
+        "dataLength" : 262144,
+        "id" : 0,
+        "length" : 262156,
+        "offset" : "0",
+        "ok" : true,
+        "zeros" : true
+      },
+      {
+        "length" : 262157,
+        "ok" : false,
+        "zeros" : true
+      }
+    ],
+    "encode" : [
+      {
+        "data" : "616263",
+        "encoded" : "000000010000000000000000616263",
+        "id" : 1,
+        "offset" : "0"
+      },
+      {
+        "data" : "00ff",
+        "encoded" : "80000001000000010000000000ff",
+        "id" : 2147483649,
+        "offset" : "4294967296"
+      },
+      {
+        "data" : "07",
+        "encoded" : "ffffffffffffffffffffffff07",
+        "id" : 4294967295,
+        "offset" : "18446744073709551615"
+      }
+    ]
+  },
+  "copy" : {
+    "busy" : "Another file is still on its way. Try again when it’s done.",
+    "damaged" : "The file didn’t arrive whole. Try sending it again.",
+    "noSpacePC" : "There isn’t enough free space on the PC.",
+    "tooBig" : "Files larger than 2 GB can’t be sent.",
+    "turnedOffPC" : "File transfer is turned off on the PC.",
+    "unreadable" : "That file couldn’t be read.",
+    "unwritable" : "The file couldn’t be saved."
+  },
+  "headers" : [
+    {
+      "keyframe" : false,
+      "kind" : 200,
+      "name" : "offer",
+      "payload" : "7b226964223a312c226e616d65223a22612e747874222c2273697a65223a337d",
+      "serialized" : "c841da4a014020000000000000207b226964223a312c226e616d65223a22612e747874222c2273697a65223a337d",
+      "timestampBits" : "41da4a0140200000"
+    },
+    {
+      "keyframe" : false,
+      "kind" : 201,
+      "name" : "chunk",
+      "payload" : "000000010000000000000000616263",
+      "serialized" : "c941da4a0140300000000000000f000000010000000000000000616263",
+      "timestampBits" : "41da4a0140300000"
+    },
+    {
+      "keyframe" : false,
+      "kind" : 202,
+      "name" : "status done",
+      "payload" : "7b226964223a312c227265636569766564223a332c227374617465223a22646f6e65227d",
+      "serialized" : "ca41da4a014040000000000000247b226964223a312c227265636569766564223a332c227374617465223a22646f6e65227d",
+      "timestampBits" : "41da4a0140400000"
+    },
+    {
+      "keyframe" : false,
+      "kind" : 203,
+      "name" : "pick",
+      "payload" : "7b7d",
+      "serialized" : "cb41da4a014090000000000000027b7d",
+      "timestampBits" : "41da4a0140900000"
+    }
+  ],
+  "json" : {
+    "decode" : [
+      {
+        "input" : "{\"id\":1,\"name\":\"a\",\"size\":1}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"name\":\"a\",\"size\":1}",
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1,\"name\":\"a\",\"size\":1,\"type\":null}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"name\":\"a\",\"size\":1}",
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1,\"name\":\"a\",\"size\":1,\"later\":[1]}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"name\":\"a\",\"size\":1}",
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1,\"name\":\"a\"}",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":-1,\"name\":\"a\",\"size\":1}",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":4294967296,\"name\":\"a\",\"size\":1}",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1,\"name\":\"a\",\"size\":-1}",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1,\"name\":\"a\",\"size\":18446744073709551615}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"name\":\"a\",\"size\":18446744073709551615}",
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1,\"name\":\"a\",\"size\":18446744073709551616}",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1.0,\"name\":\"a\",\"size\":2.0}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"name\":\"a\",\"size\":2}",
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1.5,\"name\":\"a\",\"size\":1}",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":\"1\",\"name\":\"a\",\"size\":1}",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1,\"name\":5,\"size\":1}",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1,\"name\":\"a\",\"size\":1,\"type\":7}",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "[]",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{}",
+        "ok" : false,
+        "type" : "FileOffer"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":\"accept\"}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"state\":\"accept\"}",
+        "state" : "accept",
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":\"progress\",\"received\":1048576}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"received\":1048576,\"state\":\"progress\"}",
+        "state" : "progress",
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":\"done\"}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"state\":\"done\"}",
+        "state" : "done",
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":\"cancel\",\"message\":\"x\"}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"message\":\"x\",\"state\":\"cancel\"}",
+        "state" : "cancel",
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":\"error\",\"message\":\"no\"}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"message\":\"no\",\"state\":\"error\"}",
+        "state" : "error",
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":\"paused\"}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"state\":\"paused\"}",
+        "state" : "error",
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":\"ACCEPT\"}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"state\":\"ACCEPT\"}",
+        "state" : "error",
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":\"\"}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"state\":\"\"}",
+        "state" : "error",
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1}",
+        "ok" : false,
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"state\":\"done\"}",
+        "ok" : false,
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":3}",
+        "ok" : false,
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":\"progress\",\"received\":-1}",
+        "ok" : false,
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{\"id\":1,\"state\":\"done\",\"message\":null}",
+        "ok" : true,
+        "sorted" : "{\"id\":1,\"state\":\"done\"}",
+        "state" : "done",
+        "type" : "FileStatus"
+      },
+      {
+        "input" : "{}",
+        "ok" : true,
+        "sorted" : "{}",
+        "type" : "FilePick"
+      },
+      {
+        "input" : "{\"later\":true}",
+        "ok" : true,
+        "sorted" : "{}",
+        "type" : "FilePick"
+      },
+      {
+        "input" : "[]",
+        "ok" : true,
+        "sorted" : "{}",
+        "type" : "FilePick"
+      },
+      {
+        "input" : "null",
+        "ok" : true,
+        "sorted" : "{}",
+        "type" : "FilePick"
+      },
+      {
+        "input" : "{\"files\":1}",
+        "ok" : true,
+        "sorted" : "{\"files\":1}",
+        "type" : "Hello"
+      },
+      {
+        "input" : "{\"files\":2}",
+        "ok" : true,
+        "sorted" : "{\"files\":2}",
+        "type" : "Hello"
+      },
+      {
+        "input" : "{\"files\":\"1\"}",
+        "ok" : false,
+        "type" : "Hello"
+      },
+      {
+        "input" : "{\"files\":null}",
+        "ok" : true,
+        "sorted" : "{}",
+        "type" : "Hello"
+      },
+      {
+        "input" : "{\"appVersion\":\"1.0\"}",
+        "ok" : true,
+        "sorted" : "{\"appVersion\":\"1.0\"}",
+        "type" : "Hello"
+      },
+      {
+        "input" : "{\"macName\":\"PC\",\"windows\":[],\"active\":{\"desktop\":{}},\"files\":1}",
+        "ok" : true,
+        "sorted" : "{\"active\":{\"desktop\":{}},\"files\":1,\"macName\":\"PC\",\"windows\":[]}",
+        "type" : "WindowList"
+      },
+      {
+        "input" : "{\"macName\":\"PC\",\"windows\":[],\"active\":{\"desktop\":{}},\"files\":true}",
+        "ok" : false,
+        "type" : "WindowList"
+      }
+    ],
+    "encode" : [
+      {
+        "json" : "{\"id\":7,\"name\":\"report.pdf\",\"size\":1048577,\"type\":\"com.adobe.pdf\"}",
+        "name" : "with type",
+        "sorted" : "{\"id\":7,\"name\":\"report.pdf\",\"size\":1048577,\"type\":\"com.adobe.pdf\"}",
+        "type" : "FileOffer"
+      },
+      {
+        "json" : "{\"id\":2147483649,\"name\":\"photo é.heic\",\"size\":0}",
+        "name" : "no type",
+        "sorted" : "{\"id\":2147483649,\"name\":\"photo é.heic\",\"size\":0}",
+        "type" : "FileOffer"
+      },
+      {
+        "json" : "{\"id\":4294967295,\"name\":\"x\",\"size\":2147483648}",
+        "name" : "max",
+        "sorted" : "{\"id\":4294967295,\"name\":\"x\",\"size\":2147483648}",
+        "type" : "FileOffer"
+      },
+      {
+        "json" : "{\"id\":3,\"state\":\"accept\"}",
+        "name" : "accept",
+        "sorted" : "{\"id\":3,\"state\":\"accept\"}",
+        "type" : "FileStatus"
+      },
+      {
+        "json" : "{\"id\":3,\"state\":\"progress\"}",
+        "name" : "progress",
+        "sorted" : "{\"id\":3,\"state\":\"progress\"}",
+        "type" : "FileStatus"
+      },
+      {
+        "json" : "{\"id\":3,\"state\":\"done\"}",
+        "name" : "done",
+        "sorted" : "{\"id\":3,\"state\":\"done\"}",
+        "type" : "FileStatus"
+      },
+      {
+        "json" : "{\"id\":3,\"state\":\"cancel\"}",
+        "name" : "cancel",
+        "sorted" : "{\"id\":3,\"state\":\"cancel\"}",
+        "type" : "FileStatus"
+      },
+      {
+        "json" : "{\"id\":3,\"state\":\"error\"}",
+        "name" : "error",
+        "sorted" : "{\"id\":3,\"state\":\"error\"}",
+        "type" : "FileStatus"
+      },
+      {
+        "json" : "{\"id\":3,\"received\":2097152,\"state\":\"progress\"}",
+        "name" : "progress",
+        "sorted" : "{\"id\":3,\"received\":2097152,\"state\":\"progress\"}",
+        "type" : "FileStatus"
+      },
+      {
+        "json" : "{\"id\":3,\"message\":\"Files larger than 2 GB can’t be sent.\",\"state\":\"error\"}",
+        "name" : "error with message",
+        "sorted" : "{\"id\":3,\"message\":\"Files larger than 2 GB can’t be sent.\",\"state\":\"error\"}",
+        "type" : "FileStatus"
+      },
+      {
+        "json" : "{\"id\":0,\"state\":\"cancel\"}",
+        "name" : "pick closed",
+        "sorted" : "{\"id\":0,\"state\":\"cancel\"}",
+        "type" : "FileStatus"
+      },
+      {
+        "json" : "{}",
+        "name" : "empty",
+        "sorted" : "{}",
+        "type" : "FilePick"
+      },
+      {
+        "json" : "{\"appVersion\":\"1.0\",\"files\":1,\"protocol\":1}",
+        "name" : "files",
+        "sorted" : "{\"appVersion\":\"1.0\",\"files\":1,\"protocol\":1}",
+        "type" : "Hello"
+      },
+      {
+        "json" : "{\"active\":{\"desktop\":{}},\"files\":1,\"hostPlatform\":\"windows\",\"macName\":\"PC\",\"windows\":[]}",
+        "name" : "files on",
+        "sorted" : "{\"active\":{\"desktop\":{}},\"files\":1,\"hostPlatform\":\"windows\",\"macName\":\"PC\",\"windows\":[]}",
+        "type" : "WindowList"
+      },
+      {
+        "json" : "{\"active\":{\"desktop\":{}},\"files\":0,\"hostPlatform\":\"windows\",\"macName\":\"PC\",\"windows\":[]}",
+        "name" : "files off",
+        "sorted" : "{\"active\":{\"desktop\":{}},\"files\":0,\"hostPlatform\":\"windows\",\"macName\":\"PC\",\"windows\":[]}",
+        "type" : "WindowList"
+      }
+    ]
+  },
+  "kinds" : [
+    {
+      "name" : "fileOffer",
+      "raw" : 200
+    },
+    {
+      "name" : "fileChunk",
+      "raw" : 201
+    },
+    {
+      "name" : "fileStatus",
+      "raw" : 202
+    },
+    {
+      "name" : "filePick",
+      "raw" : 203
+    }
+  ],
+  "names" : {
+    "clean" : [
+      {
+        "clean" : "report.pdf",
+        "cleanBytes" : 10,
+        "raw" : "report.pdf"
+      },
+      {
+        "clean" : "passwd",
+        "cleanBytes" : 6,
+        "raw" : "../../etc/passwd"
+      },
+      {
+        "clean" : "cmd.exe",
+        "cleanBytes" : 7,
+        "raw" : "..\\..\\Windows\\System32\\cmd.exe"
+      },
+      {
+        "clean" : "file",
+        "cleanBytes" : 4,
+        "raw" : "/abs/path/"
+      },
+      {
+        "clean" : "file",
+        "cleanBytes" : 4,
+        "raw" : ".."
+      },
+      {
+        "clean" : "file",
+        "cleanBytes" : 4,
+        "raw" : "."
+      },
+      {
+        "clean" : "file",
+        "cleanBytes" : 4,
+        "raw" : ""
+      },
+      {
+        "clean" : "file",
+        "cleanBytes" : 4,
+        "raw" : "   "
+      },
+      {
+        "clean" : "bashrc",
+        "cleanBytes" : 6,
+        "raw" : ".bashrc"
+      },
+      {
+        "clean" : "hidden.txt",
+        "cleanBytes" : 10,
+        "raw" : "...hidden.txt"
+      },
+      {
+        "clean" : "name",
+        "cleanBytes" : 4,
+        "raw" : "name. . ."
+      },
+      {
+        "clean" : "a_b_c_d_e_f_g_h.txt",
+        "cleanBytes" : 19,
+        "raw" : "a:b*c?d\"e<f>g|h.txt"
+      },
+      {
+        "clean" : "line break.txt",
+        "cleanBytes" : 14,
+        "raw" : "line\nbreak.txt"
+      },
+      {
+        "clean" : "eviltxt.exe",
+        "cleanBytes" : 11,
+        "raw" : "evil‮txt.exe"
+      },
+      {
+        "clean" : "nul.txt",
+        "cleanBytes" : 7,
+        "raw" : "\u0000\u0007nul.txt"
+      },
+      {
+        "clean" : "zerowidth.txt",
+        "cleanBytes" : 13,
+        "raw" : "zero​width.txt"
+      },
+      {
+        "clean" : "tab name.txt",
+        "cleanBytes" : 12,
+        "raw" : "tab\tname.txt"
+      },
+      {
+        "clean" : "photo é 🇸🇩.heic",
+        "cleanBytes" : 22,
+        "raw" : "photo é 🇸🇩.heic"
+      },
+      {
+        "clean" : "a.txt",
+        "cleanBytes" : 5,
+        "raw" : "C:\\Users\\me\\a.txt"
+      },
+      {
+        "clean" : "C_a.txt",
+        "cleanBytes" : 7,
+        "raw" : "C:a.txt"
+      },
+      {
+        "clean" : "a b.txt",
+        "cleanBytes" : 7,
+        "raw" : "a 　b.txt"
+      },
+      {
+        "clean" : "👨👩👧.png",
+        "cleanBytes" : 16,
+        "raw" : "👨‍👩‍👧.png"
+      },
+      {
+        "clean" : "CON",
+        "cleanBytes" : 3,
+        "raw" : "CON"
+      },
+      {
+        "clean" : "nul.txt",
+        "cleanBytes" : 7,
+        "raw" : "nul.txt"
+      },
+      {
+        "clean" : "lead and trail .txt",
+        "cleanBytes" : 19,
+        "raw" : " lead and trail .txt "
+      },
+      {
+        "clean" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt",
+        "cleanBytes" : 255,
+        "raw" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt"
+      },
+      {
+        "clean" : "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.jpeg",
+        "cleanBytes" : 255,
+        "raw" : "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé.jpeg"
+      },
+      {
+        "clean" : "a.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "cleanBytes" : 255,
+        "raw" : "a.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      {
+        "clean" : "👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧👨👩👧",
+        "cleanBytes" : 252,
+        "raw" : "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧"
+      },
+      {
+        "clean" : "file",
+        "cleanBytes" : 4,
+        "raw" : "//////////////////////////////////////////////////"
+      }
+    ],
+    "unique" : [
+      {
+        "id" : 0,
+        "name" : "c.txt",
+        "taken" : [
+          "a.txt"
+        ],
+        "unique" : "c.txt"
+      },
+      {
+        "id" : 0,
+        "name" : "a.txt",
+        "taken" : [
+          "a.txt",
+          "a (2).txt"
+        ],
+        "unique" : "a (3).txt"
+      },
+      {
+        "id" : 0,
+        "name" : "b",
+        "taken" : [
+          "b"
+        ],
+        "unique" : "b (2)"
+      },
+      {
+        "id" : 0,
+        "name" : "x.tar.gz",
+        "taken" : [
+          "x.tar.gz"
+        ],
+        "unique" : "x.tar (2).gz"
+      },
+      {
+        "id" : 0,
+        "name" : ".txt",
+        "taken" : [
+          ".txt"
+        ],
+        "unique" : ".txt (2)"
+      },
+      {
+        "id" : 0,
+        "name" : "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.txt",
+        "taken" : [
+          "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz.txt"
+        ],
+        "unique" : "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz (2).txt"
+      }
+    ]
+  },
+  "offerAnswer" : [
+    {
+      "allowed" : true,
+      "busy" : false,
+      "freeBytes" : null,
+      "name" : "fine",
+      "size" : "10",
+      "status" : "{\"id\":5,\"state\":\"accept\"}"
+    },
+    {
+      "allowed" : true,
+      "busy" : false,
+      "freeBytes" : null,
+      "name" : "2 GiB exactly",
+      "size" : "2147483648",
+      "status" : "{\"id\":5,\"state\":\"accept\"}"
+    },
+    {
+      "allowed" : true,
+      "busy" : false,
+      "freeBytes" : null,
+      "name" : "over 2 GiB",
+      "size" : "2147483649",
+      "status" : "{\"id\":5,\"message\":\"Files larger than 2 GB can’t be sent.\",\"state\":\"error\"}"
+    },
+    {
+      "allowed" : false,
+      "busy" : false,
+      "freeBytes" : null,
+      "name" : "off",
+      "size" : "10",
+      "status" : "{\"id\":5,\"message\":\"File transfer is turned off on the PC.\",\"state\":\"error\"}"
+    },
+    {
+      "allowed" : true,
+      "busy" : true,
+      "freeBytes" : null,
+      "name" : "busy",
+      "size" : "10",
+      "status" : "{\"id\":5,\"message\":\"Another file is still on its way. Try again when it’s done.\",\"state\":\"error\"}"
+    },
+    {
+      "allowed" : true,
+      "busy" : false,
+      "freeBytes" : "10",
+      "name" : "no space",
+      "size" : "10",
+      "status" : "{\"id\":5,\"message\":\"There isn’t enough free space on the PC.\",\"state\":\"error\"}"
+    },
+    {
+      "allowed" : true,
+      "busy" : false,
+      "freeBytes" : "67108874",
+      "name" : "just enough",
+      "size" : "10",
+      "status" : "{\"id\":5,\"state\":\"accept\"}"
+    },
+    {
+      "allowed" : true,
+      "busy" : false,
+      "freeBytes" : "67108873",
+      "name" : "a byte short",
+      "size" : "10",
+      "status" : "{\"id\":5,\"message\":\"There isn’t enough free space on the PC.\",\"state\":\"error\"}"
+    },
+    {
+      "allowed" : true,
+      "busy" : false,
+      "freeBytes" : null,
+      "name" : "empty",
+      "size" : "0",
+      "status" : "{\"id\":5,\"state\":\"accept\"}"
+    }
+  ],
+  "receive" : [
+    {
+      "chunks" : [
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "0",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "262144",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "524288",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "786432",
+          "progress" : "1048576",
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "1048576",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "1310720",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "1572864",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "1835008",
+          "progress" : "2097152",
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "2097152",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "2359296",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "2621440",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "2883584",
+          "progress" : "3145728",
+          "step" : "write"
+        },
+        {
+          "count" : 5,
+          "done" : true,
+          "offset" : "3145728",
+          "progress" : null,
+          "step" : "write"
+        }
+      ],
+      "name" : "3 MiB and 5 bytes",
+      "size" : "3145733"
+    },
+    {
+      "chunks" : [
+        {
+          "count" : 10,
+          "message" : "The file didn’t arrive whole. Try sending it again.",
+          "offset" : "10",
+          "step" : "fail"
+        }
+      ],
+      "name" : "a gap",
+      "size" : "100"
+    },
+    {
+      "chunks" : [
+        {
+          "count" : 50,
+          "done" : false,
+          "offset" : "0",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 10,
+          "message" : "The file didn’t arrive whole. Try sending it again.",
+          "offset" : "40",
+          "step" : "fail"
+        }
+      ],
+      "name" : "an overlap",
+      "size" : "100"
+    },
+    {
+      "chunks" : [
+        {
+          "count" : 101,
+          "message" : "The file didn’t arrive whole. Try sending it again.",
+          "offset" : "0",
+          "step" : "fail"
+        }
+      ],
+      "name" : "more than offered",
+      "size" : "100"
+    },
+    {
+      "chunks" : [
+        {
+          "count" : 0,
+          "message" : "The file didn’t arrive whole. Try sending it again.",
+          "offset" : "0",
+          "step" : "fail"
+        }
+      ],
+      "name" : "an empty chunk",
+      "size" : "100"
+    },
+    {
+      "chunks" : [
+        {
+          "count" : 262144,
+          "done" : false,
+          "offset" : "0",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 1000,
+          "done" : false,
+          "offset" : "262144",
+          "progress" : null,
+          "step" : "write"
+        },
+        {
+          "count" : 800000,
+          "done" : false,
+          "offset" : "263144",
+          "progress" : "1063144",
+          "step" : "write"
+        },
+        {
+          "count" : 436856,
+          "done" : true,
+          "offset" : "1063144",
+          "progress" : null,
+          "step" : "write"
+        }
+      ],
+      "name" : "odd sizes",
+      "size" : "1500000"
+    }
+  ],
+  "sendFirstWindow" : {
+    "chunks" : [
+      {
+        "length" : 262144,
+        "offset" : "0"
+      },
+      {
+        "length" : 262144,
+        "offset" : "262144"
+      },
+      {
+        "length" : 262144,
+        "offset" : "524288"
+      },
+      {
+        "length" : 262144,
+        "offset" : "786432"
+      },
+      {
+        "length" : 262144,
+        "offset" : "1048576"
+      },
+      {
+        "length" : 262144,
+        "offset" : "1310720"
+      },
+      {
+        "length" : 262144,
+        "offset" : "1572864"
+      },
+      {
+        "length" : 262144,
+        "offset" : "1835008"
+      }
+    ],
+    "size" : "5242880"
+  }
+}

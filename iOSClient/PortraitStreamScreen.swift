@@ -437,6 +437,12 @@ struct PortraitStreamScreen: View {
                              unavailableHint: client.textScaleUnavailableHint)
                 .tourTarget(.textSize)
 
+            // FORK EXTENSION: file transfer's menu (DeviceFiles), while the host takes files.
+            FilesBarSlot(files: client.files, width: metrics.buttonWidth, height: metrics.buttonHeight,
+                         radius: metrics.buttonRadius, spacing: metrics.buttonSpacing)
+                .opacity(scaleOpen ? 0 : 1)
+                .allowsHitTesting(!scaleOpen)
+
             desktopButton()
                 .opacity(scaleOpen ? 0 : 1)
                 .allowsHitTesting(!scaleOpen)
@@ -1366,6 +1372,8 @@ struct FullScreenKeysPanel: View {
     /// Show Controls (FORK EXTENSION, the audit's M3): the way back from full screen with a mouse, a trackpad or
     /// on a Mac, where the swipe in from the left edge cannot be made.
     var showControls: (() -> Void)? = nil
+    /// FORK EXTENSION: the Files row (DeviceFiles).
+    var files: DeviceFiles? = nil
 
     static let width: CGFloat = 300
 
@@ -1386,6 +1394,7 @@ struct FullScreenKeysPanel: View {
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
             }
+            if let files { FilesPanelSlot(files: files) }
             KeyRow(metrics: .compact, keys: .panel, latched: $latched, keyboardShown: false, send: send,
                    toggleKeyboard: {}, showSpotlight: false, platform: platform)
             Text(FullScreenKeys.Copy.shortcuts)

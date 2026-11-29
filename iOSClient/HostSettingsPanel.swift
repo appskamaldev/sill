@@ -95,6 +95,8 @@ struct HostSettingsPanel: View {
     @AppStorage(HostKeys.commandAsControlKey) private var commandAsControl = HostKeys.commandAsControlDefault
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    /// FORK EXTENSION: Start in Full Screen (FullScreenPolicy.startKey), off unless turned on.
+    @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = FullScreenPolicy.startDefault
     /// Use Picture as Trackpad (FullScreenPolicy.trackpadKey): off unless turned on, read by the stream screen,
     /// never sent.
     @AppStorage(FullScreenPolicy.trackpadKey) private var trackpadInFullScreen = FullScreenPolicy.trackpadDefault
@@ -591,7 +593,7 @@ struct HostSettingsPanel: View {
                     .disabled(send == nil)
                     .accessibilityLabel("Send Audio, beta")
                     .accessibilityInputLabels(["Send Audio"])
-                    .accessibilityHint(send == nil ? (pc ? "Not available from a PC yet." : "Update Sill on \(mac) to use this.") : "")
+                    .accessibilityHint(send == nil ? (pc ? "Not available from a PC yet." : "Update Bridge on \(mac) to use this.") : "")
                     .rowFrame()
                     // Mute, right under Send Audio (Noah, 2026-10-27): this device's own (`soundMuted`,
                     // off by default, remembered, never sent), the only control of the Mac's sound on the
@@ -640,11 +642,11 @@ struct HostSettingsPanel: View {
                     Footnote(text: locked ?? directFooter(on: direct))
                 }
                 if !state.persistent {
-                    Footnote(text: "\(mac) keeps these until Sill quits there.")
+                    Footnote(text: "\(mac) keeps these until Bridge quits there.")
                 }
                 awayFromHome
             } else if olderMac {
-                Label("Update Sill on \(mac) to change these from here.", systemImage: "arrow.down.circle")
+                Label("Update Bridge on \(mac) to change these from here.", systemImage: "arrow.down.circle")
                     .font(.body)
                     .foregroundStyle(Palette.text)
                     .fixedSize(horizontal: false, vertical: true)
@@ -736,6 +738,15 @@ struct HostSettingsPanel: View {
             }
             .id(Self.fullScreenRowID)
             Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote : FullScreenPolicy.Copy.notOffered)
+            // FORK EXTENSION: Start in Full Screen, on every device.
+            Rows {
+                Toggle(isOn: $startInFullScreen) {
+                    Text(FullScreenPolicy.Copy.startTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+                .onChangeCompat(of: startInFullScreen) { _, _ in client.noteAction() }
+            }
+            Footnote(text: FullScreenPolicy.Copy.startFootnote)
             // A Mac cannot be shaken (FORK EXTENSION).
             if !ProcessInfo.processInfo.isiOSAppOnMac {
             Rows {
@@ -838,7 +849,7 @@ struct HostSettingsPanel: View {
                 case .connected:
                     if let r = remoteRoute { Footnote(text: "Connected \(r.phrase).") }
                 case .reaches:
-                    Footnote(text: "Away from home, Sill reaches \(mac) \(Self.reach(info)).")
+                    Footnote(text: "Away from home, Bridge reaches \(mac) \(Self.reach(info)).")
                 case .turnOnRemoteAccess:
                     Footnote(text: Self.turnOnRemoteAccess(mac))
                 }
@@ -863,7 +874,7 @@ struct HostSettingsPanel: View {
 
     /// With Remote Access off on the Mac: how to reach it away from home.
     static func turnOnRemoteAccess(_ mac: String) -> String {
-        "To reach \(mac) away from home, turn on Remote Access in Sill there."
+        "To reach \(mac) away from home, turn on Remote Access in Bridge there."
     }
 
     // MARK: This device
@@ -1082,7 +1093,7 @@ struct HostSettingsPanel: View {
         case false?:
             return "Beta. Turn this on to hear what streams on every connected device; \(mac) keeps playing it too." + mute
         case nil:
-            return "Beta. Update Sill on \(mac) to hear its sound on this \(device)."
+            return "Beta. Update Bridge on \(mac) to hear its sound on this \(device)."
         }
     }
 
@@ -1121,7 +1132,7 @@ struct HostSettingsPanel: View {
     /// Under the switch: where the gestures go and what they do, or why nothing happens.
     private var gesturesFooter: String {
         guard gesturesOn else { return "Three-finger strokes do nothing while this is off." }
-        guard macTakesGestures else { return "Update Sill on \(mac) to use these." }
+        guard macTakesGestures else { return "Update Bridge on \(mac) to use these." }
         // VoiceOver keeps three-finger swipes and taps for itself, and no touch of them reaches Sill.
         var text = voiceOver ? "VoiceOver keeps three-finger gestures for itself, so the rows above do them on \(mac) instead."
             : "Three fingers on the trackpad or over the stream."
