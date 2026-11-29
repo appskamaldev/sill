@@ -2171,7 +2171,7 @@ struct ConnectScreen: View {
                     Button(action: searchNearby) { Label("Search Nearby", systemImage: "antenna.radiowaves.left.and.right") }
                 }
                 // A Mac has no Settings app page for an iPad app (the audit's L13).
-                if !ProcessInfo.processInfo.isiOSAppOnMac {
+                if !ProcessInfo.processInfo.isMacCatalystApp {
                     Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     } label: { Label("Settings", systemImage: "gear") }

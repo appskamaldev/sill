@@ -224,6 +224,9 @@ struct HostSettingsPanel: View {
                                              leadingInset: geo.safeAreaInsets.leading, trailingInset: geo.safeAreaInsets.trailing,
                                              fold: duoFold, rightToLeft: layoutDirection == .rightToLeft)
             arranged(layout)
+                #if targetEnvironment(macCatalyst)
+                .toggleStyle(MacCheckboxToggleStyle())     // FORK EXTENSION: a Mac's settings check their boxes
+                #endif
                 #if DEBUG
                 // The console's line for the photo gates: how the pane sits on this screen, at each change.
                 .onChangeCompat(of: layout.description, initial: true) { _, line in print("settings: " + line) }
@@ -748,7 +751,7 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: FullScreenPolicy.Copy.startFootnote)
             // A Mac cannot be shaken (FORK EXTENSION).
-            if !ProcessInfo.processInfo.isiOSAppOnMac {
+            if !ProcessInfo.processInfo.isMacCatalystApp {
             Rows {
                 Toggle(isOn: $shakeShowsControls) {
                     Text(FullScreenPolicy.Copy.shakeTitle).foregroundStyle(Palette.text)
@@ -984,7 +987,7 @@ struct HostSettingsPanel: View {
         // touch.
         // Not on a Mac, whose own pointer always points directly, so the switch could never take effect (FORK
         // EXTENSION, the audit's M1). On an iPad, whether it is paused right now.
-        if !ProcessInfo.processInfo.isiOSAppOnMac {
+        if !ProcessInfo.processInfo.isMacCatalystApp {
             Rows {
                 Toggle(isOn: $trackpadInFullScreen) {
                     Text(FullScreenPolicy.Copy.trackpadTitle).foregroundStyle(Palette.text)
@@ -1197,7 +1200,7 @@ struct HostSettingsPanel: View {
     /// "iPhone" or "iPad", by the idiom the layouts read (`DuoLayout.phoneArrangement`: the device's own, or
     /// DEBUG `-SillIdiom phone|pad`, so one simulator photographs the panel as either says it).
     private var device: String {
-        ProcessInfo.processInfo.isiOSAppOnMac ? "Mac" : DuoLayout.phoneArrangement ? "iPhone" : "iPad"   // FORK EXTENSION: a Mac
+        ProcessInfo.processInfo.isMacCatalystApp ? "Mac" : DuoLayout.phoneArrangement ? "iPhone" : "iPad"   // FORK EXTENSION: a Mac
     }
 
     /// Why the Direct Wireless Connection switch is disabled, as its footnote says it, or nil while
@@ -1755,3 +1758,25 @@ extension EnvironmentValues {
         set { self[LargerPictureOfferedKey.self] = newValue }
     }
 }
+
+#if targetEnvironment(macCatalyst)
+/// FORK EXTENSION: a Mac's checkbox for Settings' switches (SwiftUI's `.checkbox` is not in Mac Catalyst): the box,
+/// then the words, the whole row clickable.
+struct MacCheckboxToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 17))
+                    .foregroundStyle(configuration.isOn ? Palette.accent : Palette.muted)
+                configuration.label
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(configuration.isOn ? "on" : "off")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+#endif

@@ -125,7 +125,7 @@ struct FullScreenEdges: UIViewRepresentable {
             let frame = window.convert(window.bounds, to: screen.coordinateSpace)
             // FORK EXTENSION: on a Mac, the window's own full screen (green button, Window › Enter Full Screen).
             var macFullScreen: Bool?
-            if ProcessInfo.processInfo.isiOSAppOnMac, let scene = window.windowScene,
+            if ProcessInfo.processInfo.isMacCatalystApp, let scene = window.windowScene,
                scene.responds(to: NSSelectorFromString("isFullScreen")) {
                 macFullScreen = scene.value(forKey: "fullScreen") as? Bool
             }

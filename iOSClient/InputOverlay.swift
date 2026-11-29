@@ -1108,7 +1108,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// the host: the stream screen hears this notification. Both the key command and pressesBegan may see it;
     /// one press toggles once (`lastToggle`).
     static let toggleFullScreen = Notification.Name("SillToggleFullScreen")
-    static let macOrPad = ProcessInfo.processInfo.isiOSAppOnMac || UIDevice.current.userInterfaceIdiom == .pad
+    static let macOrPad = ProcessInfo.processInfo.isMacCatalystApp || UIDevice.current.userInterfaceIdiom == .pad
     private static let fullScreenCommand: UIKeyCommand = {
         let c = UIKeyCommand(input: "f", modifierFlags: [.control, .command], action: #selector(InputOverlayView.fullScreenKeyCommand(_:)))
         c.wantsPriorityOverSystemBehavior = true
@@ -1671,7 +1671,7 @@ final class HardwareKeyboardMonitor: ObservableObject {
     /// HardwareKeyboardPolicy.keyboardAttached for this device: on a Mac its own keyboard always counts.
     private static func counts(_ gameController: Bool) -> Bool {
         HardwareKeyboardPolicy.keyboardAttached(gameController: gameController,
-                                                onMac: ProcessInfo.processInfo.isiOSAppOnMac)
+                                                onMac: ProcessInfo.processInfo.isMacCatalystApp)
     }
 
     private static var override: Bool? {
@@ -1739,7 +1739,7 @@ final class PointerDeviceMonitor: ObservableObject {
     /// FullScreenPolicy.pointerDeviceCounts for this device: on a Mac its own mouse or trackpad always counts.
     private static func counts(_ mice: Set<ObjectIdentifier>) -> Bool {
         FullScreenPolicy.pointerDeviceCounts(miceConnected: !mice.isEmpty, isPad: isPad,
-                                             onMac: ProcessInfo.processInfo.isiOSAppOnMac)
+                                             onMac: ProcessInfo.processInfo.isMacCatalystApp)
     }
 
     private static var override: Bool? {

@@ -15,7 +15,7 @@ struct SillApp: App {
                 // FORK EXTENSION: on a Mac the window can be dragged small; never below what the layouts are made
                 // for (the audit's M8: under 600 pt they take the phone's and the outer display's arrangements).
                 .onAppear {
-                    guard ProcessInfo.processInfo.isiOSAppOnMac else { return }
+                    guard ProcessInfo.processInfo.isMacCatalystApp else { return }
                     for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
                         scene.sizeRestrictions?.minimumSize = CGSize(width: 760, height: 560)
                     }
