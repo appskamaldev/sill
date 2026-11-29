@@ -740,7 +740,7 @@ struct HostSettingsPanel: View {
                 .rowFrame()
             }
             .id(Self.fullScreenRowID)
-            Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote : FullScreenPolicy.Copy.notOffered)
+            Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote(mac: ProcessInfo.processInfo.isMacCatalystApp) : FullScreenPolicy.Copy.notOffered)
             // FORK EXTENSION: Start in Full Screen, on every device.
             Rows {
                 Toggle(isOn: $startInFullScreen) {
@@ -749,7 +749,7 @@ struct HostSettingsPanel: View {
                 .rowFrame()
                 .onChangeCompat(of: startInFullScreen) { _, _ in client.noteAction() }
             }
-            Footnote(text: FullScreenPolicy.Copy.startFootnote)
+            Footnote(text: FullScreenPolicy.Copy.startFootnote(mac: ProcessInfo.processInfo.isMacCatalystApp))
             // A Mac cannot be shaken (FORK EXTENSION).
             if !ProcessInfo.processInfo.isMacCatalystApp {
             Rows {
