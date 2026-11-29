@@ -145,6 +145,9 @@ pub enum Out {
     Control(Vec<u8>),
     /// Kind 43: counted until written (`Sender::send_audio`'s cap), never in flight.
     Audio(Vec<u8>),
+    /// Kinds 200–202 of a file this host sends (fork extension): at most one waits unwritten
+    /// (`crate::files`), so a frame never queues behind more than one chunk.
+    File(Vec<u8>),
     /// Kind 1: counted in flight until written.
     Frame {
         header: [u8; HEADER_LENGTH],
@@ -428,7 +431,7 @@ mod tests {
         let mut got = Vec::new();
         while let Ok(o) = rx.try_recv() {
             got.push(match o {
-                Out::Control(b) | Out::Audio(b) => (b[0], false),
+                Out::Control(b) | Out::Audio(b) | Out::File(b) => (b[0], false),
                 Out::Frame { header, .. } => (header[0], header[9] == 1),
             });
         }
@@ -529,7 +532,7 @@ mod tests {
         let mut stamps = Vec::new();
         while let Ok(o) = rx.try_recv() {
             let h = match o {
-                Out::Control(b) | Out::Audio(b) => b[..HEADER_LENGTH].to_vec(),
+                Out::Control(b) | Out::Audio(b) | Out::File(b) => b[..HEADER_LENGTH].to_vec(),
                 Out::Frame { header, .. } => header.to_vec(),
             };
             stamps.push(f64::from_bits(u64::from_be_bytes(h[1..9].try_into().unwrap())));

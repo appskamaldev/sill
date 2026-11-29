@@ -21,6 +21,8 @@ mod desktop;
 #[cfg(windows)]
 mod displays;
 #[cfg(windows)]
+mod files;
+#[cfg(windows)]
 mod helper;
 #[cfg(windows)]
 mod input;
@@ -493,6 +495,10 @@ async fn run(store: Store, args: Args) -> i32 {
     config.bind = args.bind.clone();
     config.allow_internet = args.allow_internet;
     config.bonjour = args.bonjour;
+    #[cfg(windows)]
+    {
+        config.downloads = files::downloads();
+    }
     if !sill_platform_protected() {
         warn!("DEV ONLY: {} holds the private key and paired devices UNENCRYPTED.", store.dir().display());
     }
@@ -578,6 +584,10 @@ async fn run(store: Store, args: Args) -> i32 {
             move || h.now_us(),
             desktop::Options { capture_scale: args.capture_scale, bgra_input: args.bgra_input, encoder: args.encoder },
         );
+    }
+    #[cfg(windows)]
+    {
+        let _ = host.file_picker.set(Arc::new(files::WinPicker));
     }
     let quit = Arc::new(tokio::sync::Notify::new());
     #[cfg(windows)]

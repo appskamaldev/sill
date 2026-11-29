@@ -48,6 +48,11 @@ pub struct Session {
 
 /// Connects to `mac` at `host:port` and starts the reader, the writer and the pings.
 pub async fn open(store: &Store, mac: &PairedMac, host: &str, port: u16, device: &str) -> Result<Session, String> {
+    open_with(store, mac, host, port, hello(device)).await
+}
+
+/// `open` with its own hello (a test that asks for a fork extension, such as `files`).
+pub async fn open_with(store: &Store, mac: &PairedMac, host: &str, port: u16, hello: Hello) -> Result<Session, String> {
     let identity = store.identity().map_err(|e| format!("this device's key: {e}"))?;
     let pin = mac.pin().ok_or("the saved pairing has no key")?;
     let (tls, _) = crate::tls::connect(&identity, host, port, SESSION_ALPN, Some(pin)).await?;
@@ -55,7 +60,7 @@ pub async fn open(store: &Store, mac: &PairedMac, host: &str, port: u16, device:
     let (out, mut outgoing) = mpsc::unbounded_channel::<Vec<u8>>();
     let (tx, events) = mpsc::unbounded_channel::<Event>();
     // The hello before anything else.
-    out.send(message(Kind::Hello, encode(&hello(device)))).map_err(|e| e.to_string())?;
+    out.send(message(Kind::Hello, encode(&hello))).map_err(|e| e.to_string())?;
     let writer_events = tx.clone();
     tokio::spawn(async move {
         while let Some(m) = outgoing.recv().await {

@@ -23,6 +23,8 @@ public sealed partial class NetworkPage : SillPage
         updating = true;
         if (!confirming) RequirePairing.IsOn = s.Settings.RequirePairing;
         StartAtLogin.IsOn = s.Settings.StartAtLogin == true;
+        AllowFiles.IsOn = s.Settings.AllowFiles != false;
+        AllowFiles.IsEnabled = s.Settings.AllowFiles is not null;
         StartAtLogin.IsEnabled = s.Settings.StartAtLogin is not null;
         updating = false;
 
@@ -75,6 +77,11 @@ public sealed partial class NetworkPage : SillPage
             return;
         }
         Run(Req.Of("set", "requirePairing", true));
+    }
+
+    void OnAllowFiles(object sender, RoutedEventArgs e)
+    {
+        if (!updating) Run(Req.Of("set", "allowFiles", AllowFiles.IsOn));
     }
 
     void OnStartAtLogin(object sender, RoutedEventArgs e)

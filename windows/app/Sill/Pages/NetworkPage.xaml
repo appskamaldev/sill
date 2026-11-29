@@ -25,6 +25,19 @@
                 </Grid>
             </Border>
 
+            <TextBlock Text="Files" Style="{StaticResource SectionHeader}" />
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE8B7;" FontSize="20" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="Allow file transfer" Style="{StaticResource BodyTextBlockStyle}" />
+                        <TextBlock Text="Paired devices can send files to Downloads\Sill and ask for files you pick here. Sill never opens them." Style="{StaticResource Secondary}" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="AllowFiles" Grid.Column="2" OnContent="On" OffContent="Off" MinWidth="0" Toggled="OnAllowFiles" AutomationProperties.Name="Allow file transfer" />
+                </Grid>
+            </Border>
+
             <TextBlock Text="Startup" Style="{StaticResource SectionHeader}" />
             <Border Style="{StaticResource Card}">
                 <Grid ColumnSpacing="16">

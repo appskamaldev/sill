@@ -357,3 +357,43 @@ written by hand (the Swift generator does not know these fields).
   is a new epoch. Type 2: upstream's layout unchanged, one raw Opus packet (no Ogg)
   per message, flags bit 0 on a segment's first packet, header time stamp the wall clock of the
   packet's first decoded sample. Within upstream's caps (format ≤ 4 KB, packets ≤ 16 KB).
+
+## 13. File transfer (FORK EXTENSION, kinds 200–203, Kamal 2026-11-29)
+
+Not upstream. Both ways between a device and a host; the Swift side (iOS client, the fork's Mac
+host) is the Mac session's, the Windows host's is `sill_net::files`. Upstream's kind list does not
+have 200–203: a peer that did not negotiate them skips them as unknown kinds.
+
+- **Negotiation:** the device's hello says `files: 1`; the host's window list says `files: 1`, or
+  `files: 0` while its "Allow file transfer" is off (default on; the app's Network page). Kinds
+  200–203 are used only when both say 1. Turning the setting off mid-session sends a new list
+  (`files: 0`) and cancels a transfer under way.
+- **200 fileOffer** (JSON, either way): `{"id":UInt32,"name":String,"size":UInt64,"type":String?}`.
+  `size` ≤ 2 GiB, else an error. Ids are the sender's: a device numbers from 1, a host from
+  0x80000001.
+- **201 fileChunk** (binary, either way): id u32 BE, offset u64 BE, then ≤ 256 KiB of data. In
+  order: a gap, an overlap or bytes past `size` are an error. The Windows host sends 64 KiB chunks.
+- **202 fileStatus** (JSON, either way): `{"id","state":"accept|progress|done|cancel|error",
+  "received":UInt64?,"message":String?}`; any other state reads as error. The receiver answers each
+  offer with accept or error, sends progress (with `received`) every 1 MiB and done after the last
+  byte is written; a size-0 file gets accept then done at once, with no chunk. Either side may
+  cancel. A cancel or error about id X stops the receiver's incoming X from that peer first, else
+  its outgoing X. A filePick with nothing picked gets cancel with id 0.
+- **203 filePick** (device → host, JSON `{}`): the host shows its file dialog (Windows:
+  `IFileOpenDialog`, multi-select) in front on the monitor that streams, then sends each file
+  picked with 200/201, one after another. One dialog or send at a time (another pick gets error id
+  0); refused while the PC is locked.
+- **Flow:** the sender keeps at most 2 MiB unconfirmed (bytes sent minus the last progress's
+  `received`). Chunks never delay video: the host queues one chunk at a time behind frames. One
+  transfer per direction at a time (a second offer gets error). A side silent about a transfer for
+  30 s has it cancelled by the Windows host.
+- **Names** (the same on every side): the text after the last `/` or `\`; SafeText's label (limit
+  4096); each of `: * ? " < > |` becomes `_`; leading and trailing dots and spaces trimmed; "file"
+  when empty; at most 255 UTF-8 bytes by whole characters, an extension of at most 16 bytes kept.
+  Taken names get " (2)", " (3)"… before the extension. The Windows host also puts `_` before a
+  reserved device name (CON, NUL, COM1…, with or without an extension).
+- **Windows host receiving:** `Downloads\Sill\<name>` (the Downloads known folder) through a
+  `.sill-<random>.part` file in the same folder, made the final name by a hard link (never
+  replacing a file) when the last byte is in, deleted on cancel, error or disconnect; the mark of
+  the web (`Zone.Identifier`, ZoneId=3) set on it; never opened; only its name and size logged.
+

@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod blobs;
+pub mod files;
 pub mod header;
 pub mod payloads;
 pub mod swift_json;

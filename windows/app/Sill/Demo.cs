@@ -39,7 +39,7 @@ static class Demo
             Addresses = new() { new Address { Ip = "100.100.10.20", Kind = "tailscale" }, new Address { Ip = "192.168.1.20", Kind = "lan" } },
             RemotePort = 7455,
             Pairing = new Pairing { Code = "4821 0937 6154", Link = "demo", EndsAt = now + 272, Qr = Qr(29) },
-            Settings = new HostSettings { RequirePairing = true, Bitrate = 25_000_000, MaxFps = 60, CaptureScale = 2, StartAtLogin = true },
+            Settings = new HostSettings { RequirePairing = true, Bitrate = 25_000_000, MaxFps = 60, CaptureScale = 2, StartAtLogin = true, AllowFiles = true },
             Stats = new Stats { Fps = 60, Kbps = 18400, LatencyMs = 21, Cpu = 3.4, MemoryMb = 41 },
         };
     }

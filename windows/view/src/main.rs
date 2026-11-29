@@ -34,6 +34,10 @@ const USAGE: &str = "usage: sill-view <command>
                            a clipboard test over the session only: subscribes, sends \"Sill
                            clipboard test from Windows\", then waits 60 s for the host's copy of
                            \"Sill clipboard test from Mac\" (its size and a match, never its text)
+  sendfile NAME FILE [ADDRESS]
+                           a file transfer test over the session (kinds 200-202, its hello says
+                           files 1): the Desktop streams while FILE goes over; prints the rate,
+                           the frames that came meanwhile and the host's answer
   probe NAME [ADDRESS] [SECONDS]
                            a session without a window: the Desktop, at 1280x800, for SECONDS (5);
                            prints what arrives
@@ -145,6 +149,14 @@ fn main() {
             let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
             rt.block_on(test_clipboard(&store, &mac, &host, port));
         }
+        Some("sendfile") if (3..=4).contains(&args.len()) => {
+            let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
+            let mac = macs::find(&all, &args[1]).unwrap_or_else(|e| fail(&e)).clone();
+            let address =
+                args.get(3).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
+            let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
+            rt.block_on(send_file(&store, &mac, &host, port, PathBuf::from(&args[2])));
+        }
         Some("probe") if (2..=4).contains(&args.len()) => {
             let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
             let mac = macs::find(&all, &args[1]).unwrap_or_else(|e| fail(&e)).clone();
@@ -221,6 +233,82 @@ async fn probe(store: &sill_store::Store, mac: &macs::PairedMac, host: &str, por
         bytes / 1000,
         f64::from(frames) / t
     );
+}
+
+/// A file to the host over the session (PROTOCOL.md §13) while its Desktop streams: an offer, then
+/// 256 KiB chunks at most 2 MiB past the host's last progress; the frames that came meanwhile.
+async fn send_file(store: &sill_store::Store, mac: &macs::PairedMac, host: &str, port: u16, path: PathBuf) {
+    use sill_wire::files::{encode_chunk, FileOffer, FileState, FileStatus, MAX_CHUNK, WINDOW};
+    let data = std::fs::read(&path).unwrap_or_else(|e| fail(&format!("{}: {e}", path.display())));
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let hello = sill_wire::Hello { files: Some(1), ..session::hello(&device_name()) };
+    let mut s = session::open_with(store, mac, host, port, hello).await.unwrap_or_else(|e| fail(&e));
+    println!("Connected to {} at {}.", mac.name, s.address);
+    let send = |kind: u8, p: Vec<u8>| s.out.send(session::message(Kind::Unknown(kind), p));
+    let (mut offered, mut accepted, mut sent, mut acked) = (false, false, 0usize, 0u64);
+    let (mut frames, mut frames_after_accept, mut started) = (0u32, 0u32, None::<Instant>);
+    let deadline = Instant::now() + Duration::from_secs(120);
+    loop {
+        if accepted {
+            while sent < data.len() && (sent as u64) - acked < WINDOW {
+                let n = (data.len() - sent).min(MAX_CHUNK);
+                let _ = send(201, encode_chunk(1, sent as u64, &data[sent..sent + n]));
+                sent += n;
+            }
+        }
+        if Instant::now() > deadline {
+            fail("no done from the host within 120 s");
+        }
+        let m = match tokio::time::timeout(Duration::from_secs(5), s.events.recv()).await {
+            Ok(Some(session::Event::Message(m))) => m,
+            Ok(Some(session::Event::Closed(why))) => fail(&format!("closed: {why}")),
+            Ok(None) => fail("closed"),
+            Err(_) => continue,
+        };
+        match m.kind {
+            Kind::WindowList if !offered => {
+                let l = decode::<WindowList>(&m.payload).unwrap_or_else(|| fail("a window list that does not decode"));
+                if l.files != Some(1) {
+                    fail(&format!("the host does not take files (files {:?})", l.files));
+                }
+                offered = true;
+                let _ = s.out.send(session::message(Kind::SelectSource, encode(&StreamSource::Desktop)));
+                let v = Viewport { width: 1280.0, height: 800.0, scale: None, local_cursor: None, fps: Some(60) };
+                let _ = s.out.send(session::message(Kind::Viewport, encode(&v)));
+                let offer = FileOffer { id: 1, name: name.clone(), size: data.len() as u64, kind: None };
+                let _ = send(200, encode(&offer));
+            }
+            Kind::Frame => {
+                frames += 1;
+                if accepted {
+                    frames_after_accept += 1;
+                }
+            }
+            Kind::Unknown(202) => {
+                let st = decode::<FileStatus>(&m.payload).unwrap_or_else(|| fail("a status that does not decode"));
+                match st.state() {
+                    FileState::Accept => {
+                        accepted = true;
+                        started = Some(Instant::now());
+                        println!("  accepted ({frames} frames before)");
+                    }
+                    FileState::Progress => acked = st.received.unwrap_or(acked),
+                    FileState::Done => {
+                        let t = started.map_or(0.0, |t| t.elapsed().as_secs_f64());
+                        println!(
+                            "Done: {} bytes in {t:.2} s ({:.1} MB/s); {frames_after_accept} frames meanwhile ({:.1} fps).",
+                            data.len(),
+                            data.len() as f64 / 1e6 / t.max(1e-6),
+                            f64::from(frames_after_accept) / t.max(1e-6)
+                        );
+                        return;
+                    }
+                    other => fail(&format!("{other:?}: {}", st.message.unwrap_or_default())),
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 /// The agreed harmless input test, as kind 8 messages straight over the session: nothing is

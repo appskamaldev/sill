@@ -7,12 +7,13 @@ use crate::host::{Host, SessionGuard};
 use crate::video::{ClientVideo, Out};
 use sill_pairing::spki;
 use sill_policy::{device_gate, door::Door, viewport};
+use sill_wire::files::{FileOffer, FileState, FileStatus, FILE_OFFER, FILE_PICK};
 use sill_wire::{
     decode, encode, ClientStats, FrameReader, Goodbye, Hello, HostSettingsChange, HostSettingsState, InputEvent, Kind,
     LaunchApp, Limits, Message, StreamSource, Viewport, WindowList, PROTOCOL_CURRENT,
 };
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, WriteHalf};
@@ -45,6 +46,8 @@ pub fn window_list(host: &Host) -> WindowList {
     l.key_repeat = host.input.get().and_then(|i| i.key_repeat());
     l.clipboard = host.clipboard.advertised();
     l.gestures = host.input.get().and_then(|i| i.gestures());
+    // Fork extension: files (kinds 200–203), 0 while "Allow file transfer" is off.
+    l.files = Some(i64::from(*host.files_allowed.borrow()));
     // Locked (upstream LockPolicy): the list has no windows and no clipboard, and says so, so a
     // device explains the still picture ("… is locked. Unlock it to see its windows.").
     if host.apps.get().is_some_and(|a| a.locked()) {
@@ -71,10 +74,17 @@ async fn writer<S: AsyncWrite>(
     in_flight: Arc<AtomicUsize>,
     audio_unsent: Arc<AtomicUsize>,
     stats: Arc<crate::stats::Stats>,
+    file_gate: Arc<FileGate>,
 ) {
     while let Some(o) = rx.recv().await {
         let r = match o {
             Out::Control(b) => w.write_all(&b).await,
+            Out::File(b) => {
+                let r = w.write_all(&b).await;
+                file_gate.pending.store(false, Ordering::SeqCst);
+                file_gate.written.notify_one();
+                r
+            }
             Out::Audio(b) => {
                 let r = w.write_all(&b).await;
                 audio_unsent.fetch_sub(1, Ordering::SeqCst);
@@ -134,6 +144,42 @@ impl Sender {
     }
 }
 
+/// A file chunk this session sends waits unwritten (at most one does).
+#[derive(Default)]
+pub struct FileGate {
+    pending: AtomicBool,
+    written: tokio::sync::Notify,
+}
+
+/// Where a file this session sends goes (`crate::files::send_all`).
+struct FileSender {
+    tx: mpsc::UnboundedSender<Out>,
+    gate: Arc<FileGate>,
+    last_sent: Arc<AtomicU64>,
+    host: Arc<Host>,
+}
+
+impl crate::files::FileOut for FileSender {
+    fn control(&self, bytes: Vec<u8>) {
+        self.last_sent.store(self.host.now_us(), Ordering::Relaxed);
+        let _ = self.tx.send(Out::Control(bytes));
+    }
+
+    async fn chunk(&self, bytes: Vec<u8>) -> bool {
+        while self.gate.pending.swap(true, Ordering::SeqCst) {
+            self.gate.written.notified().await;
+        }
+        self.last_sent.store(self.host.now_us(), Ordering::Relaxed);
+        self.tx.send(Out::File(bytes)).is_ok()
+    }
+}
+
+/// What this session is sending (its task, and where the device's kind 202s go).
+struct Outgoing {
+    task: tokio::task::JoinHandle<()>,
+    statuses: mpsc::UnboundedSender<FileStatus>,
+}
+
 /// Why a session ended.
 enum End {
     Closed,
@@ -152,8 +198,12 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
     let (tx, rx) = mpsc::unbounded_channel();
     let in_flight = Arc::new(AtomicUsize::new(0));
     let audio_unsent = Arc::new(AtomicUsize::new(0));
-    let writer = tokio::spawn(writer(w, rx, in_flight.clone(), audio_unsent.clone(), host.stats.clone()));
+    let file_gate = Arc::new(FileGate::default());
+    let writer =
+        tokio::spawn(writer(w, rx, in_flight.clone(), audio_unsent.clone(), host.stats.clone(), file_gate.clone()));
     let out = Sender { tx: tx.clone(), last_sent: Arc::new(AtomicU64::new(0)), host: host.clone(), audio_unsent };
+    let file_sender =
+        Arc::new(FileSender { tx: tx.clone(), gate: file_gate, last_sent: out.last_sent.clone(), host: host.clone() });
     let name =
         host.paired_name(&fp).filter(|n| !n.is_empty()).unwrap_or_else(|| format!("key {}", spki::key_label(&fp)));
     let started = Instant::now();
@@ -257,6 +307,8 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
     let mut removed = host.removed.subscribe();
     let mut settings = host.hub.settings.subscribe();
     settings.borrow_and_update();
+    let mut files_allowed = host.files_allowed.subscribe();
+    files_allowed.borrow_and_update();
     let mut ticks = tokio::time::interval(TICK);
     ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut sweep = tokio::time::interval(Duration::from_millis(500));
@@ -281,6 +333,11 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
         gesture_arrivals: Vec::new(),
         settings_arrivals: Vec::new(),
         settings_rx: &mut settings,
+        files: false,
+        incoming: None,
+        outgoing: None,
+        file_ids: Arc::new(AtomicU32::new(crate::files::FIRST_HOST_ID)),
+        file_sender,
     };
     for m in early {
         s.handle(m);
@@ -428,6 +485,16 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
                     out.send(message(Kind::WindowList, encode(&window_list(&host))));
                 }
             }
+            changed = files_allowed.changed() => {
+                // "Allow file transfer" turned on or off on the PC: the list says it, and a
+                // transfer under way stops.
+                if changed.is_ok() {
+                    if !*files_allowed.borrow_and_update() {
+                        s.stop_files("file transfer was turned off on the PC");
+                    }
+                    out.send(message(Kind::WindowList, encode(&window_list(&host))));
+                }
+            }
             changed = s.settings_rx.changed() => {
                 // Another session changed the settings: every device hears the new state.
                 if changed.is_ok() {
@@ -456,6 +523,10 @@ pub async fn run<S: AsyncRead + AsyncWrite + Send + 'static>(
             }
         }
     };
+    // A file half received: its .part goes. One being sent stops.
+    s.end_files();
+    // Its file sender holds a sender of the writer's queue: gone, so the writer can end.
+    drop(s);
     host.hub.leave(video_id);
     host.pointer.lock().unwrap().left(video_id);
     host.clipboard.left(video_id);
@@ -517,6 +588,14 @@ struct SessionState<'a> {
     /// When this session's last settings changes came (at most `settings::PER_SECOND` a second).
     settings_arrivals: Vec<Instant>,
     settings_rx: &'a mut tokio::sync::watch::Receiver<crate::settings::Video>,
+    /// Its hello said `files` ≥ 1 (fork extension, kinds 200–203).
+    files: bool,
+    /// The file it is sending this PC, from its accepted offer on.
+    incoming: Option<crate::files::Incoming>,
+    /// What this PC is sending it (a picked file, or the dialog still open).
+    outgoing: Option<Outgoing>,
+    file_ids: Arc<AtomicU32>,
+    file_sender: Arc<FileSender>,
 }
 
 impl SessionState<'_> {
@@ -535,6 +614,7 @@ impl SessionState<'_> {
                 Some(h) => {
                     info!("{}", device_gate::hello_line(&h, &peer.to_string()));
                     self.literal_keys = h.pc_keys.is_some_and(|g| g >= 1);
+                    self.files = h.files.is_some_and(|g| g >= 1);
                     if self.literal_keys {
                         info!("{name} at {peer} sends literal PC keys (pcKeys {}).", h.pc_keys.unwrap_or(0));
                     }
@@ -727,6 +807,7 @@ impl SessionState<'_> {
                 self.host.pointer.lock().unwrap().input_arrived(self.session_id, moves, self.host.now_s());
                 self.input(ev);
             }
+            Kind::Unknown(k @ FILE_OFFER..=FILE_PICK) if self.files_on() => self.file_message(k, &m.payload),
             k => debug!("{name} at {peer}: kind {} ({}) skipped.", k.as_u8(), k.name()),
         }
     }
@@ -761,6 +842,174 @@ impl SessionState<'_> {
             to.name.as_deref().map(|x| format!(", {}", sill_pairing::safe_text::label64(x))).unwrap_or_default()
         );
         self.host.hub.choose_display(to.device);
+    }
+
+    /// Files go both ways: the hello asked, and "Allow file transfer" is on.
+    fn files_on(&self) -> bool {
+        self.files && *self.host.files_allowed.borrow()
+    }
+
+    fn file_status(&self, st: FileStatus) {
+        self.out.send(crate::files::status_message(&st));
+    }
+
+    /// Kinds 200–203 (PROTOCOL.md §13). Every field is the device's and checked; a refusal is a
+    /// kind 202 error with the reason.
+    fn file_message(&mut self, kind: u8, payload: &[u8]) {
+        let name = self.name;
+        let locked = self.host.apps.get().is_some_and(|a| a.locked());
+        match kind {
+            FILE_OFFER => {
+                let Some(offer) = decode::<FileOffer>(payload) else {
+                    debug!("{name}: a file offer that does not decode.");
+                    return;
+                };
+                let refuse = |why: &str| FileStatus::new(offer.id, FileState::Error).with_message(why);
+                if self.incoming.is_some() {
+                    return self.file_status(refuse("one file at a time"));
+                }
+                if locked {
+                    return self.file_status(refuse("the PC is locked"));
+                }
+                let Some(dir) = self.host.received_files_dir() else {
+                    return self.file_status(refuse("this PC takes no files"));
+                };
+                match crate::files::Incoming::start(&dir, &offer) {
+                    Ok(mut i) => {
+                        info!("File from {name}: {} ({} bytes).", i.name, i.size);
+                        self.file_status(FileStatus::new(i.id, FileState::Accept));
+                        if i.size == 0 {
+                            match i.finish() {
+                                Ok(p) => self.file_received(i.id, &p),
+                                Err(e) => self.file_failed(i.id, &e),
+                            }
+                        } else {
+                            self.incoming = Some(i);
+                        }
+                    }
+                    Err(e) => {
+                        info!("File from {name} refused: {e}.");
+                        self.file_status(refuse(&e));
+                    }
+                }
+            }
+            sill_wire::files::FILE_CHUNK => {
+                let Some((id, offset, data)) = sill_wire::files::decode_chunk(payload) else {
+                    debug!("{name}: a file chunk that does not decode.");
+                    return;
+                };
+                let Some(i) = self.incoming.as_mut().filter(|i| i.id == id) else {
+                    debug!("{name}: a chunk of file {id}, which is not coming.");
+                    return;
+                };
+                match i.chunk(offset, data) {
+                    Ok(crate::files::Step::Written) => {}
+                    Ok(crate::files::Step::Progress(n)) => {
+                        self.file_status(FileStatus::new(id, FileState::Progress).with_received(n));
+                    }
+                    Ok(crate::files::Step::Done(p)) => {
+                        self.incoming = None;
+                        self.file_received(id, &p);
+                    }
+                    Err(e) => {
+                        self.incoming = None;
+                        self.file_failed(id, &e);
+                    }
+                }
+            }
+            sill_wire::files::FILE_STATUS => {
+                let Some(st) = decode::<FileStatus>(payload) else {
+                    debug!("{name}: a file status that does not decode.");
+                    return;
+                };
+                // Ids are each sender's own (a device's from 1, this PC's from 0x80000001). A
+                // cancel or error about X stops this PC's incoming X first, else its outgoing X;
+                // accept, progress and done are about what this PC sends.
+                let stops = matches!(st.state(), FileState::Cancel | FileState::Error);
+                if stops && self.incoming.as_ref().is_some_and(|i| i.id == st.id) {
+                    if let Some(i) = self.incoming.take() {
+                        info!(
+                            "File from {name}: {} stopped on the device ({} of {} bytes).",
+                            i.name, i.received, i.size
+                        );
+                    }
+                } else if let Some(o) = self.outgoing.as_ref().filter(|o| !o.task.is_finished()) {
+                    let _ = o.statuses.send(st);
+                }
+            }
+            _ => self.file_pick(locked),
+        }
+    }
+
+    fn file_received(&self, id: u32, path: &std::path::Path) {
+        let shown = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        info!("File from {}: saved as {shown}.", self.name);
+        self.file_status(FileStatus::new(id, FileState::Done));
+    }
+
+    fn file_failed(&self, id: u32, why: &str) {
+        info!("File from {}: stopped ({why}); nothing kept.", self.name);
+        self.file_status(FileStatus::new(id, FileState::Error).with_message(why));
+    }
+
+    /// Kind 203: the PC's file dialog, then each file picked goes to this device.
+    fn file_pick(&mut self, locked: bool) {
+        let name = self.name.to_string();
+        let refuse = |why: &str| FileStatus::new(0, FileState::Error).with_message(why);
+        if self.outgoing.as_ref().is_some_and(|o| !o.task.is_finished()) {
+            return self.file_status(refuse("a file dialog or a file is under way"));
+        }
+        if locked {
+            return self.file_status(refuse("the PC is locked"));
+        }
+        let Some(picker) = self.host.file_picker.get().cloned() else {
+            return self.file_status(refuse("this PC sends no files"));
+        };
+        // The monitor that streams, so the dialog is in front where the device looks.
+        let display = match (self.host.hub.source(), self.host.displays.get()) {
+            (StreamSource::Desktop, Some(d)) => self.host.hub.desktop_display(&d.stops(), false).map(|s| s.device),
+            _ => None,
+        };
+        info!("{name} opened the file dialog on this PC.");
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let out = self.file_sender.clone();
+        let ids = self.file_ids.clone();
+        let task = tokio::spawn(async move {
+            let paths = tokio::task::spawn_blocking(move || picker.pick(display)).await.unwrap_or_default();
+            if paths.is_empty() {
+                info!("{name}: the file dialog closed with nothing picked.");
+                let cancel = crate::files::status_message(&FileStatus::new(0, FileState::Cancel));
+                crate::files::FileOut::control(&*out, cancel);
+                return;
+            }
+            crate::files::send_all(paths, &*out, &mut rx, &ids, &name).await;
+        });
+        self.outgoing = Some(Outgoing { task, statuses: tx });
+    }
+
+    /// Both directions stop, with a cancel to the device (file transfer turned off).
+    fn stop_files(&mut self, why: &str) {
+        if let Some(i) = self.incoming.take() {
+            info!("File from {}: {} stopped ({why}).", self.name, i.name);
+            self.file_status(FileStatus::new(i.id, FileState::Cancel).with_message(why));
+        }
+        if let Some(o) = self.outgoing.take() {
+            if !o.task.is_finished() {
+                o.task.abort();
+                // The file it was on (ids go up one per file).
+                let id = self.file_ids.load(Ordering::Relaxed).wrapping_sub(1);
+                self.file_status(FileStatus::new(id, FileState::Cancel).with_message(why));
+                info!("File to {}: stopped ({why}).", self.name);
+            }
+        }
+    }
+
+    /// The session ended: a half-received file's .part is deleted (its drop), a send stops.
+    fn end_files(&mut self) {
+        self.incoming = None;
+        if let Some(o) = self.outgoing.take() {
+            o.task.abort();
+        }
     }
 
     /// A window picked, an app launched or a window's command: a view a gesture opened is left.

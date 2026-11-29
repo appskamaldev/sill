@@ -59,6 +59,8 @@ public sealed class HostSettings
     public long MaxFps { get; set; }
     public double CaptureScale { get; set; }
     public bool? StartAtLogin { get; set; }
+    /// <summary>"Allow file transfer"; null from a host without file transfer.</summary>
+    public bool? AllowFiles { get; set; }
 }
 
 public sealed class Stats

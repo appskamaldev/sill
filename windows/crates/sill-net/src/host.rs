@@ -36,6 +36,9 @@ pub struct Config {
     pub remote_silence: Duration,
     /// Drain time after a goodbye (upstream `DeviceGate.closeWait`, 1 s).
     pub close_wait: Duration,
+    /// The user's Downloads folder (the host binary's known folder): files from devices go to its
+    /// `Sill` folder. None: no file is taken.
+    pub downloads: Option<std::path::PathBuf>,
 }
 
 impl Config {
@@ -50,6 +53,7 @@ impl Config {
             device_floor: sill_policy::device_gate::floor(),
             remote_silence: Duration::from_secs(8),
             close_wait: Duration::from_secs(1),
+            downloads: None,
         }
     }
 }
@@ -123,6 +127,10 @@ pub struct Host {
     pub displays: std::sync::OnceLock<Arc<dyn crate::displays::DisplaySource>>,
     /// The window list (set once by the host binary); none: no windows are listed.
     pub windows: std::sync::OnceLock<Arc<dyn crate::windows::WindowSource>>,
+    /// The PC's file dialog for kind 203 (set once by the host binary); none: no file is sent.
+    pub file_picker: std::sync::OnceLock<Arc<dyn crate::files::FilePicker>>,
+    /// "Allow file transfer": sessions hear each change (their list says it; transfers stop).
+    pub files_allowed: watch::Sender<bool>,
     started: Instant,
     state: Mutex<State>,
     pub shutdown: watch::Sender<bool>,
@@ -204,6 +212,8 @@ impl Host {
             apps: std::sync::OnceLock::new(),
             windows: std::sync::OnceLock::new(),
             displays: std::sync::OnceLock::new(),
+            file_picker: std::sync::OnceLock::new(),
+            files_allowed: watch::channel(settings.allow_files).0,
             stats,
             started: Instant::now(),
             state: Mutex::new(State {
@@ -260,6 +270,21 @@ impl Host {
         self.store.save_settings(&saved)?;
         s.require_pairing = on;
         Ok(())
+    }
+
+    /// Turns "Allow file transfer" on or off, saved; every session hears it.
+    pub fn set_allow_files(&self, on: bool) -> io::Result<()> {
+        let _s = self.state.lock().unwrap();
+        let mut saved = self.store.settings().unwrap_or_default();
+        saved.allow_files = on;
+        self.store.save_settings(&saved)?;
+        self.files_allowed.send_replace(on);
+        Ok(())
+    }
+
+    /// Where a device's files go: `Downloads\Sill`.
+    pub fn received_files_dir(&self) -> Option<std::path::PathBuf> {
+        self.config.downloads.as_ref().map(|d| d.join("Sill"))
     }
 
     /// Saves the stream settings (every change, so a restart keeps them).

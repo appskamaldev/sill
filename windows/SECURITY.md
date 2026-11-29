@@ -39,6 +39,15 @@ reason to drop one.
   (password managers) is never read nor sent, a deliberate deviation from upstream, which sends
   them (2026-10-29). The host's own writes carry `CanUploadToCloudClipboard` 0, so Windows' cloud
   clipboard does not take a device's text to the person's other PCs.
+- File transfer (fork extension, kinds 200–203, PROTOCOL.md §13): only for paired, pinned
+  sessions whose hello asks, and only while "Allow file transfer" is on (the Network page; off
+  stops a transfer under way). A device's file lands in `Downloads\Sill` under a cleaned name
+  (no path, no stream, no device name, ≤ 255 bytes), never replacing a file, through a `.part` file
+  deleted on cancel, error or disconnect, with the mark of the web (zone 3) so SmartScreen and
+  Office treat it as downloaded; it is never opened, and only its name and size are logged. At
+  most 2 GB, one at a time, refused while the PC is locked. The PC sends only files the person at
+  the PC picks in its own file dialog (a device asks with kind 203; the dialog opens in front);
+  nothing is sent unpicked.
 - No hardcoded credentials; pairing codes and QR secrets are generated per window from the OS CSPRNG
   (`BCryptGenRandom`).
 

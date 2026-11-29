@@ -6,7 +6,7 @@
 //!
 //! Requests: `{"cmd":"status"}`, `{"cmd":"pair"}`, `{"cmd":"cancelPairing"}`,
 //! `{"cmd":"unpair","key":K}`, `{"cmd":"disconnect","key":K}`, `{"cmd":"pause"}`, `{"cmd":"resume"}`,
-//! `{"cmd":"set", "requirePairing"?, "bitrate"?, "maxFps"?, "captureScale"?, "startAtLogin"?}`,
+//! `{"cmd":"set", "requirePairing"?, "bitrate"?, "maxFps"?, "captureScale"?, "startAtLogin"?, "allowFiles"?}`,
 //! `{"cmd":"logs","lines":N}`, `{"cmd":"quit"}`. Replies: `{"ok":true, …}` or `{"ok":false,"error":E}`.
 
 use crate::host::Host;
@@ -123,6 +123,7 @@ impl Control {
                 "maxFps": v.max_fps,
                 "captureScale": v.capture_scale,
                 "startAtLogin": self.platform.start_at_login(),
+                "allowFiles": *h.files_allowed.borrow(),
             },
             "stats": {"fps": s.fps, "kbps": s.kbps, "latencyMs": s.latency_ms, "cpu": s.cpu_percent, "memoryMb": s.memory_mb},
         })
@@ -217,6 +218,13 @@ impl Control {
             if let Err(e) = self.host.set_require_pairing(on) {
                 return err(e.to_string());
             }
+        }
+        if let Some(v) = req.get("allowFiles") {
+            let Some(on) = v.as_bool() else { return err("allowFiles: true or false") };
+            if let Err(e) = self.host.set_allow_files(on) {
+                return err(e.to_string());
+            }
+            tracing::info!("Allow file transfer turned {} from the Sill app.", if on { "on" } else { "off" });
         }
         if let Some(v) = req.get("startAtLogin") {
             let Some(on) = v.as_bool() else { return err("startAtLogin: true or false") };

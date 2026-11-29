@@ -80,11 +80,18 @@ pub struct Settings {
     /// first change, and in files from before).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream: Option<StreamPrefs>,
+    /// "Allow file transfer" (fork extension, kinds 200–203): on unless turned off.
+    #[serde(default = "on")]
+    pub allow_files: bool,
+}
+
+fn on() -> bool {
+    true
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { require_pairing: true, stream: None }
+        Settings { require_pairing: true, stream: None, allow_files: true }
     }
 }
 
@@ -288,7 +295,7 @@ mod tests {
             app: Some("Sill 0.6.2 (1607)".into()),
         };
         s.save_paired(std::slice::from_ref(&d)).unwrap();
-        s.save_settings(&Settings { require_pairing: false, stream: None }).unwrap();
+        s.save_settings(&Settings { require_pairing: false, ..Settings::default() }).unwrap();
         assert_eq!(s.paired().unwrap(), vec![d.clone()]);
         assert!(!s.settings().unwrap().require_pairing);
         let mut list = vec![d.clone()];

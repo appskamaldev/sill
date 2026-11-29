@@ -436,3 +436,221 @@ async fn stream_settings_survive_a_restart() {
     assert_eq!((v.max_fps, v.capture_scale, v.bitrate), (120, 1.0, 15_000_000));
     assert!(!again.require_pairing(), "Require pairing kept beside the stream settings");
 }
+
+// MARK: - File transfer (fork extension, kinds 200–203, PROTOCOL.md §13)
+
+use sha2::{Digest, Sha256};
+use sill_wire::files::{decode_chunk, encode_chunk, FileOffer, FileState, FileStatus, MAX_CHUNK};
+
+const OFFER: Kind = Kind::Unknown(200);
+const CHUNK: Kind = Kind::Unknown(201);
+const STATUS: Kind = Kind::Unknown(202);
+const PICK: Kind = Kind::Unknown(203);
+
+/// Gives the files it was made with, as if picked in the dialog.
+struct Picks(Vec<std::path::PathBuf>);
+
+impl sill_net::files::FilePicker for Picks {
+    fn pick(&self, _: Option<String>) -> Vec<std::path::PathBuf> {
+        self.0.clone()
+    }
+}
+
+fn bytes(n: usize, seed: u8) -> Vec<u8> {
+    (0..n).map(|i| (i as u32).wrapping_mul(2654435761).to_be_bytes()[0] ^ seed).collect()
+}
+
+/// A paired session whose hello says `files` 1: the host, its session, Downloads\Sill and the list.
+async fn files_session(picks: Vec<std::path::PathBuf>) -> (Arc<Host>, Running, Conn, std::path::PathBuf, WindowList) {
+    let downloads = temp_dir();
+    let dl = downloads.clone();
+    let (host, r) = start_with(move |c| c.downloads = Some(dl)).await;
+    let _ = host.file_picker.set(Arc::new(Picks(picks)));
+    let d = device();
+    pair_qr(&host, &r, &d).await;
+    let mut s = dial(r.remote_port, SESSION_ALPN, &d).await.unwrap();
+    s.send(Kind::Hello, br#"{"appVersion":"1.0","protocol":1,"files":1}"#.to_vec()).await;
+    let list = decode::<WindowList>(&s.next_of(Kind::WindowList).await.payload).unwrap();
+    s.next_of(Kind::HostSettings).await;
+    (host, r, s, downloads.join("Sill"), list)
+}
+
+async fn status(s: &mut Conn) -> FileStatus {
+    decode::<FileStatus>(&s.next_of(STATUS).await.payload).unwrap()
+}
+
+fn offer(id: u32, name: &str, size: u64) -> Vec<u8> {
+    encode(&FileOffer { id, name: name.into(), size, kind: None })
+}
+
+fn leftovers(dir: &std::path::Path) -> Vec<String> {
+    std::fs::read_dir(dir)
+        .map(|r| {
+            r.map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with(".part")).collect()
+        })
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn files_a_5_mb_file_each_way_arrives_whole() {
+    let src = temp_dir();
+    std::fs::create_dir_all(&src).unwrap();
+    let to_device = bytes(5 << 20, 0x5a);
+    std::fs::write(src.join("from PC.bin"), &to_device).unwrap();
+    let (_host, _r, mut s, dir, list) = files_session(vec![src.join("from PC.bin")]).await;
+    assert_eq!(list.files, Some(1));
+
+    // Device → PC: 256 KiB chunks, at most 2 MiB unconfirmed.
+    let to_pc = bytes(5 << 20, 0xa5);
+    s.send(OFFER, offer(1, "to PC.bin", to_pc.len() as u64)).await;
+    let a = status(&mut s).await;
+    assert_eq!((a.id, a.state()), (1, FileState::Accept));
+    let (mut sent, mut acked, mut progress) = (0usize, 0u64, 0);
+    let done = loop {
+        while sent < to_pc.len() && sent as u64 - acked < 2 << 20 {
+            let n = (to_pc.len() - sent).min(MAX_CHUNK);
+            s.send(CHUNK, encode_chunk(1, sent as u64, &to_pc[sent..sent + n])).await;
+            sent += n;
+        }
+        let st = status(&mut s).await;
+        match st.state() {
+            FileState::Progress => {
+                progress += 1;
+                acked = st.received.unwrap();
+            }
+            FileState::Done => break st,
+            other => panic!("{other:?} {st:?}"),
+        }
+    };
+    assert_eq!(done.id, 1);
+    assert_eq!(progress, 4, "one progress per MiB before the last");
+    let got = std::fs::read(dir.join("to PC.bin")).unwrap();
+    assert_eq!(Sha256::digest(&got), Sha256::digest(&to_pc));
+    assert!(leftovers(&dir).is_empty());
+    #[cfg(windows)]
+    assert!(std::fs::read_to_string(dir.join("to PC.bin:Zone.Identifier")).unwrap().contains("ZoneId=3"));
+
+    // PC → device: the pick, an offer, chunks in order, never far past what was confirmed.
+    s.send(PICK, b"{}".to_vec()).await;
+    let o = decode::<FileOffer>(&s.next_of(OFFER).await.payload).unwrap();
+    assert_eq!((o.name.as_str(), o.size), ("from PC.bin", to_device.len() as u64));
+    assert!(o.id >= 0x8000_0001);
+    s.send(STATUS, encode(&FileStatus::new(o.id, FileState::Accept))).await;
+    let mut got = Vec::new();
+    let mut confirmed = 0u64;
+    while (got.len() as u64) < o.size {
+        let m = s.next_of(CHUNK).await;
+        let (id, offset, data) = decode_chunk(&m.payload).unwrap();
+        assert_eq!((id, offset), (o.id, got.len() as u64));
+        got.extend_from_slice(data);
+        assert!(got.len() as u64 - confirmed <= (2 << 20) + MAX_CHUNK as u64, "window kept");
+        if got.len() as u64 - confirmed >= 1 << 20 {
+            confirmed = got.len() as u64;
+            s.send(STATUS, encode(&FileStatus::new(o.id, FileState::Progress).with_received(confirmed))).await;
+        }
+    }
+    s.send(STATUS, encode(&FileStatus::new(o.id, FileState::Done))).await;
+    assert_eq!(Sha256::digest(&got), Sha256::digest(&to_device));
+}
+
+#[tokio::test]
+async fn files_hostile_names_oversize_gaps_and_empty_files() {
+    let (_host, _r, mut s, dir, _) = files_session(Vec::new()).await;
+    // Paths and stream names stay inside Downloads\Sill.
+    for (id, name, want) in [
+        (1, "../../evil.bat", "evil.bat"),
+        (2, "C:\\Windows\\win.ini", "win.ini"),
+        (3, "a.txt:Zone.Identifier", "a.txt_Zone.Identifier"),
+        (4, "NUL", "_NUL"),
+        (5, "", "file"),
+    ] {
+        s.send(OFFER, offer(id, name, 3)).await;
+        assert_eq!(status(&mut s).await.state(), FileState::Accept, "{name}");
+        s.send(CHUNK, encode_chunk(id, 0, b"abc")).await;
+        assert_eq!(status(&mut s).await.state(), FileState::Done, "{name}");
+        assert_eq!(std::fs::read(dir.join(want)).unwrap(), b"abc", "{name}");
+    }
+    // The same name again: " (2)", the first kept.
+    s.send(OFFER, offer(6, "evil.bat", 1)).await;
+    status(&mut s).await;
+    s.send(CHUNK, encode_chunk(6, 0, b"z")).await;
+    assert_eq!(status(&mut s).await.state(), FileState::Done);
+    assert_eq!(std::fs::read(dir.join("evil (2).bat")).unwrap(), b"z");
+    assert_eq!(std::fs::read(dir.join("evil.bat")).unwrap(), b"abc");
+    // Over 2 GiB: refused before anything is written.
+    s.send(OFFER, offer(7, "big.iso", (2 << 30) + 1)).await;
+    let st = status(&mut s).await;
+    assert_eq!((st.id, st.state()), (7, FileState::Error));
+    // A gap: an error, and no .part.
+    s.send(OFFER, offer(8, "gap.bin", 10)).await;
+    status(&mut s).await;
+    s.send(CHUNK, encode_chunk(8, 0, b"abc")).await;
+    s.send(CHUNK, encode_chunk(8, 5, b"abc")).await;
+    let st = status(&mut s).await;
+    assert_eq!((st.id, st.state()), (8, FileState::Error));
+    assert!(!dir.join("gap.bin").exists() && leftovers(&dir).is_empty());
+    // Empty: accept, then done at once, no chunk.
+    s.send(OFFER, offer(9, "empty.txt", 0)).await;
+    assert_eq!(status(&mut s).await.state(), FileState::Accept);
+    assert_eq!(status(&mut s).await.state(), FileState::Done);
+    assert_eq!(std::fs::read(dir.join("empty.txt")).unwrap(), b"");
+    // One at a time.
+    s.send(OFFER, offer(10, "one.bin", 10)).await;
+    status(&mut s).await;
+    s.send(OFFER, offer(11, "two.bin", 10)).await;
+    let st = status(&mut s).await;
+    assert_eq!((st.id, st.state()), (11, FileState::Error));
+}
+
+#[tokio::test]
+async fn files_cancel_and_disconnect_mid_way_leave_no_part() {
+    let (_host, _r, mut s, dir, _) = files_session(Vec::new()).await;
+    s.send(OFFER, offer(1, "half.bin", 1 << 20)).await;
+    status(&mut s).await;
+    s.send(CHUNK, encode_chunk(1, 0, &[1; 1000])).await;
+    s.send(STATUS, encode(&FileStatus::new(1, FileState::Cancel))).await;
+    // The pong comes after the cancel is handled.
+    s.send(Kind::Ping, Vec::new()).await;
+    s.next_of(Kind::Pong).await;
+    assert!(leftovers(&dir).is_empty() && !dir.join("half.bin").exists());
+    // Disconnect mid-way.
+    s.send(OFFER, offer(2, "gone.bin", 1 << 20)).await;
+    status(&mut s).await;
+    s.send(CHUNK, encode_chunk(2, 0, &[1; 1000])).await;
+    s.send(Kind::Ping, Vec::new()).await;
+    s.next_of(Kind::Pong).await;
+    assert_eq!(leftovers(&dir).len(), 1);
+    drop(s);
+    let mut left = 1;
+    for _ in 0..100 {
+        left = leftovers(&dir).len();
+        if left == 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(left, 0, "the .part goes with the session");
+    assert!(!dir.join("gone.bin").exists());
+}
+
+#[tokio::test]
+async fn files_nothing_picked_then_turned_off() {
+    let (host, _r, mut s, dir, _) = files_session(Vec::new()).await;
+    s.send(PICK, b"{}".to_vec()).await;
+    let st = status(&mut s).await;
+    assert_eq!((st.id, st.state()), (0, FileState::Cancel));
+    // Turned off: the list says files 0, and an offer is skipped as an unknown kind.
+    host.set_allow_files(false).unwrap();
+    let list = decode::<WindowList>(&s.next_of(Kind::WindowList).await.payload).unwrap();
+    assert_eq!(list.files, Some(0));
+    s.send(OFFER, offer(1, "x.bin", 1)).await;
+    s.send(Kind::Ping, Vec::new()).await;
+    loop {
+        let m = s.next().await.unwrap().unwrap();
+        assert_ne!(m.kind, STATUS, "no answer while off");
+        if m.kind == Kind::Pong {
+            break;
+        }
+    }
+    assert!(!dir.exists() || std::fs::read_dir(&dir).unwrap().next().is_none());
+}
