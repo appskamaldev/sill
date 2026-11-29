@@ -72,6 +72,7 @@ struct HostSettingsPanel: View {
     @AccessibilityFocusState private var headerFocused: Bool
     /// Two seconds on this connection and still no state: the Mac runs a Sill without settings.
     @State private var olderMac = false
+    @State private var showAbout = false   // FORK EXTENSION: AboutView
     /// Bumped when Low Power Mode toggles, so the frame rate note is read again.
     @State private var powerState = 0
     /// This device's switch for three-finger gestures (docs/trackpad-gestures-plan.md §8): on unless
@@ -680,7 +681,20 @@ struct HostSettingsPanel: View {
             thisDevice
             tour
             versionLine
+            aboutLink
         }
+    }
+
+    /// FORK EXTENSION: About Bridge, Sill's attribution and licence (AboutView), under the version line.
+    private var aboutLink: some View {
+        Button { showAbout = true } label: {
+            Text("About Bridge and Licences").font(.footnote).foregroundStyle(Palette.accent)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 12)
+        .sheet(isPresented: $showAbout) { AboutView() }
     }
 
     /// The last line, after Take the Tour's footnote (Noah, 2026-11-11: "at the bottom of settings";
@@ -740,7 +754,7 @@ struct HostSettingsPanel: View {
                 .rowFrame()
             }
             .id(Self.fullScreenRowID)
-            Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote : FullScreenPolicy.Copy.notOffered)
+            Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote(mac: ProcessInfo.processInfo.isMacCatalystApp) : FullScreenPolicy.Copy.notOffered)
             // FORK EXTENSION: Start in Full Screen, on every device.
             Rows {
                 Toggle(isOn: $startInFullScreen) {
@@ -749,7 +763,7 @@ struct HostSettingsPanel: View {
                 .rowFrame()
                 .onChangeCompat(of: startInFullScreen) { _, _ in client.noteAction() }
             }
-            Footnote(text: FullScreenPolicy.Copy.startFootnote)
+            Footnote(text: FullScreenPolicy.Copy.startFootnote(mac: ProcessInfo.processInfo.isMacCatalystApp))
             // A Mac cannot be shaken (FORK EXTENSION).
             if !ProcessInfo.processInfo.isMacCatalystApp {
             Rows {

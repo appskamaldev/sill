@@ -25,9 +25,9 @@
 		<string>_silltest._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Sill scans the code on your Mac to pair with it.</string>
+	<string>Bridge uses the camera only to scan the pairing code your computer shows.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Finds your Mac on the local network.</string>
+	<string>Bridge finds your computers on your local network so you can connect to them.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

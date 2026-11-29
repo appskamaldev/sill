@@ -474,6 +474,10 @@ check(ChromeLevel.shown < ChromeLevel.hidden && ChromeLevel.allCases.count == 2,
 check(ChromeLevel.hidden.rawValue - ChromeLevel.shown.rawValue == 2, "room for a level between (#279's second step)")
 check(FullScreenPolicy.Copy.footnote == "Hides Bridge’s controls, so only the picture shows. Swipe in from the left edge, or choose Show Controls in the keys button, to bring them back.",
       "Full Screen's words")
+// FORK EXTENSION: on a Mac (Catalyst) no word of a swipe: ⌃⌘F or View › Show Controls.
+check(!FullScreenPolicy.Copy.footnote(mac: true).contains("Swipe") && FullScreenPolicy.Copy.footnote(mac: true).contains("⌃⌘F")
+      && !FullScreenPolicy.Copy.startFootnote(mac: true).contains("Swipe") && !FullScreenPolicy.Copy.hintLine(mac: true).contains("Swipe")
+      && FullScreenPolicy.Copy.footnote(mac: false) == FullScreenPolicy.Copy.footnote, "a Mac's words say ⌃⌘F or Show Controls")
 check(FullScreenPolicy.Copy.shakeTitle == "Shake to Show Controls", "the switch's title")
 check(FullScreenPolicy.Copy.shakeFootnote(device: "iPad") == "Shaking your iPad brings the controls back too.", "the switch's words name the device")
 // Use Picture as Trackpad (Kamal, 2026-11-27; "Trackpad in Full Screen" until build 9): off unless turned on; on,

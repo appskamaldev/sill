@@ -545,11 +545,16 @@ enum FullScreenPolicy {
         /// The hint's two lines.
         static let hintTitle = "Controls hidden"
         static let hintLine = "Swipe in from the left edge to bring them back."
+        /// FORK EXTENSION: a Mac (Catalyst) has no edge to swipe in from: the View menu's Show Controls, or ⌃⌘F.
+        static let macHintLine = "Press ⌃⌘F, or choose View › Show Controls, to bring them back."
+        static func hintLine(mac: Bool) -> String { mac ? macHintLine : hintLine }
         /// VoiceOver, every time it hides.
         static let announcement = "Bridge’s controls are hidden. Use the Show Controls action, or the escape gesture, to bring them back."
         /// VoiceOver, when they come back.
         static let startTitle = "Start in Full Screen"
         static let startFootnote = "Connects straight into full screen: the picture alone. Swipe in from the left edge, or choose Show Controls, to get the controls back."
+        static let macStartFootnote = "Connects straight into full screen: the picture alone. Press ⌃⌘F, or choose View › Show Controls, to get the controls back."
+        static func startFootnote(mac: Bool) -> String { mac ? macStartFootnote : startFootnote }
         static let shownAnnouncement = "Bridge’s controls are back."
         /// The hidden picture as one element, for VoiceOver, Switch Control and Voice Control.
         static func pictureLabel(mac: String) -> String { "\(mac)’s picture. Bridge’s controls are hidden." }
@@ -560,6 +565,8 @@ enum FullScreenPolicy {
         static let rowTitle = "Full Screen"
         static let rowHint = "Hides Bridge’s controls."
         static let footnote = "Hides Bridge’s controls, so only the picture shows. Swipe in from the left edge, or choose Show Controls in the keys button, to bring them back."
+        static let macFootnote = "Hides Bridge’s controls, so only the picture shows. Press ⌃⌘F, or choose View › Show Controls, to bring them back."
+        static func footnote(mac: Bool) -> String { mac ? macFootnote : footnote }
         /// Settings › This iPad › Shake to Show Controls, and the line under it.
         static let shakeTitle = "Shake to Show Controls"
         static func shakeFootnote(device: String) -> String { "Shaking your \(device) brings the controls back too." }

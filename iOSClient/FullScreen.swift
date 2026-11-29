@@ -248,7 +248,7 @@ struct FullScreenHint: View {
                 Text(FullScreenPolicy.Copy.hintTitle)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Palette.text)
-                Text(FullScreenPolicy.Copy.hintLine)
+                Text(FullScreenPolicy.Copy.hintLine(mac: ProcessInfo.processInfo.isMacCatalystApp))
                     .font(.footnote)
                     .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
