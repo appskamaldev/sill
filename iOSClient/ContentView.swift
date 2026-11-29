@@ -2431,7 +2431,7 @@ struct ConnectScreen: View {
     }
 
     private var downloadLink: some View {
-        footerLink("Get it at \(SillLinks.siteName)", to: SillLinks.download)
+        footerLink("Get Bridge Host", to: SillLinks.download)
     }
 
     /// Support, then the privacy policy, on one line.
