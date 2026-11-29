@@ -376,6 +376,9 @@ package final class StreamCoordinator {
     /// subscribed, while Share clipboard with devices (`HostConfig.shareClipboard`) is on. Looks at
     /// nothing while nobody subscribes.
     let clipboard: HostClipboard
+    /// FORK EXTENSION: file transfer, kinds 200–203 (HostFileTransfer, docs/file-transfer-plan.md), while
+    /// "Allow file transfer" (`HostConfig.allowFileTransfer`) is on.
+    package let files: HostFileTransfer
     /// The Mac's sound (kind 43, AudioPipeline): the sound of what streams, to the devices that play
     /// it, while Send Audio is on. It follows the source from `active`'s didSet, as the pointer and
     /// the menus do, so the picture always starts first, and nothing of it waits on the picture or the
@@ -467,6 +470,7 @@ package final class StreamCoordinator {
         launchID = launch
         // A synthetic host shares a pasteboard of its own, never this Mac's clipboard.
         clipboard = HostClipboard(server: server, enabled: config.shareClipboard, launchID: launch, synthetic: synthetic)
+        files = HostFileTransfer(server: server, allowed: config.allowFileTransfer, synthetic: synthetic)   // FORK EXTENSION
         let hook = Self.testMenuHook(synthetic: synthetic)
         testMenuPID = hook.pid
         testMenuLine = hook.line
@@ -973,6 +977,7 @@ package final class StreamCoordinator {
         // Share clipboard with devices, at once rather than between pipelines: off must stop what goes
         // out now, not after a restart. The lists say `clipboard` again (or no longer).
         if clipboard.setEnabled(new.shareClipboard) { broadcastList() }
+        if files.setAllowed(new.allowFileTransfer) { broadcastList() }   // FORK EXTENSION: the lists say files 1 or 0
         // Show this account while another user is on the screen (docs/off-console-plan.md), at once too: the
         // gate takes it now (off stops this session's pictures before the next frame), the stream follows.
         let view = lockGate.setOffConsoleView(new.offConsoleView)
@@ -3677,6 +3682,7 @@ package final class StreamCoordinator {
         // This host repeats a device's held key (KeyRepeat), so a device sends it a hardware keyboard's
         // characters as keys.
         list.keyRepeat = KeyRepeat.generation
+        list.files = files.advertised   // FORK EXTENSION: file transfer, 1 or 0 (the switch off)
         // The Desktop's stops (DesktopDisplays), with two or more: a device's button reads "Desktop 2" and
         // steps with kind 47, and VoiceOver names the stop. None from a synthetic host, whose Desktop is the
         // test pattern, but under SILL_TEST_DISPLAYS; none while locked or off console (LockPolicy.list).

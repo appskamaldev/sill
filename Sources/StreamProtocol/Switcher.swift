@@ -106,6 +106,11 @@ public struct WindowList: Codable {
     /// kind 8 keys are a PC's, and its key row names them so (Win, Ctrl, Alt). Set after the initializer,
     /// as `keyRepeat`.
     public var hostPlatform: String?
+    /// FORK EXTENSION (appskamaldev/sill, not upstream): file transfer (FileTransfer.swift,
+    /// docs/file-transfer-plan.md): 1 from a host that takes kinds 200–203 with its "Allow file transfer"
+    /// on, 0 while it is off (the device hides its Files menu), left out by every other host. Set after the
+    /// initializer, as `keyRepeat`.
+    public var files: Int?
 
     public init(macName: String, windows: [WindowInfo], active: StreamSource, launchID: String? = nil,
                 hostVersion: String? = nil, protocol: Int? = nil, gestures: Int? = nil, clipboard: Int? = nil) {

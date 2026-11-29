@@ -500,6 +500,7 @@ enum LockPolicy {
         var l = list
         l.windows = []
         l.clipboard = nil
+        l.files = nil   // FORK EXTENSION: no file transfer while locked (HostFileTransfer refuses it too)
         l.desktopDisplays = nil
         l.desktopDisplay = nil
         l.desktopDisplayNames = nil

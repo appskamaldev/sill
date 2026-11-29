@@ -99,6 +99,14 @@ public enum StreamMessageKind: UInt8 {
                              // whose window list says `desktopDisplays` 2 or more; ignored unless the Desktop
                              // streams, refused while the Mac is locked. A person at the device (DisplayWake).
                              // `{"number": n}` is kept for PR #296's list
+    // FORK EXTENSION (appskamaldev/sill, not upstream): file transfer both ways (FileTransfer.swift,
+    // docs/file-transfer-plan.md), 200 and up so no number upstream takes later can collide. Only between
+    // a device whose hello says `files` 1 and a host whose list says `files` 1; older readers map all four
+    // to `.unknown` and skip them.
+    case fileOffer = 200     // either way: JSON FileOffer, a file about to come
+    case fileChunk = 201     // either way: FileChunk, id(4) offset(8) and at most 256 KiB of the file
+    case fileStatus = 202    // either way: JSON FileStatus, accept, progress, done, cancel or error
+    case filePick = 203      // device → host: JSON FilePick `{}`, show the host's open dialog
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

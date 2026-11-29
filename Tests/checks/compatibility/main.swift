@@ -148,6 +148,17 @@ check(!json(Hello(appVersion: "1.2", protocol: 1)).contains("pcKeys"), "a hello 
 let oddList = Wire.decode(WindowList.self, from: Data(#"{"macName":"Box","windows":[],"active":{"desktop":{}},"launchID":"L","hostPlatform":"linux"}"#.utf8))
 check(oddList != nil && oddList?.hostPlatform == "linux", "a list with an unknown hostPlatform decodes, the value kept")
 check(!bare.contains("hostPlatform"), "a Mac's list leaves hostPlatform out")
+// FORK EXTENSION (docs/file-transfer-plan.md): `Hello.files` and `WindowList.files`, left out when nil, nil from
+// an older peer (which then gets no kind 200–203), and kinds 200–203 skipped as unknown by an older reader.
+check(!json(Hello(appVersion: "1.2", protocol: 1)).contains("files"), "a hello without files leaves the key out")
+check(!bare.contains("files"), "a list without files leaves the key out")
+check(decodedOld?.files == nil && !FileTransfer.takes(decodedOld?.files), "an older host's list: no files, no file kinds")
+check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"1.2"}"#.utf8))?.files == nil, "an older device's hello: no files")
+check(Wire.decode(Hello.self, from: Data(#"{"files":1}"#.utf8))?.files == 1, "a hello with files 1 decodes")
+check(Wire.decode(Hello.self, from: Data(#"{"files":"1"}"#.utf8)) == nil, "files as a string does not decode")
+var filesList = WindowList(macName: "PC", windows: [], active: .desktop)
+filesList.files = 0
+check(json(filesList).contains(#""files":0"#) && !FileTransfer.takes(0), "files 0 says the switch is off")
 check(StreamMessageKind.hello.rawValue == 23 && StreamMessageKind(rawValue: 23) == .hello, "kind 23 is hello")
 let helloMessage = StreamMessage(kind: .hello, timestamp: 1, isKeyframe: false, payload: Wire.encode(hello)).serialized()
 check(StreamMessage.parseHeader(helloMessage)?.kind == .hello, "the hello's header parses")

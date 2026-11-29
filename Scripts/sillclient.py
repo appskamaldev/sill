@@ -727,8 +727,8 @@ if big_payload:
     print(f"  sent a header announcing {big_payload} payload bytes")
 if "--junk" in flags:
     # Kinds this host does not know: it must skip their payloads and keep serving.
-    s.sendall(msg(200, b"hello") + msg(201) + msg(6, json.dumps(sel).encode()))
-    print("  sent two unknown-kind messages (200 with 5 bytes, 201 empty)")
+    s.sendall(msg(210, b"hello") + msg(211) + msg(6, json.dumps(sel).encode()))
+    print("  sent two unknown-kind messages (210 with 5 bytes, 211 empty; 200–203 are the fork's file kinds)")
 def pointer_input(action, x, y):
     """A kind 8 pointer event, as the Swift InputEvent encodes it."""
     return msg(8, json.dumps({"pointer": {"_0": action, "x": x, "y": y}}).encode())
