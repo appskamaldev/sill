@@ -15,3 +15,13 @@
   hooks, 5 MiB each way, SHA-256 equal.
 - Untested: the pickers, the chip and Share by hand; the NSOpenPanel on a real Mac host; a transfer during a
   move between connections; the Windows host.
+- Rename (Kamal, 2026-11-29; branch `task/rename-bridge`): the fork's apps show as "Bridge" (the iOS display name,
+  its visible copy, Sill.app's menus, status item, Settings and pairing window, CFBundleName/DisplayName), and files
+  land in Downloads/Bridge. Bundle IDs, keychain and defaults names, `_sill._tcp`, the ALPNs, `sill://`, code and
+  file names and /Applications/Sill.app stay. Log lines and Sill.app's updater words were left as they were.
+- Start in Full Screen and ⌃⌘F (Kamal, 2026-11-29): Settings › This device › Start in Full Screen (off by
+  default) hides the bar once a session may (FullScreenPolicy.startsHidden), and again after anything that brought
+  it back by itself, until the person shows the controls. On a Mac the window's own full screen counts as covering
+  the screen (FullScreenPolicy.covers, the scene's `isFullScreen`): the green button, Window › Enter Full Screen
+  and macOS's own ⌃⌘F enter it and the bar hides. ⌃⌘F on an iPad with a keyboard is Bridge's
+  (InputOverlayView, FullScreenPolicy.isToggleChord), never sent to the host. Builds 19 (rename) and 20.

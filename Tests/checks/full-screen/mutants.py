@@ -8,6 +8,13 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/FullScreenPolicy.swift")
 orig = open(SRC).read()
 MUTANTS = {
+    # FORK EXTENSION: Start in Full Screen and ⌃⌘F.
+    "B1 start without the switch": ("switchOn && pending && hideAllowed", "pending && hideAllowed"),
+    "B2 start again and again": ("switchOn && pending && hideAllowed", "switchOn && hideAllowed"),
+    "B3 start on by default": ("static let startDefault = false", "static let startDefault = true"),
+    "B4 the chord on an iPhone": ("guard macOrPad, usage == 9 else { return false }", "guard usage == 9 else { return false }"),
+    "B6 a Mac's full screen ignored": ("macFullScreen ?? frameCovers", "frameCovers"),
+    "B5 extra modifiers taken": ("modifierFlags & (shift | control | option | command) == control | command", "modifierFlags & (control | command) == control | command"),
     # EdgeSwipe: the band, the judging distance, the direction, the clock, a second finger, the lift.
     "S1 the band's edge left out": ("else if x > band { verdict = .notASwipe(.outsideBand) }", "else if x >= band { verdict = .notASwipe(.outsideBand) }"),
     "S2 no band": ("else if x > band { verdict = .notASwipe(.outsideBand) }", "else if false { verdict = .notASwipe(.outsideBand) }"),

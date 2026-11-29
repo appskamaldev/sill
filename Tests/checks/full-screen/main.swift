@@ -617,5 +617,28 @@ do {
     check(K.Copy.label == "Keys and shortcuts", "VoiceOver's name")
 }
 
+// FORK EXTENSION (Kamal, 2026-11-29): Start in Full Screen and ⌃⌘F.
+do {
+    typealias P = FullScreenPolicy
+    check(P.startKey == "Sill.startInFullScreen" && P.startDefault == false, "Start in Full Screen: its key, off by default")
+    for on in [false, true] { for pending in [false, true] { for allowed in [false, true] {
+        check(P.startsHidden(switchOn: on, pending: pending, hideAllowed: allowed) == (on && pending && allowed),
+              "startsHidden(on \(on), pending \(pending), allowed \(allowed))")
+    } } }
+    let shift = 1 << 17, control = 1 << 18, option = 1 << 19, command = 1 << 20, caps = 1 << 16, pad = 1 << 21
+    check(P.isToggleChord(usage: 9, modifierFlags: control | command, macOrPad: true), "⌃⌘F toggles")
+    check(P.isToggleChord(usage: 9, modifierFlags: control | command | caps | pad, macOrPad: true), "Caps Lock and the keypad flag ignored")
+    check(!P.isToggleChord(usage: 9, modifierFlags: control | command, macOrPad: false), "never on an iPhone")
+    check(!P.isToggleChord(usage: 10, modifierFlags: control | command, macOrPad: true), "⌃⌘G is not it")
+    for m in [command, control, control | command | shift, control | command | option, 0, option | command] {
+        check(!P.isToggleChord(usage: 9, modifierFlags: m, macOrPad: true), "F with \(m) is the host's")
+    }
+    check(P.Copy.startTitle == "Start in Full Screen", "the switch's title")
+    for frame in [false, true] {
+        check(P.covers(frameCovers: frame, macFullScreen: nil) == frame, "no Mac answer: the frames")
+        check(P.covers(frameCovers: frame, macFullScreen: true) && !P.covers(frameCovers: frame, macFullScreen: false), "a Mac: its window's full screen")
+    }
+}
+
 print("full-screen: \(checks) checks, \(failures) failed (\(swiped) of 30,000 random strokes swiped in, \(outside) let go at their landing)")
 exit(failures == 0 ? 0 : 1)

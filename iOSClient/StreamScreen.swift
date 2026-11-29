@@ -338,6 +338,9 @@ struct StreamScreen: View {
     @AppStorage(StreamScreen.fullScreenHintsKey) private var hintsShown = 0
     /// Shake to Show Controls (Settings › This iPad): on unless turned off (FullScreenPolicy.shakeShows).
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    /// FORK EXTENSION: Start in Full Screen (FullScreenPolicy.startsHidden): this session has yet to hide for it.
+    @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = FullScreenPolicy.startDefault
+    @State private var startHidePending = false
     /// This screen turned iOS's Shake to Undo off for the app (FullScreenPolicy.shakeToUndoOff), so it is the
     /// one to turn it back on.
     @State private var shakeToUndoTurnedOff = false
@@ -640,6 +643,7 @@ struct StreamScreen: View {
             // source keeps the zoom where it is on the pane).
             zoom.reset()
             if source != .none { withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false } }
+            startHiddenIfDue()   // FORK EXTENSION
             // Another source, whoever picked it: the Mac's caret is in another window (#138). A pick or a
             // launch from this device has let go of what was typed already, before it went out.
             overlay.caretMayHaveMoved()
@@ -647,8 +651,15 @@ struct StreamScreen: View {
             // is for a host that restarted, or a window that was picked from the Mac's side.
             sendViewport()
         }
-        .onChangeCompat(of: client.connected) { _, up in
+        .onChangeCompat(of: client.connected, initial: true) { _, up in
             if up { sendViewport() }
+            // FORK EXTENSION: Start in Full Screen, once per session.
+            startHidePending = up
+            startHiddenIfDue()
+        }
+        // FORK EXTENSION: ⌃⌘F from a hardware keyboard (InputOverlayView), in and out of full screen.
+        .onReceive(NotificationCenter.default.publisher(for: InputOverlayView.toggleFullScreen)) { _ in
+            if chrome == .shown { hideChrome(by: "⌃⌘F") } else { showChrome(by: "⌃⌘F") }
         }
         // A hardware keyboard (docs/hardware-keyboard-plan.md §2): the input view takes the keyboard by
         // itself while one is attached and nothing open takes it, never as the person's own.
@@ -663,7 +674,10 @@ struct StreamScreen: View {
         .onChangeCompat(of: shakeShowsControls) { _, _ in applyShakeToUndo() }
         .onChangeCompat(of: FullScreenPolicy.mustShow(fullScreenSituation)) { _, reason in
             if let reason, chrome != .shown { showChrome(by: reason.rawValue, person: false) }
+            if reason == nil { startHiddenIfDue() }   // FORK EXTENSION
         }
+        // FORK EXTENSION: Start in Full Screen waits for a hide to be allowed (on a Mac, the window filling the screen).
+        .onChangeCompat(of: FullScreenPolicy.hideAllowed(fullScreenSituation)) { _, allowed in if allowed { startHiddenIfDue() } }
         // The stream rate follows the panel (`StreamClient.wantedFPS`): re-send when Low Power Mode
         // toggles or the screen's mode changes. Both notifications can arrive off the main thread.
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
@@ -1376,6 +1390,15 @@ struct StreamScreen: View {
         #endif
     }
 
+    /// FORK EXTENSION: Start in Full Screen hides the interface once a session may (FullScreenPolicy.startsHidden).
+    private func startHiddenIfDue() {
+        guard FullScreenPolicy.startsHidden(switchOn: startInFullScreen, pending: startHidePending,
+                                            hideAllowed: chrome == .shown && FullScreenPolicy.hideAllowed(fullScreenSituation)) else { return }
+        // Still pending: what brings the controls back by itself (the window leaving full screen, a lock) hides them
+        // again once it is over; only the person bringing them back ends it (`showChrome`).
+        hideChrome(by: "Start in Full Screen")
+    }
+
     /// Brings the interface back: the swipe in, a shake, an assistive technology, the pointer at the edge, the
     /// harness, or by itself (`person` false: FullScreenPolicy.mustShow).
     private func showChrome(by why: String, person: Bool = true) {
@@ -1390,7 +1413,7 @@ struct StreamScreen: View {
         applyShakeToUndo()
         if keyboardBeforeHide { overlay.setKeyboard(shown: true) }
         keyboardBeforeHide = false
-        if person { client.noteAction() }
+        if person { client.noteAction(); startHidePending = false }   // FORK EXTENSION: the person wants the controls
         if voiceOverEnabled { UIAccessibility.post(notification: .screenChanged, argument: FullScreenPolicy.Copy.shownAnnouncement) }
         #if DEBUG
         print("full screen: shown by \(why)")

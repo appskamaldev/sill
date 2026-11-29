@@ -95,6 +95,8 @@ struct HostSettingsPanel: View {
     @AppStorage(HostKeys.commandAsControlKey) private var commandAsControl = HostKeys.commandAsControlDefault
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
+    /// FORK EXTENSION: Start in Full Screen (FullScreenPolicy.startKey), off unless turned on.
+    @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = FullScreenPolicy.startDefault
     /// Use Picture as Trackpad (FullScreenPolicy.trackpadKey): off unless turned on, read by the stream screen,
     /// never sent.
     @AppStorage(FullScreenPolicy.trackpadKey) private var trackpadInFullScreen = FullScreenPolicy.trackpadDefault
@@ -736,6 +738,15 @@ struct HostSettingsPanel: View {
             }
             .id(Self.fullScreenRowID)
             Footnote(text: fullScreen.coversScreen ? FullScreenPolicy.Copy.footnote : FullScreenPolicy.Copy.notOffered)
+            // FORK EXTENSION: Start in Full Screen, on every device.
+            Rows {
+                Toggle(isOn: $startInFullScreen) {
+                    Text(FullScreenPolicy.Copy.startTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+                .onChangeCompat(of: startInFullScreen) { _, _ in client.noteAction() }
+            }
+            Footnote(text: FullScreenPolicy.Copy.startFootnote)
             // A Mac cannot be shaken (FORK EXTENSION).
             if !ProcessInfo.processInfo.isiOSAppOnMac {
             Rows {

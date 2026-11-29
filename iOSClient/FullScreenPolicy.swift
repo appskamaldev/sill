@@ -354,6 +354,11 @@ enum FullScreenPolicy {
             && abs(window.maxX - screen.maxX) <= 0.5 && abs(window.maxY - screen.maxY) <= 0.5
     }
 
+    /// FORK EXTENSION (Kamal, 2026-11-29): whether the window covers the screen, on a Mac (Designed for iPad) from its
+    /// window's own full screen (`macFullScreen`, the scene's; nil elsewhere or where it cannot be read), since its
+    /// frames there never match the screen's; else from the frames (`offered`).
+    static func covers(frameCovers: Bool, macFullScreen: Bool?) -> Bool { macFullScreen ?? frameCovers }
+
     /// Why the interface must come back now, if it must (the first reason in `ShowReason`'s order), or nil.
     /// While hidden the stream screen asks at every change; a reason that holds also keeps a hide from
     /// starting (`hideAllowed`).
@@ -372,6 +377,29 @@ enum FullScreenPolicy {
     /// and nothing open over the stream (the row closes the panel first).
     static func hideAllowed(_ s: Situation) -> Bool {
         mustShow(s) == nil && !s.somethingOpen
+    }
+
+    // MARK: Start in Full Screen and ⌃⌘F (FORK EXTENSION, Kamal 2026-11-29)
+
+    /// Start in Full Screen (Settings › This iPad), a Bool on this device, off unless turned on: a session starts
+    /// with the interface hidden, as Settings › Full Screen hides it, once a hide may start.
+    static let startKey = "Sill.startInFullScreen"
+    static let startDefault = false
+
+    /// Whether to hide the interface now for Start in Full Screen: the switch on, this session not yet hidden by it
+    /// (`pending`: set as a session connects, cleared only when the person brings the controls back, so what brought
+    /// them back by itself, such as a Mac window leaving full screen, hides them again once it is over), and a hide
+    /// allowed now (`hideAllowed`). Only once per session: the controls the person brings back stay.
+    static func startsHidden(switchOn: Bool, pending: Bool, hideAllowed: Bool) -> Bool {
+        switchOn && pending && hideAllowed
+    }
+
+    /// ⌃⌘F, the keyboard's way in and out of full screen: on a Mac (Designed for iPad) or an iPad, F (HID usage 9)
+    /// with exactly ⌃ and ⌘ among ⇧ ⌃ ⌥ ⌘ (Caps Lock and the keypad flag ignored). It never reaches the host.
+    static func isToggleChord(usage: UInt16, modifierFlags: Int, macOrPad: Bool) -> Bool {
+        guard macOrPad, usage == 9 else { return false }
+        let shift = 1 << 17, control = 1 << 18, option = 1 << 19, command = 1 << 20
+        return modifierFlags & (shift | control | option | command) == control | command
     }
 
     // MARK: The shake
@@ -520,6 +548,8 @@ enum FullScreenPolicy {
         /// VoiceOver, every time it hides.
         static let announcement = "Bridge’s controls are hidden. Use the Show Controls action, or the escape gesture, to bring them back."
         /// VoiceOver, when they come back.
+        static let startTitle = "Start in Full Screen"
+        static let startFootnote = "Connects straight into full screen: the picture alone. Swipe in from the left edge, or choose Show Controls, to get the controls back."
         static let shownAnnouncement = "Bridge’s controls are back."
         /// The hidden picture as one element, for VoiceOver, Switch Control and Voice Control.
         static func pictureLabel(mac: String) -> String { "\(mac)’s picture. Bridge’s controls are hidden." }

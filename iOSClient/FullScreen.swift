@@ -123,7 +123,14 @@ struct FullScreenEdges: UIViewRepresentable {
                 DispatchQueue.main.async { report(now) }
             }
             let frame = window.convert(window.bounds, to: screen.coordinateSpace)
-            let now = FullScreenPolicy.offered(window: frame, screen: screen.bounds)
+            // FORK EXTENSION: on a Mac, the window's own full screen (green button, Window › Enter Full Screen).
+            var macFullScreen: Bool?
+            if ProcessInfo.processInfo.isiOSAppOnMac, let scene = window.windowScene,
+               scene.responds(to: NSSelectorFromString("isFullScreen")) {
+                macFullScreen = scene.value(forKey: "fullScreen") as? Bool
+            }
+            let now = FullScreenPolicy.covers(frameCovers: FullScreenPolicy.offered(window: frame, screen: screen.bounds),
+                                              macFullScreen: macFullScreen)
             guard now != covers else { return }
             covers = now
             #if DEBUG
@@ -487,3 +494,4 @@ extension FullScreenKeys {
     /// The keys button's and panel's background over the video: dark glass drawn once, no live blur.
     static let fill = Color(white: 0.1).opacity(0.82)
 }
+
