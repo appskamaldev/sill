@@ -1103,11 +1103,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the sound harness's device compile AudioDecoder too. The Settings panel (`HostSettingsPanel`)
   holds the sound's two switches: the Mac's group's Send Audio (for every device, with a "Beta"
   tag) and Mute right under it; no bar has a Sound button (Noah, 2026-10-27).
+  FORK EXTENSION: `Store.xcconfig` is the configuration Store's (Bridge for the App Store and
+  TestFlight: com.appskamaldev.bridge, iPhone and iPad only, its own version and build; Debug and
+  Release stay the dev build), `AboutView.swift` About Bridge with Sill's attribution and the
+  repository's LICENSE (a resource of the target), and `Packaging/ExportOptions-bridge-*.plist`
+  its export and upload (docs/steps/2026-11-29-task-testflight.md).
   `Info-Debug.plist` is the Debug configuration's Info.plist: Info.plist's
   keys, with `_silltest._tcp` beside `_sill._tcp` for the harness's
   `-SillServiceType` (Release declares `_sill._tcp` alone).
   `PrivacyInfo.xcprivacy`, a resource of the target, is the privacy manifest:
-  it declares UserDefaults (CA92.1), `systemUptime` (35F9.1) and the active
+  it declares UserDefaults (CA92.1), `systemUptime` (35F9.1), disk space (E174.1, the free space a
+  received file needs; FORK EXTENSION) and the active
   keyboards (54BD.1: `UITextInputMode.activeInputModes`, which decides whether ⌃Space is
   iPadOS's keyboard switch or the Mac's, #138; found by release-ios.sh's check on 2026-10-29,
   which refuses an export App Store Connect would refuse, ITMS-91053), and any new use of a

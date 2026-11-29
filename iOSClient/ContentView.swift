@@ -1309,6 +1309,8 @@ struct ConnectScreen: View {
     @State private var lastUnanswered: String?
     /// The banner the × put away (a Local Network one is not the client's to clear).
     @State private var dismissedBanner: HomeGallery.Banner?
+    /// FORK EXTENSION: About Bridge (AboutView), from the More menu.
+    @State private var showAbout = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     @ScaledMetric(relativeTo: .body) private var tileThumb: CGFloat = 96
@@ -2192,8 +2194,11 @@ struct ConnectScreen: View {
                         }
                     }
                 }
+                // FORK EXTENSION: About Bridge, Sill's attribution and licence (AboutView).
+                Button { showAbout = true } label: { Label("About Bridge", systemImage: "info.circle") }
             } label: { toolbarCircle("ellipsis") }
             .accessibilityLabel("More")
+            .sheet(isPresented: $showAbout) { AboutView() }
         }
     }
 
