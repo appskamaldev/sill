@@ -476,7 +476,7 @@ struct StreamScreen: View {
                    FullScreenKeys.shows(hidden: hidden, laptopPose: posture.info(in: geo.size).horizontalBand != nil, room: room.size) {
                     FullScreenKeysButton(platform: client.hostPlatform, latched: latched, latch: $latched, room: room,
                                          insets: insets, screen: geo.size, send: { client.sendFromKeyRow($0) },
-                                         showControls: { showChrome(by: "the keys panel") })
+                                         showControls: { showChrome(by: "the keys panel") }, files: client.files)
                         .equatable()
                         .transition(.opacity)
                 }
@@ -588,6 +588,13 @@ struct StreamScreen: View {
             #endif
         }
         .background(Color.black)
+        // FORK EXTENSION: file transfer's chip at the top, over everything but the sheets, and its pickers.
+        .overlay(alignment: .top) {
+            FilesChip(files: client.files)
+                .padding(.top, 12)
+                .padding(.horizontal, 16)
+        }
+        .filesPickers(client.files)
         .overlayPreferenceValue(WindowMenuAnchorKey.self) { anchor in
             if let anchor, let id = windowMenu, let window = client.windows.first(where: { $0.id == id }) {
                 WindowLightsMenu(anchor: anchor, window: window,
@@ -2210,6 +2217,11 @@ private struct TopBar: View {
                              offered: client.textScaleOffersOff, available: client.textScaleSelectable,
                              unavailableHint: client.textScaleUnavailableHint)
                 .tourTarget(.textSize)
+
+            // FORK EXTENSION: file transfer's menu (DeviceFiles), while the host takes files.
+            FilesBarSlot(files: client.files, width: metrics.buttonWidth, height: metrics.buttonHeight, spacing: metrics.buttonSpacing)
+                .opacity(scaleOpen ? 0 : 1)
+                .allowsHitTesting(!scaleOpen)
 
             button(open: keyboardShown, symbol: "keyboard", label: "Keyboard",
                    accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
