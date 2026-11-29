@@ -223,7 +223,7 @@ enum HomeGallery {
         case .newKey:
             title = "\(mac) has a new key since this \(device) paired"; line = "Pair again to use it."; action = .pairAgain
         case .remoteOff:
-            title = "\(mac) turned off Remote Access"; line = "Connect at home, or turn it on again in Bridge on that computer."
+            title = "\(mac) turned off Remote Access"; line = "Connect at home, or turn it on again in Bridge Host on that computer."
             action = nil
         case .updateNeeded:
             title = "Update Bridge on this \(device)"

@@ -121,8 +121,8 @@ struct AddMacCard: View {
                 .font(.footnote)
                 .foregroundStyle(Palette.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(typed ? "Type the address and code that Bridge shows on your Mac or PC."
-                       : "Show Bridge’s pairing code on your computer (on a Mac, choose Pair iPhone or iPad… in the Bridge menu; on a PC, open Pair), then point this \(device) at it.")
+            Text(typed ? "Type the address and code that Bridge Host shows on your Mac or PC."
+                       : "Show Bridge Host’s pairing code on your computer (on a Mac, choose Pair iPhone or iPad… in the Bridge Host menu; on a PC, open Pair), then point this \(device) at it.")
                 .font(.subheadline)
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)

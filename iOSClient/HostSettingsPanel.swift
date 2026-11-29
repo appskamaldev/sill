@@ -596,7 +596,7 @@ struct HostSettingsPanel: View {
                     .disabled(send == nil)
                     .accessibilityLabel("Send Audio, beta")
                     .accessibilityInputLabels(["Send Audio"])
-                    .accessibilityHint(send == nil ? (pc ? "Not available from a PC yet." : "Update Bridge on \(mac) to use this.") : "")
+                    .accessibilityHint(send == nil ? (pc ? "Not available from a PC yet." : "Update Bridge Host on \(mac) to use this.") : "")
                     .rowFrame()
                     // Mute, right under Send Audio (Noah, 2026-10-27): this device's own (`soundMuted`,
                     // off by default, remembered, never sent), the only control of the Mac's sound on the
@@ -645,11 +645,11 @@ struct HostSettingsPanel: View {
                     Footnote(text: locked ?? directFooter(on: direct))
                 }
                 if !state.persistent {
-                    Footnote(text: "\(mac) keeps these until Bridge quits there.")
+                    Footnote(text: "\(mac) keeps these until Bridge Host quits there.")
                 }
                 awayFromHome
             } else if olderMac {
-                Label("Update Bridge on \(mac) to change these from here.", systemImage: "arrow.down.circle")
+                Label("Update Bridge Host on \(mac) to change these from here.", systemImage: "arrow.down.circle")
                     .font(.body)
                     .foregroundStyle(Palette.text)
                     .fixedSize(horizontal: false, vertical: true)
@@ -877,7 +877,7 @@ struct HostSettingsPanel: View {
 
     /// With Remote Access off on the Mac: how to reach it away from home.
     static func turnOnRemoteAccess(_ mac: String) -> String {
-        "To reach \(mac) away from home, turn on Remote Access in Bridge there."
+        "To reach \(mac) away from home, turn on Remote Access in Bridge Host there."
     }
 
     // MARK: This device
@@ -1096,7 +1096,7 @@ struct HostSettingsPanel: View {
         case false?:
             return "Beta. Turn this on to hear what streams on every connected device; \(mac) keeps playing it too." + mute
         case nil:
-            return "Beta. Update Bridge on \(mac) to hear its sound on this \(device)."
+            return "Beta. Update Bridge Host on \(mac) to hear its sound on this \(device)."
         }
     }
 
@@ -1135,7 +1135,7 @@ struct HostSettingsPanel: View {
     /// Under the switch: where the gestures go and what they do, or why nothing happens.
     private var gesturesFooter: String {
         guard gesturesOn else { return "Three-finger strokes do nothing while this is off." }
-        guard macTakesGestures else { return "Update Bridge on \(mac) to use these." }
+        guard macTakesGestures else { return "Update Bridge Host on \(mac) to use these." }
         // VoiceOver keeps three-finger swipes and taps for itself, and no touch of them reaches Sill.
         var text = voiceOver ? "VoiceOver keeps three-finger gestures for itself, so the rows above do them on \(mac) instead."
             : "Three fingers on the trackpad or over the stream."

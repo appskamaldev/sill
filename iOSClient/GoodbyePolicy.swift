@@ -54,7 +54,7 @@ enum GoodbyePolicy {
         }
         switch goodbye.reason {
         case Goodbye.quit:
-            return Outcome(text: "\(mac) quit Bridge. This \(device) reconnects when it’s back.",
+            return Outcome(text: "\(mac) quit Bridge Host. This \(device) reconnects when it’s back.",
                            reconnect: true, remoteAllowed: saved, isNotice: false)
         case Goodbye.removed:
             return Outcome(text: "\(mac) removed this \(device). To use it again, pair it again.",

@@ -8,12 +8,12 @@ enum MainMenu {
     static func make() -> NSMenu {
         let main = NSMenu()
 
-        let sill = submenu(in: main, title: "Bridge")
-        sill.addItem(withTitle: "About Bridge", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let sill = submenu(in: main, title: "Bridge Host")
+        sill.addItem(withTitle: "About Bridge Host", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         sill.addItem(.separator())
         sill.addItem(withTitle: "Settings…", action: #selector(AppDelegate.showSettings(_:)), keyEquivalent: ",")
         sill.addItem(.separator())
-        sill.addItem(withTitle: "Quit Bridge", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        sill.addItem(withTitle: "Quit Bridge Host", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         let edit = submenu(in: main, title: "Edit")
         edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
