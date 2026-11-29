@@ -197,7 +197,7 @@ async fn probe(store: &sill_store::Store, mac: &macs::PairedMac, host: &str, por
                     match m.kind {
                         Kind::WindowList => {
                             if let Some(l) = decode::<WindowList>(&m.payload) {
-                                println!("  window list at {:.2}s: \"{}\", {} windows, active {:?}", start.elapsed().as_secs_f64(), l.mac_name, l.windows.len(), l.active);
+                                println!("  window list at {:.2}s: \"{}\", {} windows, active {:?}, files {:?}, hostVersion {:?}", start.elapsed().as_secs_f64(), l.mac_name, l.windows.len(), l.active, l.files, l.host_version);
                             }
                             if !selected {
                                 selected = true;
