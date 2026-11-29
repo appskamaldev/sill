@@ -2195,7 +2195,7 @@ struct ConnectScreen: View {
                     }
                 }
                 // FORK EXTENSION: About Bridge, Sill's attribution and licence (AboutView).
-                Button { showAbout = true } label: { Label("About Bridge", systemImage: "info.circle") }
+                Button { showAbout = true } label: { Label("About Bridge Remote", systemImage: "info.circle") }
             } label: { toolbarCircle("ellipsis") }
             .accessibilityLabel("More")
             .sheet(isPresented: $showAbout) { AboutView() }
