@@ -354,6 +354,13 @@ struct PhonePortraitLayout: Equatable {
         return (CGRect(x: aa.midX - rulerWidth / 2, y: row.minY, width: rulerWidth, height: buttonHeight), rulerStep)
     }
 
+    /// FORK EXTENSION: row 1 as `count` equal buttons (the five, Menus beside them, and Files after Aa while the
+    /// host takes files), and the Aa ruler's points per detent on the button at `aa`.
+    func row1Split(count: Int, aa: Int) -> (buttons: [CGRect], rulerStep: CGFloat) {
+        let buttons = Self.split(row1, count: count, gap: Self.gap)
+        return (buttons, Self.ruler(on: buttons[min(aa, buttons.count - 1)], in: row1).1)
+    }
+
     /// `count` equal parts of `row`, `gap` apart, filling it.
     private static func split(_ row: CGRect, count: Int, gap: CGFloat) -> [CGRect] {
         let each = max(0, (row.width - CGFloat(count - 1) * gap) / CGFloat(count))

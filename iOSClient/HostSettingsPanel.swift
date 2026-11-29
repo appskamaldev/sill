@@ -224,6 +224,9 @@ struct HostSettingsPanel: View {
                                              leadingInset: geo.safeAreaInsets.leading, trailingInset: geo.safeAreaInsets.trailing,
                                              fold: duoFold, rightToLeft: layoutDirection == .rightToLeft)
             arranged(layout)
+                #if targetEnvironment(macCatalyst)
+                .toggleStyle(MacCheckboxToggleStyle())     // FORK EXTENSION: a Mac's settings check their boxes
+                #endif
                 #if DEBUG
                 // The console's line for the photo gates: how the pane sits on this screen, at each change.
                 .onChangeCompat(of: layout.description, initial: true) { _, line in print("settings: " + line) }
@@ -593,7 +596,7 @@ struct HostSettingsPanel: View {
                     .disabled(send == nil)
                     .accessibilityLabel("Send Audio, beta")
                     .accessibilityInputLabels(["Send Audio"])
-                    .accessibilityHint(send == nil ? (pc ? "Not available from a PC yet." : "Update Bridge on \(mac) to use this.") : "")
+                    .accessibilityHint(send == nil ? (pc ? "Not available from a PC yet." : "Update Bridge Host on \(mac) to use this.") : "")
                     .rowFrame()
                     // Mute, right under Send Audio (Noah, 2026-10-27): this device's own (`soundMuted`,
                     // off by default, remembered, never sent), the only control of the Mac's sound on the
@@ -642,11 +645,11 @@ struct HostSettingsPanel: View {
                     Footnote(text: locked ?? directFooter(on: direct))
                 }
                 if !state.persistent {
-                    Footnote(text: "\(mac) keeps these until Bridge quits there.")
+                    Footnote(text: "\(mac) keeps these until Bridge Host quits there.")
                 }
                 awayFromHome
             } else if olderMac {
-                Label("Update Bridge on \(mac) to change these from here.", systemImage: "arrow.down.circle")
+                Label("Update Bridge Host on \(mac) to change these from here.", systemImage: "arrow.down.circle")
                     .font(.body)
                     .foregroundStyle(Palette.text)
                     .fixedSize(horizontal: false, vertical: true)
@@ -748,7 +751,7 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: FullScreenPolicy.Copy.startFootnote)
             // A Mac cannot be shaken (FORK EXTENSION).
-            if !ProcessInfo.processInfo.isiOSAppOnMac {
+            if !ProcessInfo.processInfo.isMacCatalystApp {
             Rows {
                 Toggle(isOn: $shakeShowsControls) {
                     Text(FullScreenPolicy.Copy.shakeTitle).foregroundStyle(Palette.text)
@@ -874,7 +877,7 @@ struct HostSettingsPanel: View {
 
     /// With Remote Access off on the Mac: how to reach it away from home.
     static func turnOnRemoteAccess(_ mac: String) -> String {
-        "To reach \(mac) away from home, turn on Remote Access in Bridge there."
+        "To reach \(mac) away from home, turn on Remote Access in Bridge Host there."
     }
 
     // MARK: This device
@@ -984,7 +987,7 @@ struct HostSettingsPanel: View {
         // touch.
         // Not on a Mac, whose own pointer always points directly, so the switch could never take effect (FORK
         // EXTENSION, the audit's M1). On an iPad, whether it is paused right now.
-        if !ProcessInfo.processInfo.isiOSAppOnMac {
+        if !ProcessInfo.processInfo.isMacCatalystApp {
             Rows {
                 Toggle(isOn: $trackpadInFullScreen) {
                     Text(FullScreenPolicy.Copy.trackpadTitle).foregroundStyle(Palette.text)
@@ -1093,7 +1096,7 @@ struct HostSettingsPanel: View {
         case false?:
             return "Beta. Turn this on to hear what streams on every connected device; \(mac) keeps playing it too." + mute
         case nil:
-            return "Beta. Update Bridge on \(mac) to hear its sound on this \(device)."
+            return "Beta. Update Bridge Host on \(mac) to hear its sound on this \(device)."
         }
     }
 
@@ -1132,7 +1135,7 @@ struct HostSettingsPanel: View {
     /// Under the switch: where the gestures go and what they do, or why nothing happens.
     private var gesturesFooter: String {
         guard gesturesOn else { return "Three-finger strokes do nothing while this is off." }
-        guard macTakesGestures else { return "Update Bridge on \(mac) to use these." }
+        guard macTakesGestures else { return "Update Bridge Host on \(mac) to use these." }
         // VoiceOver keeps three-finger swipes and taps for itself, and no touch of them reaches Sill.
         var text = voiceOver ? "VoiceOver keeps three-finger gestures for itself, so the rows above do them on \(mac) instead."
             : "Three fingers on the trackpad or over the stream."
@@ -1197,7 +1200,7 @@ struct HostSettingsPanel: View {
     /// "iPhone" or "iPad", by the idiom the layouts read (`DuoLayout.phoneArrangement`: the device's own, or
     /// DEBUG `-SillIdiom phone|pad`, so one simulator photographs the panel as either says it).
     private var device: String {
-        ProcessInfo.processInfo.isiOSAppOnMac ? "Mac" : DuoLayout.phoneArrangement ? "iPhone" : "iPad"   // FORK EXTENSION: a Mac
+        ProcessInfo.processInfo.isMacCatalystApp ? "Mac" : DuoLayout.phoneArrangement ? "iPhone" : "iPad"   // FORK EXTENSION: a Mac
     }
 
     /// Why the Direct Wireless Connection switch is disabled, as its footnote says it, or nil while
@@ -1755,3 +1758,25 @@ extension EnvironmentValues {
         set { self[LargerPictureOfferedKey.self] = newValue }
     }
 }
+
+#if targetEnvironment(macCatalyst)
+/// FORK EXTENSION: a Mac's checkbox for Settings' switches (SwiftUI's `.checkbox` is not in Mac Catalyst): the box,
+/// then the words, the whole row clickable.
+struct MacCheckboxToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 17))
+                    .foregroundStyle(configuration.isOn ? Palette.accent : Palette.muted)
+                configuration.label
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(configuration.isOn ? "on" : "off")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+#endif

@@ -19,8 +19,8 @@ func g(_ reason: String, _ message: String? = nil, min: String? = nil, reconnect
 check(out(nil, saved: true) == O(text: "Mac mini disconnected. Bridge will reconnect when it can reach it.", reconnect: true, remoteAllowed: true, isNotice: false), "none, saved")
 check(out(nil) == O(text: "Mac mini disconnected. Bridge reconnects when it\u{2019}s back.", reconnect: true, remoteAllowed: false, isNotice: false), "none, unsaved")
 // Today's five, their words and reconnects unchanged.
-check(out(g("quit"), saved: true) == O(text: "Mac mini quit Bridge. This iPad reconnects when it’s back.", reconnect: true, remoteAllowed: true, isNotice: false), "quit, saved")
-check(out(g("quit"), device: "iPhone").text == "Mac mini quit Bridge. This iPhone reconnects when it’s back." && !out(g("quit")).remoteAllowed, "quit, an unsaved iPhone")
+check(out(g("quit"), saved: true) == O(text: "Mac mini quit Bridge Host. This iPad reconnects when it’s back.", reconnect: true, remoteAllowed: true, isNotice: false), "quit, saved")
+check(out(g("quit"), device: "iPhone").text == "Mac mini quit Bridge Host. This iPhone reconnects when it’s back." && !out(g("quit")).remoteAllowed, "quit, an unsaved iPhone")
 check(out(g("removed"), saved: true) == O(text: "Mac mini removed this iPad. To use it again, pair it again.", reconnect: false, remoteAllowed: false, isNotice: false), "removed")
 check(out(g("remoteOff"), saved: true) == O(text: "Mac mini turned off Remote Access.", reconnect: true, remoteAllowed: false, isNotice: false), "remoteOff")
 check(out(g("internetOff"), saved: true) == O(text: "Mac mini stopped accepting connections from the internet. Connect through your VPN.", reconnect: true, remoteAllowed: false, isNotice: false), "internetOff")

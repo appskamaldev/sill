@@ -75,6 +75,14 @@ struct FilesBarSlot: View {
     }
 }
 
+/// `content` with whether the host takes files, redrawn when that changes (the phone's portrait row 1, whose
+/// widths depend on it).
+struct FilesAvailability<Content: View>: View {
+    @ObservedObject var files: DeviceFiles
+    @ViewBuilder let content: (Bool) -> Content
+    var body: some View { content(files.available) }
+}
+
 /// The full-screen keys panel's Files row, where its host takes files.
 struct FilesPanelSlot: View {
     @ObservedObject var files: DeviceFiles
@@ -141,9 +149,19 @@ struct FilesChip: View {
                     .accessibilityLabel("Cancel")
                 } else {
                     if let saved = chip.saved {
+                        #if targetEnvironment(macCatalyst)
+                        // FORK EXTENSION: on a Mac the file is in Downloads; Finder shows it.
+                        Button("Show in Finder") { DeviceFiles.showInFinder(saved) }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Palette.accent)
+                            .buttonStyle(.plain)
+                            .padding(.horizontal, 6)
+                            .frame(minHeight: 32)
+                        #else
                         ShareLink(item: saved) { Image(systemName: "square.and.arrow.up").font(.title3) }
                             .frame(minWidth: 44, minHeight: 44)
                             .accessibilityLabel("Share")
+                        #endif
                     }
                     Button { files.dismissChip() } label: {
                         Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted)

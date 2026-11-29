@@ -567,8 +567,19 @@ struct PortraitStreamScreen: View {
     /// whitespace between them (Noah). Aa's ruler unfolds over the row; the other four fade and take
     /// no touch until it folds. `menus`: Larger Picture's row 1 while the Mac sent menus, the Menus
     /// button after Apps, six to the row (`buttonsBesideMenus`), where the landscape bar has it.
+    /// FORK EXTENSION: and Files after Aa while the host takes files, the row shared by one more.
     private func phoneRow1(_ layout: PhonePortraitLayout, menus: Bool) -> some View {
-        let width = (menus ? layout.buttonsBesideMenus : layout.buttons)[PhonePortraitLayout.Button.apps.rawValue].width
+        FilesAvailability(files: client.files) { files in
+            phoneRow1(layout, menus: menus, files: files)
+        }
+    }
+
+    private func phoneRow1(_ layout: PhonePortraitLayout, menus: Bool, files: Bool) -> some View {
+        let split = files ? layout.row1Split(count: PhonePortraitLayout.Button.allCases.count + (menus ? 2 : 1), aa: menus ? 2 : 1) : nil
+        let width = split?.buttons[0].width
+            ?? (menus ? layout.buttonsBesideMenus : layout.buttons)[PhonePortraitLayout.Button.apps.rawValue].width
+        let menusWidth = split?.buttons[0].width ?? layout.menus.width
+        let rulerStep = split?.rulerStep ?? (menus ? layout.rulerStepBesideMenus : layout.rulerStep)
         return HStack(spacing: PhonePortraitLayout.gap) {
             appsButton(width: width)
                 .opacity(scaleOpen ? 0 : 1)
@@ -576,7 +587,7 @@ struct PortraitStreamScreen: View {
                 .tourTarget(.apps)
 
             if menus {
-                MacMenuButton(client: client, width: layout.menus.width, height: layout.menus.height,
+                MacMenuButton(client: client, width: menusWidth, height: layout.menus.height,
                               radius: metrics.buttonRadius, iconSize: metrics.buttonIcon, spacing: metrics.buttonSpacing,
                               iconBox: PortraitMetrics.phoneIconBox, onOpen: menusOpened, onClose: menusClosed)
                     .opacity(scaleOpen ? 0 : 1)
@@ -586,11 +597,20 @@ struct PortraitStreamScreen: View {
 
             TextScaleControl(scale: $textScale, open: $scaleOpen,
                              width: width, height: layout.row1.height,
-                             radius: metrics.buttonRadius, pointsPerStep: menus ? layout.rulerStepBesideMenus : layout.rulerStep,
+                             radius: metrics.buttonRadius, pointsPerStep: rulerStep,
                              iconBox: PortraitMetrics.phoneIconBox, iconSpacing: metrics.buttonSpacing,
                              offered: client.textScaleOffersOff, available: client.textScaleSelectable,
                              unavailableHint: client.textScaleUnavailableHint)
                 .tourTarget(.textSize)
+
+            // FORK EXTENSION: file transfer's menu, as in the landscape bar (after Aa).
+            if files {
+                FilesBarButton(files: client.files, width: width, height: layout.row1.height,
+                               radius: metrics.buttonRadius, spacing: metrics.buttonSpacing)
+                    .opacity(scaleOpen ? 0 : 1)
+                    .allowsHitTesting(!scaleOpen)
+                    .transition(.opacity)
+            }
 
             barButton(open: keyboardShown, symbol: "keyboard", label: "Keyboard", width: width,
                       accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
@@ -612,6 +632,7 @@ struct PortraitStreamScreen: View {
         }
         .animation(.easeOut(duration: 0.16), value: scaleOpen)
         .animation(.easeOut(duration: 0.18), value: menus)
+        .animation(.easeOut(duration: 0.18), value: files)
     }
 
     /// Row 2: the thumbnails, and at the row's end, under Settings, the Menus button while the Mac

@@ -158,7 +158,7 @@ struct PairDeviceView: View {
             if offer.byDevice { return .waiting(triesLeft: triesLeft, wrongFrom: wrongFrom) }
             switch status.listener {
             case .portInUse(let p): return .doorDown("Can’t pair while port \(p) is in use.")
-            case .failed: return .doorDown("Can’t pair: remote access couldn’t start. Bridge tries again every 30 seconds.")
+            case .failed: return .doorDown("Can’t pair: remote access couldn’t start. Bridge Host tries again every 30 seconds.")
             case .off, .listening: return .waiting(triesLeft: triesLeft, wrongFrom: wrongFrom)
             }
         case .paired(let name): return .paired(name)
@@ -470,7 +470,7 @@ struct CableNoticeView: View {
                 Text("It paired by itself over the USB cable, and can connect over Wi\u{2011}Fi and nearby from now on too.")
                     .fixedSize(horizontal: false, vertical: true)
                 if let removeProblem {
-                    Warning("\(name) is still paired: Bridge couldn’t update the keychain (\(withoutFullStop(removeProblem))). Try again.")
+                    Warning("\(name) is still paired: Bridge Host couldn’t update the keychain (\(withoutFullStop(removeProblem))). Try again.")
                 }
             }
             HStack {

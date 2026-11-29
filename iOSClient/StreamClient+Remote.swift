@@ -100,7 +100,7 @@ enum PairingProblem: Equatable {
 extension StreamClient {
     /// "iPhone" or "iPad", for copy about this device; "Mac" for the iPad app on a Mac (FORK EXTENSION).
     static var deviceWord: String {
-        ProcessInfo.processInfo.isiOSAppOnMac ? "Mac" : UIDevice.current.userInterfaceIdiom == .phone ? "iPhone" : "iPad"
+        ProcessInfo.processInfo.isMacCatalystApp ? "Mac" : UIDevice.current.userInterfaceIdiom == .phone ? "iPhone" : "iPad"
     }
 
     /// DEBUG builds keep 127.0.0.1 for the simulator's tests against a host on this Mac.

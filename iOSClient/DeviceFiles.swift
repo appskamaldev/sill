@@ -74,13 +74,44 @@ final class DeviceFiles: ObservableObject {
 
     /// Main thread.
     init() {
-        deviceWord = ProcessInfo.processInfo.isiOSAppOnMac ? "Mac" : (UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
+        deviceWord = ProcessInfo.processInfo.isMacCatalystApp ? "Mac" : (UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone")
     }
 
-    /// Documents/Received.
+    /// Documents/Received; on a Mac, ~/Downloads/‹app name› (the sandbox's Downloads entitlement).
     static var folder: URL {
+        #if targetEnvironment(macCatalyst)
+        // The real home, not the sandbox container's.
+        let home = getpwuid(getuid()).flatMap { String(validatingUTF8: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+        return URL(fileURLWithPath: home, isDirectory: true).appendingPathComponent("Downloads", isDirectory: true)
+            .appendingPathComponent(appName, isDirectory: true)
+        #else
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Received", isDirectory: true)
+        #endif
     }
+
+    /// Where a received file was saved, in the chip's words.
+    static var savedWords: String {
+        #if targetEnvironment(macCatalyst)
+        "Saved to Downloads › \(appName)."
+        #else
+        FileTransfer.Copy.saved(appName)
+        #endif
+    }
+
+    #if targetEnvironment(macCatalyst)
+    /// Finder, with `file` selected (NSWorkspace, which Catalyst has but does not show to Swift); its folder if
+    /// that fails.
+    static func showInFinder(_ file: URL) {
+        if let workspace = (NSClassFromString("NSWorkspace") as? NSObject.Type)?.value(forKey: "sharedWorkspace") as? NSObject {
+            let select = NSSelectorFromString("activateFileViewerSelectingURLs:")
+            if workspace.responds(to: select) {
+                workspace.perform(select, with: [file] as NSArray)
+                return
+            }
+        }
+        UIApplication.shared.open(file.deletingLastPathComponent())
+    }
+    #endif
 
     /// The app's name as the Files app shows its folder.
     static var appName: String {
@@ -288,7 +319,7 @@ final class DeviceFiles: ObservableObject {
 
     private func offered(_ offer: FileOffer) {
         let folder = Self.folder
-        let free = (try? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let free = (try? folder.deletingLastPathComponent()
             .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
             .map { UInt64(max(0, $0)) }
         var answer = FileOfferAnswer.answer(offer, allowed: true, busy: incoming != nil, freeBytes: free, receiver: deviceWord)
@@ -351,7 +382,7 @@ final class DeviceFiles: ObservableObject {
             }
             try FileManager.default.moveItem(at: inc.part, to: final)
             status(FileStatus(id: inc.file.id, state: .done, received: inc.file.size))
-            show(Chip(title: "Received \(final.lastPathComponent)", detail: FileTransfer.Copy.saved(Self.appName), fraction: 1,
+            show(Chip(title: "Received \(final.lastPathComponent)", detail: Self.savedWords, fraction: 1,
                       state: .done, saved: final, outgoing: false), dismissAfter: 12)
         } catch {
             try? FileManager.default.removeItem(at: inc.part)

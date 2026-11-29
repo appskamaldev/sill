@@ -38,7 +38,13 @@ struct CodeScanner: View {
     @State private var access = AVCaptureDevice.authorizationStatus(for: .video)
 
     /// Whether this device can scan at all; false in the simulator.
-    static var isSupported: Bool { DataScannerViewController.isSupported }
+    static var isSupported: Bool {
+        #if targetEnvironment(macCatalyst)
+        false   // FORK EXTENSION: no DataScannerViewController on a Mac; the code is typed
+        #else
+        DataScannerViewController.isSupported
+        #endif
+    }
 
     /// The camera as it stands: refused (or restricted) means the typed path and a way to Settings.
     static var cameraDenied: Bool {
@@ -73,10 +79,12 @@ struct CodeScanner: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 } else if mode == .live {
                     // Not yet asked: the frame alone while the system's question is up.
+                    #if !targetEnvironment(macCatalyst)
                     if access == .authorized {
                         ScannerRepresentable(onPayload: { handle($0, tapped: $1) })
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
+                    #endif
                     Frame()
                 } else {
                     Frame()
@@ -140,6 +148,7 @@ struct CodeScanner: View {
     }
 }
 
+#if !targetEnvironment(macCatalyst)
 /// DataScannerViewController for QR codes, started once the view is on screen and stopped when it
 /// leaves.
 private struct ScannerRepresentable: UIViewControllerRepresentable {
@@ -180,3 +189,4 @@ private struct ScannerRepresentable: UIViewControllerRepresentable {
         }
     }
 }
+#endif

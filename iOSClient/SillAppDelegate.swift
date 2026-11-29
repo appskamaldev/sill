@@ -13,6 +13,9 @@ final class SillAppDelegate: UIResponder, UIApplicationDelegate {
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         guard builder.system == .main else { return }
+        #if targetEnvironment(macCatalyst)
+        BridgeMacMenus.build(builder)
+        #endif
         guard MacMenuHub.hasMenuBar, #available(iOS 26.0, *) else {
             #if DEBUG
             print("menubar: built: nothing inserted (not an iPad on iPadOS 26)")
@@ -21,7 +24,111 @@ final class SillAppDelegate: UIResponder, UIApplicationDelegate {
         }
         MacMenuBar.build(builder)
     }
+
+    #if targetEnvironment(macCatalyst)
+    // FORK EXTENSION: Bridge's own menu commands on a Mac (BridgeMacMenus). The app delegate ends the responder
+    // chain, so a command is on only while its check says so.
+    @objc func bridgeSettings(_ sender: Any?) { BridgeMacMenus.perform(.settings) }
+    @objc func bridgeSendFile(_ sender: Any?) { BridgeMacMenus.perform(.sendFile) }
+    @objc func bridgeGetFile(_ sender: Any?) { BridgeMacMenus.perform(.getFile) }
+    @objc func bridgeShowControls(_ sender: Any?) { BridgeMacMenus.perform(.showControls) }
+    @objc func bridgeDisconnect(_ sender: Any?) { BridgeMacMenus.perform(.disconnect) }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if let command = BridgeMacMenus.Command(action) { return BridgeMacMenus.can(command) }
+        return super.canPerformAction(action, withSender: sender)
+    }
+    #endif
 }
+
+#if targetEnvironment(macCatalyst)
+/// FORK EXTENSION (Kamal, 2026-11-29): Bridge's menus in the Mac's menu bar: Settings… (⌘,) in the app menu,
+/// Send File… and Get File… in File, Show Controls in View (beside the system's Enter Full Screen, ⌃⌘F),
+/// and Connection › Disconnect. Each acts on the session in the app's one window (MacMenuHub's focus);
+/// Settings and Show Controls reach its stream screen by `notification`.
+enum BridgeMacMenus {
+    enum Command: String {
+        case settings, sendFile, getFile, showControls, disconnect
+
+        var action: Selector {
+            switch self {
+            case .settings: return #selector(SillAppDelegate.bridgeSettings(_:))
+            case .sendFile: return #selector(SillAppDelegate.bridgeSendFile(_:))
+            case .getFile: return #selector(SillAppDelegate.bridgeGetFile(_:))
+            case .showControls: return #selector(SillAppDelegate.bridgeShowControls(_:))
+            case .disconnect: return #selector(SillAppDelegate.bridgeDisconnect(_:))
+            }
+        }
+
+        init?(_ action: Selector) {
+            guard let c = [Command.settings, .sendFile, .getFile, .showControls, .disconnect].first(where: { $0.action == action }) else { return nil }
+            self = c
+        }
+    }
+
+    /// Posted with the session's StreamClient as its object and the Command's raw value as `command`.
+    static let notification = Notification.Name("BridgeMacMenuCommand")
+    static let connectionMenu = UIMenu.Identifier("com.appskamaldev.bridge.connection")
+
+    /// The session the commands reach: the one window's, while it is connected.
+    private static var session: StreamClient? {
+        guard let client = MacMenuHub.shared.focused, client.connected else { return nil }
+        return client
+    }
+
+    static func can(_ command: Command) -> Bool {
+        guard let client = session else { return false }
+        switch command {
+        case .sendFile, .getFile: return client.files.available
+        case .settings, .showControls, .disconnect: return true
+        }
+    }
+
+    static func perform(_ command: Command) {
+        guard can(command), let client = session else { return }
+        switch command {
+        case .sendFile: client.files.picker = .document
+        case .getFile: client.files.getFile()
+        case .disconnect: client.disconnect()
+        case .settings, .showControls:
+            NotificationCenter.default.post(name: notification, object: client, userInfo: ["command": command.rawValue])
+        }
+    }
+
+    static func build(_ builder: UIMenuBuilder) {
+        let settings = UIKeyCommand(title: "Settings…", action: Command.settings.action, input: ",", modifierFlags: .command)
+        if builder.menu(for: .preferences) != nil {
+            builder.replace(menu: .preferences, with: UIMenu(identifier: .preferences, options: .displayInline, children: [settings]))
+        } else if builder.menu(for: .about) != nil {
+            builder.insertSibling(UIMenu(identifier: .preferences, options: .displayInline, children: [settings]), afterMenu: .about)
+        }
+        let files = UIMenu(identifier: UIMenu.Identifier("com.appskamaldev.bridge.files"), options: .displayInline, children: [
+            UICommand(title: "Send File…", action: Command.sendFile.action),
+            UICommand(title: "Get File…", action: Command.getFile.action),
+        ])
+        if builder.menu(for: .file) != nil { builder.insertChild(files, atStartOfMenu: .file) }
+        // Nothing of a document app's: Bridge opens no documents in its windows.
+        var unused: [UIMenu.Identifier] = [.format, .openRecent]
+        if #available(iOS 16.0, *) { unused.append(.document) }
+        for id in unused where builder.menu(for: id) != nil { builder.remove(menu: id) }
+        if builder.menu(for: .view) != nil {
+            builder.insertChild(UIMenu(options: .displayInline, children: [UICommand(title: "Show Controls", action: Command.showControls.action)]),
+                                atStartOfMenu: .view)
+        }
+        let connection = UIMenu(title: "Connection", identifier: connectionMenu, children: [
+            UICommand(title: "Disconnect", action: Command.disconnect.action),
+        ])
+        if builder.menu(for: .view) != nil {
+            builder.insertSibling(connection, afterMenu: .view)
+        } else if builder.menu(for: .window) != nil {
+            builder.insertSibling(connection, beforeMenu: .window)
+        }
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "SillMenuDump"), #available(iOS 26.0, *) { MacMenuBar.dump(builder) }
+        #endif
+    }
+}
+#endif
 
 /// Where the Mac's menus go in the iPad's menu bar, and how (docs/menu-bar-plan.md §7.4, Q1).
 ///

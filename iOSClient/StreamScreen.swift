@@ -661,6 +661,17 @@ struct StreamScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: InputOverlayView.toggleFullScreen)) { _ in
             if chrome == .shown { hideChrome(by: "⌃⌘F") } else { showChrome(by: "⌃⌘F") }
         }
+        #if targetEnvironment(macCatalyst)
+        // FORK EXTENSION: the Mac's menu bar, Bridge › Settings… (⌘,) and View › Show Controls (BridgeMacMenus).
+        .onReceive(NotificationCenter.default.publisher(for: BridgeMacMenus.notification)) { note in
+            guard (note.object as AnyObject?) === client else { return }
+            switch (note.userInfo?["command"] as? String).flatMap(BridgeMacMenus.Command.init(rawValue:)) {
+            case .settings?: setSettings(true)
+            case .showControls?: showChrome(by: "the View menu")
+            default: break
+            }
+        }
+        #endif
         // A hardware keyboard (docs/hardware-keyboard-plan.md §2): the input view takes the keyboard by
         // itself while one is attached and nothing open takes it, never as the person's own.
         .onReceive(HardwareKeyboardMonitor.shared.$attached) { overlay.update(attached: $0) }
@@ -2170,7 +2181,14 @@ struct BarMetrics {
 
     /// The bar where nothing else picks one: `regular`, or on a Mac, under its own title bar, `compact` (FORK
     /// EXTENSION, the audit's M9: two layers of tall chrome).
-    static var standard: BarMetrics { ProcessInfo.processInfo.isiOSAppOnMac ? .compact : .regular }
+    static var standard: BarMetrics { ProcessInfo.processInfo.isMacCatalystApp ? .mac : .regular }
+
+    /// FORK EXTENSION: a Mac app's density (Mac Catalyst, the Mac idiom at 100 %): about a toolbar's height.
+    static let mac = BarMetrics(height: 62, padding: 12, gap: 10,
+                                buttonWidth: 56, buttonHeight: 48, buttonSpacing: 2,
+                                thumbWidth: 76, thumbHeight: 48, thumbRadius: 7,
+                                thumbSpacing: 10, thumbPad: 7, thumbFade: 0.88,
+                                showsTextSize: true)
 
     static let compact = BarMetrics(height: 78, padding: 14, gap: 12,
                                     buttonWidth: 64, buttonHeight: 58, buttonSpacing: 3,
