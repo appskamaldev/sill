@@ -80,8 +80,8 @@
     {
       "type": "WindowList",
       "name": "windowsHost",
-      "json": "{\"macName\":\"KAMALELTAYEB\",\"windows\":[],\"active\":{\"desktop\":{}},\"protocol\":1,\"hostPlatform\":\"windows\"}",
-      "sorted": "{\"active\":{\"desktop\":{}},\"hostPlatform\":\"windows\",\"macName\":\"KAMALELTAYEB\",\"protocol\":1,\"windows\":[]}"
+      "json": "{\"macName\":\"OFFICE-PC\",\"windows\":[],\"active\":{\"desktop\":{}},\"protocol\":1,\"hostPlatform\":\"windows\"}",
+      "sorted": "{\"active\":{\"desktop\":{}},\"hostPlatform\":\"windows\",\"macName\":\"OFFICE-PC\",\"protocol\":1,\"windows\":[]}"
     },
     {
       "type": "AudioFormat",

@@ -58,7 +58,7 @@ Windows (PowerShell, from `windows\`):
 .\target\release\sill-host.exe --pair                # open a 5-minute window: prints the code and link
 .\target\release\sill-host.exe                       # run (Ctrl+C: goodbye "quit" to every device)
 .\target\release\sill-host.exe --list-devices
-.\target\release\sill-host.exe --unpair "Kamal's iPhone"   # or 6+ leading characters of the fingerprint
+.\target\release\sill-host.exe --unpair "Sam's iPhone"   # or 6+ leading characters of the fingerprint
 ```
 Data: `%LOCALAPPDATA%\Sill\` (`identity.bin`, `recognition.bin`, `devices.json.dpapi` sealed with
 DPAPI for the current user; `settings.json`; `logs\host.log`). Doors: remote 7455, home a free

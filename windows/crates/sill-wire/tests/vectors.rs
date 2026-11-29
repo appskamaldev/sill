@@ -372,7 +372,7 @@ fn fork_extensions_round_trip() {
         assert!(same(&ours, &want), "{ty} {name}");
     }
     // What the Windows host builds.
-    let mut l = WindowList::new("KAMALELTAYEB", Vec::new(), StreamSource::Desktop);
+    let mut l = WindowList::new("OFFICE-PC", Vec::new(), StreamSource::Desktop);
     l.protocol = Some(1);
     l.host_platform = Some("windows".into());
     let e = arr(&j, "encode").iter().find(|e| e["name"] == "windowsHost").unwrap();

@@ -852,9 +852,9 @@
       "type" : "WindowList"
     },
     {
-      "json" : "{\"hostVersion\":\"0.1.0\",\"active\":{\"window\":{\"_0\":77}},\"locked\":true,\"launchID\":\"7F3A\",\"offConsoleView\":true,\"clipboard\":1,\"protocol\":1,\"gestures\":1,\"desktopDisplayNames\":[\"DELL U2723QE\",\"\"],\"macName\":\"Kamal's PC\",\"desktopDisplay\":1,\"keyRepeat\":1,\"windows\":[{\"appName\":\"Notes\",\"title\":\"Notes — “Plan”\",\"bundleID\":\"com.apple.Notes\",\"width\":800,\"height\":600,\"id\":77}],\"desktopDisplays\":2,\"offConsole\":true}",
+      "json" : "{\"hostVersion\":\"0.1.0\",\"active\":{\"window\":{\"_0\":77}},\"locked\":true,\"launchID\":\"7F3A\",\"offConsoleView\":true,\"clipboard\":1,\"protocol\":1,\"gestures\":1,\"desktopDisplayNames\":[\"DELL U2723QE\",\"\"],\"macName\":\"Office PC\",\"desktopDisplay\":1,\"keyRepeat\":1,\"windows\":[{\"appName\":\"Notes\",\"title\":\"Notes — “Plan”\",\"bundleID\":\"com.apple.Notes\",\"width\":800,\"height\":600,\"id\":77}],\"desktopDisplays\":2,\"offConsole\":true}",
       "name" : "every optional",
-      "sorted" : "{\"active\":{\"window\":{\"_0\":77}},\"clipboard\":1,\"desktopDisplay\":1,\"desktopDisplayNames\":[\"DELL U2723QE\",\"\"],\"desktopDisplays\":2,\"gestures\":1,\"hostVersion\":\"0.1.0\",\"keyRepeat\":1,\"launchID\":\"7F3A\",\"locked\":true,\"macName\":\"Kamal's PC\",\"offConsole\":true,\"offConsoleView\":true,\"protocol\":1,\"windows\":[{\"appName\":\"Notes\",\"bundleID\":\"com.apple.Notes\",\"height\":600,\"id\":77,\"title\":\"Notes — “Plan”\",\"width\":800}]}",
+      "sorted" : "{\"active\":{\"window\":{\"_0\":77}},\"clipboard\":1,\"desktopDisplay\":1,\"desktopDisplayNames\":[\"DELL U2723QE\",\"\"],\"desktopDisplays\":2,\"gestures\":1,\"hostVersion\":\"0.1.0\",\"keyRepeat\":1,\"launchID\":\"7F3A\",\"locked\":true,\"macName\":\"Office PC\",\"offConsole\":true,\"offConsoleView\":true,\"protocol\":1,\"windows\":[{\"appName\":\"Notes\",\"bundleID\":\"com.apple.Notes\",\"height\":600,\"id\":77,\"title\":\"Notes — “Plan”\",\"width\":800}]}",
       "type" : "WindowList"
     },
     {

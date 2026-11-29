@@ -256,7 +256,7 @@ let win = WindowInfo(id: 77, title: "Notes — “Plan”", appName: "Notes", bu
 enc("WindowInfo", "window", win)
 enc("AppInfo", "app", AppInfo(name: "Safari", bundleID: "com.apple.Safari"))
 enc("WindowList", "minimal", WindowList(macName: "PC", windows: [], active: .none))
-var fullList = WindowList(macName: "Kamal's PC", windows: [win], active: .window(77), launchID: "7F3A", hostVersion: "0.1.0",
+var fullList = WindowList(macName: "Office PC", windows: [win], active: .window(77), launchID: "7F3A", hostVersion: "0.1.0",
                           protocol: 1, gestures: 1, clipboard: 1)
 fullList.keyRepeat = 1
 fullList.desktopDisplays = 2; fullList.desktopDisplay = 1; fullList.desktopDisplayNames = ["DELL U2723QE", ""]
@@ -601,7 +601,7 @@ var labels: [[String: Any]] = []
 func label(_ t: String, _ limit: Int? = nil) {
     labels.append(["text": t, "limit": limit.map { $0 as Any } ?? NSNull(), "label": limit.map { SafeText.label(t, limit: $0) } ?? SafeText.label(t)])
 }
-for t in ["iPad", "  Kamal's\tiPad\n", "a\u{202E}b", "\u{202A}x\u{202C}\u{2066}y\u{2069}", "\u{200B}zero\u{200D}width\u{FEFF}", "line\u{2028}sep\u{2029}para",
+for t in ["iPad", "  Sam's\tiPad\n", "a\u{202E}b", "\u{202A}x\u{202C}\u{2066}y\u{2069}", "\u{200B}zero\u{200D}width\u{FEFF}", "line\u{2028}sep\u{2029}para",
           String(repeating: "a", count: 100), String(repeating: "e\u{301}", count: 70), String(repeating: "👨‍👩‍👧", count: 65),
           "\u{0}\u{7}\u{1B}[31mred", "", "   ", "\u{E000}private", "\u{0378}unassigned", "a\u{00A0}\u{3000}b", "a \t \n b",
           String(repeating: "a", count: 63) + " b", "Noah’s MacBook Pro", "\r\nforged: line", "🇸🇩 flag", "a\u{85}b", "a\u{180E}b",

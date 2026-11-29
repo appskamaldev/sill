@@ -99,7 +99,7 @@ client reads it as "isn't Sill".
 | 2026-11-28 | 〃 | 5. two devices, the PC's pointer (kind 26) | the iPhone and the iPad connected together; each showed the PC's arrow as the other or the laptop's mouse moved it |
 | 2026-11-28 | 〃 | 6. a fit near the screen's edge | `Window fitted to the device: 1373×844 DIPs … moved to stay on screen`, then `Window put back to its own size` |
 | 2026-11-28 | laptop, Kamal, `Sill-Setup-0.1.0.exe` interactive, both tasks | installer: UAC path and uninstall | install: one UAC prompt, Setup log shows the elevated `netsh … add rule`; rule "Sill host (private networks and Tailscale)": In, Private, TCP, `…\Programs\Sill\sill-host.exe`, Allow; host started after. Uninstall: files, folder, Start menu, uninstall entry and the Run value gone; `%LOCALAPPDATA%\Sill` removed (the question answered Yes, to confirm with Kamal). **Bug:** the firewall rule stayed: an `[UninstallRun]` entry's `Check` runs at install time, before the rule exists, so the removal was never recorded. Fixed: the uninstaller's code deletes it (elevated, only if it is there) at uninstall; the re-run waits for Kamal |
-| 2026-11-28 | laptop → Kamal's MacBook Pro (Sill.app 0.6.2 (1612)) over Tailscale, sill-view | Windows → Mac 1: pairing | paired by the 12-digit code (proof_M checked); the Mac lists "KAMALELTAYEB (Windows PC)"; a headless probe: window list, the Desktop, keyframe at 0.63 s, 17.8 fps on a still screen |
+| 2026-11-28 | laptop → Studio Mac (Sill.app 0.6.2 (1612)) over Tailscale, sill-view | Windows → Mac 1: pairing | paired by the 12-digit code (proof_M checked); the Mac lists "OFFICE-PC (Windows PC)"; a headless probe: window list, the Desktop, keyframe at 0.63 s, 17.8 fps on a still screen |
 | 2026-11-28 | 〃 | Windows → Mac 2: video | the viewer window shows the Mac's Desktop, 3600×2338 at about 20 fps into 1232×800, colours right (screenshot); the decoder's padding rows cropped |
 | 2026-11-28 | 〃 | Windows → Mac 3: input | `sill-view testinput` (kind 8 straight over the session, nothing injected on the PC): the Mac session read TextEdit back as exactly "Hello from Windows" after the pointer circle, the click, the typing, ⌘A, → and the scrolls. An earlier OS-level SendInput attempt went to the PC's foreground window instead of the viewer (Windows' focus lock) and was stopped; no OS input is injected in tests any more |
 | 2026-11-28 | 〃 | Windows → Mac 4: clipboard | `sill-view testclipboard` (protocol only): the Mac's pbpaste read exactly "Sill clipboard test from Windows"; the Mac's pbcopy of "Sill clipboard test from Mac" arrived (28 bytes, match) |
@@ -135,10 +135,10 @@ sampling, and compare against the NV12 row.
 ### First automated end-to-end run: the simulator rig (2026-11-27, 19:42–19:44 UTC)
 
 The Mac's iPhone Duo simulator ("Sill-Duo", Sill Dev 0.6.3 (11), iPhone19,4 simulator) ran against
-this laptop's host over Tailscale (100.95.33.72 → 100.90.47.26:7455). Kamal approved the pairing
+this laptop's host over Tailscale (100.101.102.105 → 100.101.102.104:7455). Kamal approved the pairing
 and the scripted input. Host 168423cb+36f5277e, `--log-level debug`. **PASS on both sides.**
 
-- Pairing: "Paired Sill-Duo (key agx9AmB8…) from 100.95.33.72, with the code."
+- Pairing: "Paired Sill-Duo (key agx9AmB8…) from 100.101.102.105, with the code."
 - Run 1 (connect only, 12 s): hello with `pcKeys 1`, 236 apps and 236 icons sent, the desktop
   streamed with BGRA input: capture → sent 21–25 ms median, viewport 366×228 pt at 60 fps.
 - Run 2 (scripted input, 49 s): pointer to the centre, left click, text "sill rig 123", Return,
@@ -247,7 +247,7 @@ Laptop: Intel Arc, Windows 11 26H2. Duo: App Store Sill 0.6.2 (1607) and Sill De
 | 2 pre-flight | PASS |
 | 3 Tailscale pairing and stream (App Store build) | PASS: 30 fps, 0 drops, RTT 50–60 ms |
 | 4 reconnect | PASS: flight mode about 2 s on LAN; Wi-Fi → Tailscale handover in 4.4 s. The 8 s silent drop was not exercised |
-| 5 unpair | goodbye `removed` and no redial for 75 s: PASS. "Not paired" after a tap: **FAIL (R1)**, the Duo said "Something answered at 100.90.47.26, but it isn't Sill." |
+| 5 unpair | goodbye `removed` and no redial for 75 s: PASS. "Not paired" after a tap: **FAIL (R1)**, the Duo said "Something answered at 100.101.102.104, but it isn't Sill." |
 | 6 quit | PASS; auto-reconnect after a 3 s restart: PASS; after an 80 s outage the Duo needed a tap (see below) |
 | 7 Bonjour LAN | PASS, partial |
 

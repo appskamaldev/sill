@@ -288,7 +288,7 @@ mod tests {
         assert!(s.settings().unwrap().require_pairing);
         let d = PairedDevice {
             fingerprint: base64url::encode(&[7u8; 32]),
-            name: "Kamal's iPhone".into(),
+            name: "Sam's iPhone".into(),
             model: Some("iPhone".into()),
             paired_at: 1.8e9,
             method: "code".into(),
@@ -304,7 +304,7 @@ mod tests {
         // Two pairings from one phone: the same name, keys that differ after their first letters.
         let other = PairedDevice { fingerprint: format!("BwcX{}", &d.fingerprint[4..]), ..d.clone() };
         let mut list = vec![d.clone(), other.clone()];
-        assert!(remove_matching(&mut list, "Kamal's iPhone").is_err());
+        assert!(remove_matching(&mut list, "Sam's iPhone").is_err());
         assert!(remove_matching(&mut list, &d.fingerprint[..2]).is_err(), "Bw… is both");
         assert_eq!(list.len(), 2);
         assert_eq!(remove_matching(&mut list, &format!("{}…", &d.fingerprint[..5])), Ok(vec![d.clone()]));

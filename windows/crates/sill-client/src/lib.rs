@@ -47,7 +47,7 @@ mod tests {
 
     #[test]
     fn addresses_and_ports() {
-        assert_eq!(host_port("100.90.47.26"), Some(("100.90.47.26".into(), 7455)));
+        assert_eq!(host_port("100.101.102.104"), Some(("100.101.102.104".into(), 7455)));
         assert_eq!(host_port("mac.local:7456"), Some(("mac.local".into(), 7456)));
         assert_eq!(host_port("[fd7a::1]:7455"), Some(("fd7a::1".into(), 7455)));
         assert_eq!(host_port("fd7a::1"), Some(("fd7a::1".into(), 7455)));
