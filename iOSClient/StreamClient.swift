@@ -241,7 +241,7 @@ final class StreamClient: ObservableObject {
     /// access (updateDiscovery); any other status (a disconnect, a failure) stays as it was set.
     static let lookingOnNetwork = "Looking for computers on this network"
     static let lookingNearby = "Looking for computers on this network and nearby"
-    static let allowLocalNetwork = "To find your computer, allow Local Network for Sill in Settings."
+    static let allowLocalNetwork = "To find your computer, allow Local Network for Bridge in Settings."
 
     // Switcher catalog, as the host sends it. Published on main.
     @Published var macName = ""
@@ -1298,7 +1298,7 @@ final class StreamClient: ObservableObject {
             else {
                 #if DEBUG
                 let why = !self.connected || self.connection !== c ? "the session ended another way, or moved to another connection"
-                    : !self.appInBackground ? "Sill is in front again: the session goes on"
+                    : !self.appInBackground ? "Bridge is in front again: the session goes on"
                     : "Picture in Picture is on again: the session goes on"
                 print("pip: Picture in Picture's end, looked at again: \(why)")
                 #endif
@@ -2729,7 +2729,7 @@ final class StreamClient: ObservableObject {
             // and a kind 18 captured before this session are not enough either way.
             let why: String?
             if !DiscoveryPolicy.sameHost(sessionHost, host) {
-                why = "\(hostName) on the network is another launch of Sill, or another Mac"
+                why = "\(hostName) on the network is another launch of Bridge, or another Mac"
             } else if !homeInfoChecks(macInfo) {
                 why = "the home door's kind 18 is not this Mac's, or older than this session's"
             } else {

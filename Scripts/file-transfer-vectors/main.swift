@@ -7,26 +7,26 @@ import Foundation
 let outPath = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "docs/file-transfer-vectors.json"
 func hex(_ d: Data) -> String { d.map { String(format: "%02x", $0) }.joined() }
 func bits64(_ v: Double) -> String { String(format: "%016llx", v.bitPattern) }
-let plain = JSONEncoder()
 let sorted: JSONEncoder = { let e = JSONEncoder(); e.outputFormatting = [.sortedKeys]; return e }()
 func s(_ d: Data) -> String { String(decoding: d, as: UTF8.self) }
 
-// Kinds and headers.
+// Kinds and headers (JSON payloads with sorted keys, so the file is the same at every run; a peer may send any order).
 let kinds: [[String: Any]] = [StreamMessageKind.fileOffer, .fileChunk, .fileStatus, .filePick].map { ["raw": Int($0.rawValue), "name": String(describing: $0)] }
 var headers: [[String: Any]] = []
 func header(_ name: String, _ kind: StreamMessageKind, _ ts: Double, _ payload: Data) {
     let m = StreamMessage(kind: kind, timestamp: ts, isKeyframe: false, payload: payload)
     headers.append(["name": name, "kind": Int(kind.rawValue), "timestampBits": bits64(ts), "keyframe": false, "payload": hex(payload), "serialized": hex(m.serialized())])
 }
-header("offer", .fileOffer, 1764230400.5, Wire.encode(FileOffer(id: 1, name: "a.txt", size: 3)))
+header("offer", .fileOffer, 1764230400.5, try! sorted.encode(FileOffer(id: 1, name: "a.txt", size: 3)))
 header("chunk", .fileChunk, 1764230400.75, FileChunk(id: 1, offset: 0, data: Data("abc".utf8)).encoded())
-header("status done", .fileStatus, 1764230401, Wire.encode(FileStatus(id: 1, state: .done, received: 3)))
+header("status done", .fileStatus, 1764230401, try! sorted.encode(FileStatus(id: 1, state: .done, received: 3)))
 header("pick", .filePick, 1764230402.25, Wire.encode(FilePick()))
 
 // JSON encodes and decodes.
 var encodes: [[String: Any]] = []
 func enc<T: Encodable>(_ type: String, _ name: String, _ v: T) {
-    encodes.append(["type": type, "name": name, "json": s(try! plain.encode(v)), "sorted": s(try! sorted.encode(v))])
+    // "json" is sorted too, so the file is the same at every run (JSONEncoder's own order varies).
+    encodes.append(["type": type, "name": name, "json": s(try! sorted.encode(v)), "sorted": s(try! sorted.encode(v))])
 }
 enc("FileOffer", "with type", FileOffer(id: 7, name: "report.pdf", size: 1_048_577, type: "com.adobe.pdf"))
 enc("FileOffer", "no type", FileOffer(id: 0x8000_0001, name: "photo é.heic", size: 0))

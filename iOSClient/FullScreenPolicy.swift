@@ -518,18 +518,18 @@ enum FullScreenPolicy {
         static let hintTitle = "Controls hidden"
         static let hintLine = "Swipe in from the left edge to bring them back."
         /// VoiceOver, every time it hides.
-        static let announcement = "Sill’s controls are hidden. Use the Show Controls action, or the escape gesture, to bring them back."
+        static let announcement = "Bridge’s controls are hidden. Use the Show Controls action, or the escape gesture, to bring them back."
         /// VoiceOver, when they come back.
-        static let shownAnnouncement = "Sill’s controls are back."
+        static let shownAnnouncement = "Bridge’s controls are back."
         /// The hidden picture as one element, for VoiceOver, Switch Control and Voice Control.
-        static func pictureLabel(mac: String) -> String { "\(mac)’s picture. Sill’s controls are hidden." }
+        static func pictureLabel(mac: String) -> String { "\(mac)’s picture. Bridge’s controls are hidden." }
         static let action = "Show Controls"
         /// Voice Control's names for it.
-        static let inputLabels = ["Show Controls", "Show Sill"]
+        static let inputLabels = ["Show Controls", "Show Bridge"]
         /// Settings › This iPad › Full Screen.
         static let rowTitle = "Full Screen"
-        static let rowHint = "Hides Sill’s controls."
-        static let footnote = "Hides Sill’s controls, so only the picture shows. Swipe in from the left edge, or choose Show Controls in the keys button, to bring them back."
+        static let rowHint = "Hides Bridge’s controls."
+        static let footnote = "Hides Bridge’s controls, so only the picture shows. Swipe in from the left edge, or choose Show Controls in the keys button, to bring them back."
         /// Settings › This iPad › Shake to Show Controls, and the line under it.
         static let shakeTitle = "Shake to Show Controls"
         static func shakeFootnote(device: String) -> String { "Shaking your \(device) brings the controls back too." }
@@ -549,7 +549,7 @@ enum FullScreenPolicy {
         static let trackpadPaused = "Picture as Trackpad paused: mouse or trackpad connected."
         static let trackpadResumed = "Picture as Trackpad is back."
         /// Under the row while Sill's window does not fill the screen.
-        static let notOffered = "Full Screen works while Sill fills the screen."
+        static let notOffered = "Full Screen works while Bridge fills the screen."
     }
 }
 

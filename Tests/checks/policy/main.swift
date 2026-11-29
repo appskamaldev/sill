@@ -303,7 +303,7 @@ check("model: ...B leaves at 20 s and this Mac is listed at 20.3 s: moved at 22.
 m = sameName({ $0 >= 5 ? ["Studio"] : [] }, host: { _ in nil }, session: nil)
 check("model: two hosts from before the ID: moved at 7.0 s by name, as before (\(m.events))", m.events == ["7.00 moved"])
 m = sameName({ $0 >= 5 ? ["Studio"] : [] }, host: { _ in nil })
-check("model: this session's host has an ID and the network's Studio none (an older Sill): refused (\(m.events))",
+check("model: this session's host has an ID and the network's Studio none (an older Bridge): refused (\(m.events))",
       m.events == ["7.00 refused"])
 m = sameName({ $0 >= 5 ? ["Studio"] : [] }, host: { _ in "A" })
 check("model: the same host on the network: moved at exactly 7.0 s, as before (\(m.events))", m.events == ["7.00 moved"])

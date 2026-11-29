@@ -74,7 +74,7 @@ enum HomeGallery {
         case .away: return Look(symbol: "globe", tint: .blue, word: "Away")
         case .notPaired(let cable): return Look(symbol: cable ? "cable.connector" : "key", tint: .orange, word: "Tap to pair")
         case .removed: return Look(symbol: "minus.circle", tint: .red, word: "Removed")
-        case .updateNeeded: return Look(symbol: "arrow.down.circle", tint: .orange, word: "Update Sill")
+        case .updateNeeded: return Look(symbol: "arrow.down.circle", tint: .orange, word: "Update Bridge")
         case .offline(let just): return Look(symbol: "moon.zzz", tint: .tertiary, word: just ? notAnswering : "Not available")
         }
     }
@@ -121,7 +121,7 @@ enum HomeGallery {
         case .here, .away: return "Connects to it."
         case .notPaired(let cable): return cable ? "Pairs over the USB cable, then connects." : "Pairs with a code it shows, then connects."
         case .removed: return "Pairs this \(device) with it again."
-        case .updateNeeded: return "Its Sill is too old for this \(device)."
+        case .updateNeeded: return "Its Bridge is too old for this \(device)."
         case .offline: return "Tries to reach it again."
         }
     }
@@ -219,18 +219,18 @@ enum HomeGallery {
             action = .pairAgain
         case .wrongMac:
             title = "This isn\u{2019}t the \(mac) this \(device) paired with"
-            line = "If Sill was set up again on it, forget it here and pair again."; action = .pairAgain
+            line = "If Bridge was set up again on it, forget it here and pair again."; action = .pairAgain
         case .newKey:
             title = "\(mac) has a new key since this \(device) paired"; line = "Pair again to use it."; action = .pairAgain
         case .remoteOff:
-            title = "\(mac) turned off Remote Access"; line = "Connect at home, or turn it on again in Sill on that computer."
+            title = "\(mac) turned off Remote Access"; line = "Connect at home, or turn it on again in Bridge on that computer."
             action = nil
         case .updateNeeded:
-            title = "Update Sill on this \(device)"
-            line = message ?? "\(mac) needs a newer Sill on this \(device)."
+            title = "Update Bridge on this \(device)"
+            line = message ?? "\(mac) needs a newer Bridge on this \(device)."
             action = storeAvailable ? .update : nil
         case .localNetwork:
-            title = "Allow Local Network"; line = "Sill needs it to find your computer."; action = .openSettings
+            title = "Allow Local Network"; line = "Bridge needs it to find your computer."; action = .openSettings
         }
         return Banner(kind: kind, mac: mac, title: title, line: line, action: action, source: source)
     }

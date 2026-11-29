@@ -102,7 +102,7 @@ r = row(door: .pairingRequired, method: .wifi, tag: tagM)
 check("4 paired again: pinned, not revoked, homeTLS kept by the new record", r.tap == .pinned && saved[0].revoked == nil && saved[0].homeTLS == true)
 // 5. An older Sill.app on the Mac (no p, same tag): nothing dialed, in DEBUG too; -SillForgetHomeTLS lets DEBUG dial it plain.
 r = row(door: .plain, method: .wifi, tag: tagM, debug: true)
-check("5 an older Sill.app: Update Sill and nothing dialed, in DEBUG too (no downgrade)", r.word == .updateSill && r.tap == .updateSill && r.reconnect == .updateSill)
+check("5 an older Sill.app: Update Bridge and nothing dialed, in DEBUG too (no downgrade)", r.word == .updateSill && r.tap == .updateSill && r.reconnect == .updateSill)
 saved = SavedMacs.forgettingHomeTLS(saved)
 r = row(door: .plain, method: .wifi, tag: tagM, debug: true)
 check("5 after -SillForgetHomeTLS 1: DEBUG dials it plain, as before pairing at home", r.tap == .plain && P.sessionTrust(r.tap, savedPin: nil) == .plain)
@@ -171,7 +171,7 @@ for close in closes { for byThisProof in [true, false] {
     quietAll += 1
     let reason = PairingWindow.closedReason(close, stoppedByThisProof: byThisProof)
     let words = cardWords(reason)
-    let menuFirst = words.contains("open pairing in Sill, then tap Mac mini again")
+    let menuFirst = words.contains("open pairing in Bridge, then tap Mac mini again")
     if AskLimits.quiets(close) ? menuFirst : (menuFirst || words.hasSuffix("for a new one.")) { quietHonest += 1 }
     else { print("  \(close) (\(byThisProof)): \(reason) → \(words)") }
 } }
@@ -322,7 +322,7 @@ check("13 the cable pulled: Wired, Wired, then Wi‑Fi, the row M's by its tag a
       unplugged.map(\.word) == [.method(.wired), .method(.wired), .method(.wifi)] && unplugged.allSatisfy { $0.macID == macM })
 check("13 each tap dials M pinned to its key (sill/1), in DEBUG too",
       unplugged.allSatisfy { $0.tap == .pinned && P.sessionTrust($0.tap, savedPin: unplugSaved[0].fingerprintData) == .saved(pin: fpM) })
-check("13 before the fix, each listing's own record alone: Update Sill, nothing dialed, M by its name alone",
+check("13 before the fix, each listing's own record alone: Update Bridge, nothing dialed, M by its name alone",
       unplugRow(rowRecord(.none), [iEn0]).word == .updateSill && unplugRow(rowRecord(.none), [iEn0]).tap == .updateSill
       && unplugRow(rowRecord(.none), [iEn0]).macID == nil)
 shownRecords = P.rowRecords(shownRecords, listed: [(macMini(), rowRecord(.bonjour(txtM)))])
@@ -334,19 +334,19 @@ check("13 Require pairing turned off on the Mac (its record updated in place, p=
       shownRecords[macMini()]?.door == .open && unplugRow(shownRecords[macMini()], [iEn0]) == (.method(.wifi), .pinned, macM))
 shownRecords = P.rowRecords(shownRecords, listed: [(macMini(), rowRecord(.bonjour(NWTXTRecord([RecognitionTag.txtKey: tagM]))))])
 shownRecords = P.rowRecords(shownRecords, listed: [(macMini(), rowRecord(.none))])
-check("13 a record with M's tag and no p, then none: a plain door, Update Sill, nothing dialed",
+check("13 a record with M's tag and no p, then none: a plain door, Update Bridge, nothing dialed",
       unplugRow(shownRecords[macMini()], [iEn0]) == (.updateSill, .updateSill, macM))
 // A Mac that really went back to a plain door: its registration goes (the browser removes the name),
 // then an older Sill's comes, with an empty TXT record.
 var downgradedM = P.rowRecords([:], listed: [(macMini(), rowRecord(.bonjour(txtM)))])
 downgradedM = P.rowRecords(downgradedM, listed: [])
 downgradedM = P.rowRecords(downgradedM, listed: [(macMini(), rowRecord(.bonjour(NWTXTRecord(Data([0])))))])
-check("13 the Mac gone back to a plain door, listed afresh with an empty record: Update Sill, nothing dialed (no downgrade)",
+check("13 the Mac gone back to a plain door, listed afresh with an empty record: Update Bridge, nothing dialed (no downgrade)",
       downgradedM.isEmpty && unplugRow(downgradedM[macMini()], [iEn0]).word == .updateSill && unplugRow(downgradedM[macMini()], [iEn0]).tap == .updateSill)
 var goneM = P.rowRecords([:], listed: [(macMini(), rowRecord(.bonjour(txtM)))])
 goneM = P.rowRecords(goneM, listed: [(office, nil)])
 goneM = P.rowRecords(goneM, listed: [(office, nil), (macMini(), rowRecord(.none))])
-check("13 the name gone and back with no metadata: no record kept, Update Sill", goneM.isEmpty
+check("13 the name gone and back with no metadata: no record kept, Update Bridge", goneM.isEmpty
       && unplugRow(goneM[macMini()], [iEn0]).word == .updateSill)
 
 // The review of #232: a browser made again after the background (or a failure), M's registration gone
@@ -357,7 +357,7 @@ var rebuiltM = P.rowRecords([:], listed: [(macMini(), rowRecord(.bonjour(txtM)))
 rebuiltM = P.rowRecords(rebuiltM, listed: [(macMini(), rowRecord(.bonjour(txtM)))])      // the settle: the old result, kept
 rebuiltM = P.rowRecords(rebuiltM, listed: [(macMini(2), rowRecord(.bonjour(NWTXTRecord(Data([0])))))])
 let strangerRow = unplugRow(rebuiltM[macMini(2)], [iEn0])
-check("13 a browser made again, \"Mac mini\" now another service with an empty record: Update Sill, nothing dialed, M by its name alone",
+check("13 a browser made again, \"Mac mini\" now another service with an empty record: Update Bridge, nothing dialed, M by its name alone",
       rebuiltM.isEmpty && strangerRow == (.updateSill, .updateSill, nil))
 check("13 …M's Remote row stays, and the reconnect's refused pinned dial of that row would only skip it, never newKey",
       P.remoteRows(saved: [(macID: macM, name: "Mac mini")], listedIDs: Set([strangerRow.macID].compactMap { $0 }), now: 10, searchingSince: 0,

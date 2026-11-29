@@ -83,12 +83,12 @@ struct DevicesPane: View {
                 Toggle("Require pairing", isOn: $requirePairing)
                     .disabled(unavailable != nil)
                 if let problem = unavailable {
-                    Warning("Devices can’t connect: Sill couldn’t use its key in your keychain (\(withoutFullStop(problem))). Quit Sill and open it again, and choose Always Allow if the keychain asks.")
+                    Warning("Devices can’t connect: Bridge couldn’t use its key in your keychain (\(withoutFullStop(problem))). Quit Bridge and open it again, and choose Always Allow if the keychain asks.")
                 } else if let p = requirePairingProblem {
                     let reason = withoutFullStop(p.reason)
                     Warning(p.wanted
-                            ? "Pairing is required until Sill quits: Sill couldn’t update the keychain (\(reason)). Try again."
-                            : "Pairing is still required: Sill couldn’t update the keychain (\(reason)). Try again.")
+                            ? "Pairing is required until Bridge quits: Bridge couldn’t update the keychain (\(reason)). Try again."
+                            : "Pairing is still required: Bridge couldn’t update the keychain (\(reason)). Try again.")
                 }
             } footer: {
                 if requirePairing {
@@ -111,7 +111,7 @@ struct DevicesPane: View {
             Section {
                 Toggle("Show this account while another user is on the screen", isOn: $offConsoleView)
             } footer: {
-                Footnote("For a Mac you reach only through Sill. While another user, or the login window, is on this Mac’s screen, devices see this account’s own desktop and windows instead of nothing: not what the screen shows, and nothing they tap or type reaches this account until it’s back on the screen.")
+                Footnote("For a Mac you reach only through Bridge. While another user, or the login window, is on this Mac’s screen, devices see this account’s own desktop and windows instead of nothing: not what the screen shows, and nothing they tap or type reaches this account until it’s back on the screen.")
             }
             // Lock this Mac when the last device leaves (docs/privacy-mode-plan.md, part 1; #283, #275): at once, no
             // restart; the Mac's alone. While it is on, its two switches (#275's display; the plan's open decision 5's
@@ -139,11 +139,11 @@ struct DevicesPane: View {
                 Text("\(removedName) can no longer connect. To use it again, pair it again.")
             }
             if let removeProblem {
-                Warning("\(removeProblem.name) is still paired: Sill couldn’t update the keychain (\(withoutFullStop(removeProblem.reason))). Try again.")
+                Warning("\(removeProblem.name) is still paired: Bridge couldn’t update the keychain (\(withoutFullStop(removeProblem.reason))). Try again.")
             }
             if unavailable != nil {
                 // The trust list lives with the key: unread, not empty.
-                Text("Your paired devices show here once Sill can use its key again.").foregroundStyle(.secondary)
+                Text("Your paired devices show here once Bridge can use its key again.").foregroundStyle(.secondary)
             } else if status.paired.isEmpty {
                 Text("No paired devices yet.").foregroundStyle(.secondary)
             }

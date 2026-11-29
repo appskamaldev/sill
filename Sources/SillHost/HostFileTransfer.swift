@@ -7,7 +7,7 @@ import StreamProtocol
 ///
 /// - In: a device's offer is answered (FileOfferAnswer: "Allow file transfer" off or the Mac locked,
 ///   one already coming in, over 2 GiB, no space), then its chunks are written to
-///   `~/Downloads/Sill/<name>.part`, which carries `com.apple.quarantine`, and renamed to a name no file
+///   `~/Downloads/Bridge/<name>.part`, which carries `com.apple.quarantine`, and renamed to a name no file
 ///   has (FileName.unique) at its last byte, after an fsync. Its `.part` goes on a cancel, an error or
 ///   the device leaving. Never opened, never run; the log says its name and size only.
 /// - Out: a device's pick (kind 203) shows the open dialog (`pickFiles`, Sill.app's NSOpenPanel; the
@@ -71,7 +71,7 @@ package final class HostFileTransfer: @unchecked Sendable {
     /// What the window list says (`WindowList.files`).
     package var advertised: Int { FileTransfer.advertised(allowed: allowed) }
 
-    /// Where files land: ~/Downloads/Sill.
+    /// Where files land: ~/Downloads/Bridge.
     private lazy var folder: URL = {
         if synthetic {
             if let dir = ProcessInfo.processInfo.environment["SILL_TEST_FILES_DIR"], !dir.isEmpty { return URL(fileURLWithPath: dir) }
@@ -79,7 +79,7 @@ package final class HostFileTransfer: @unchecked Sendable {
         }
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
-        return downloads.appendingPathComponent("Sill")
+        return downloads.appendingPathComponent("Bridge")   // FORK EXTENSION: the fork's name (Kamal, 2026-11-29)
     }()
 
     // MARK: Messages (any thread → io)

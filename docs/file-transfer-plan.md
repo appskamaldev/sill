@@ -1,6 +1,6 @@
 # File transfer: FORK EXTENSION (Kamal, 2026-11-29)
 
-Goal: copy files both ways between a device (iPhone, iPad, or Sill Dev on the Mac) and a host
+Goal: copy files both ways between a device (iPhone, iPad, or Bridge, the fork's device app, on the Mac) and a host
 (the Windows host, and our own fork build of the Mac host). Additive only; nothing new goes to a
 peer that didn't say it takes it.
 
@@ -40,7 +40,7 @@ peer that didn't say it takes it.
 - One transfer at a time per direction; others queue.
 
 ## Receiving side
-- **Host:** writes `Downloads/Sill/<name>`. If the name exists, it adds " (2)", " (3)" and so on;
+- **Host:** writes `Downloads/Bridge/<name>` (the fork's name since 2026-11-29; it was `Downloads/Sill`). If the name exists, it adds " (2)", " (3)" and so on;
   it never overwrites. It writes to a `.part` file and renames it at `done`, and deletes the
   `.part` on cancel, error or disconnect.
   - Windows sets mark-of-the-web (Zone.Identifier ZoneId=3).
@@ -49,7 +49,7 @@ peer that didn't say it takes it.
   - It logs the name and size only, never the contents.
 - **Device:** writes into the app's `Documents/Received/`, visible in the Files app (Info.plist
   `UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`). When the file is done, it shows
-  "Saved to Files › Sill Dev" and a Share button. There's a free-space check before `accept`.
+  "Saved to Files › Bridge" and a Share button. There's a free-space check before `accept`.
 - Host setting: "Allow file transfer", default on. It is reported to the device in WindowList by
   sending `files:0` when it's off, so the device hides the UI.
 

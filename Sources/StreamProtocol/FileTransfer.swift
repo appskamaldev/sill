@@ -291,7 +291,7 @@ extension FileTransfer {
         public static func noSpace(_ receiver: String) -> String { "There isn’t enough free space on the \(receiver)." }
         public static func sending(_ name: String) -> String { "Sending \(name)" }
         public static func receiving(_ name: String) -> String { "Receiving \(name)" }
-        public static func sent(_ host: String) -> String { "Sent to the \(host)’s Downloads › Sill." }
+        public static func sent(_ host: String) -> String { "Sent to the \(host)’s Downloads › Bridge." }
         public static func saved(_ app: String) -> String { "Saved to Files › \(app)." }
         public static func sendFile(_ host: String) -> String { "Send File to \(host)…" }
         public static let sendPhotos = "Send Photos…"

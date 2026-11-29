@@ -1,6 +1,6 @@
 // VersionLabel (iOSClient/VersionLabel.swift) on its own: the app's version and build as the connect
 // screen's footer and the Settings panel's last line show them (Noah, 2026-11-11; docs/version-label-plan.md).
-//   - The words: "Sill 0.6.2 (1400)" shown and copied, "Sill version 0.6.2, build 1400" spoken; Noah's
+//   - The words: "Bridge 0.6.2 (1400)" shown and copied, "Sill version 0.6.2, build 1400" spoken; Noah's
 //     example and a build from Xcode (4); without a build, without a version, without either (no label).
 //   - From a bundle's Info.plist: the two keys and no other, an Info.plist with neither, none at all.
 //   - The odd inputs: a build that is not a number ("4a", "1.2.3", "abc"), white space around and inside
@@ -22,17 +22,17 @@ func shown(info: [String: Any]?) -> String { VersionLabel(info: info).map { "\($
 
 // MARK: - The words
 
-check("0.6.2 (1400): \"Sill 0.6.2 (1400)\", spoken \"Sill version 0.6.2, build 1400\"",
-      shown("0.6.2", "1400") == "Sill 0.6.2 (1400) | Sill version 0.6.2, build 1400")
-check("Noah's example, 0.6.1 (1304)", shown("0.6.1", "1304") == "Sill 0.6.1 (1304) | Sill version 0.6.1, build 1304")
-check("a build from Xcode says the project's 4: \"Sill 0.6.1 (4)\"", shown("0.6.1", "4") == "Sill 0.6.1 (4) | Sill version 0.6.1, build 4")
+check("0.6.2 (1400): \"Bridge 0.6.2 (1400)\", spoken \"Bridge version 0.6.2, build 1400\"",
+      shown("0.6.2", "1400") == "Bridge 0.6.2 (1400) | Bridge version 0.6.2, build 1400")
+check("Noah's example, 0.6.1 (1304)", shown("0.6.1", "1304") == "Bridge 0.6.1 (1304) | Bridge version 0.6.1, build 1304")
+check("a build from Xcode says the project's 4: \"Bridge 0.6.1 (4)\"", shown("0.6.1", "4") == "Bridge 0.6.1 (4) | Bridge version 0.6.1, build 4")
 check("the values kept as given: 0.5 (2), 1.0 (1), 10.10.10 (99999)",
-      shown("0.5", "2") == "Sill 0.5 (2) | Sill version 0.5, build 2" && shown("1.0", "1") == "Sill 1.0 (1) | Sill version 1.0, build 1"
-      && shown("10.10.10", "99999") == "Sill 10.10.10 (99999) | Sill version 10.10.10, build 99999")
-check("without a build: \"Sill 0.6.2\", spoken \"Sill version 0.6.2\"", shown("0.6.2", nil) == "Sill 0.6.2 | Sill version 0.6.2")
-check("without a version: \"Sill (1400)\", spoken \"Sill, build 1400\"", shown(nil, "1400") == "Sill (1400) | Sill, build 1400")
+      shown("0.5", "2") == "Bridge 0.5 (2) | Bridge version 0.5, build 2" && shown("1.0", "1") == "Bridge 1.0 (1) | Bridge version 1.0, build 1"
+      && shown("10.10.10", "99999") == "Bridge 10.10.10 (99999) | Bridge version 10.10.10, build 99999")
+check("without a build: \"Bridge 0.6.2\", spoken \"Bridge version 0.6.2\"", shown("0.6.2", nil) == "Bridge 0.6.2 | Bridge version 0.6.2")
+check("without a version: \"Bridge (1400)\", spoken \"Bridge, build 1400\"", shown(nil, "1400") == "Bridge (1400) | Bridge, build 1400")
 check("without either: no label", shown(nil, nil) == "none")
-check("the same version and build both shown: \"Sill 4 (4)\"", shown("4", "4") == "Sill 4 (4) | Sill version 4, build 4")
+check("the same version and build both shown: \"Bridge 4 (4)\"", shown("4", "4") == "Bridge 4 (4) | Bridge version 4, build 4")
 check("the fields hold the cleaned values", VersionLabel(version: " 0.6.2 ", build: "1400\n")?.version == "0.6.2"
       && VersionLabel(version: " 0.6.2 ", build: "1400\n")?.build == "1400" && VersionLabel(version: nil, build: "7")?.version == nil)
 check("equal labels from equal values, unequal from a different build",
@@ -45,12 +45,12 @@ check("the words shown have no \"version\" or \"build\" in them, the words spoke
 
 check("the two keys of an Info.plist", shown(info: ["CFBundleShortVersionString": "0.6.2", "CFBundleVersion": "1400",
                                                     "CFBundleName": "Sill", "CFBundleIdentifier": "me.saffer.sill"])
-      == "Sill 0.6.2 (1400) | Sill version 0.6.2, build 1400")
+      == "Bridge 0.6.2 (1400) | Bridge version 0.6.2, build 1400")
 check("CFBundleShortVersionString is the version, CFBundleVersion the build (not the other way round)",
       VersionLabel(info: ["CFBundleShortVersionString": "0.6.2", "CFBundleVersion": "1400"])?.version == "0.6.2"
       && VersionLabel(info: ["CFBundleShortVersionString": "0.6.2", "CFBundleVersion": "1400"])?.build == "1400")
-check("an Info.plist without CFBundleVersion: the version alone", shown(info: ["CFBundleShortVersionString": "0.6.2"]) == "Sill 0.6.2 | Sill version 0.6.2")
-check("an Info.plist without CFBundleShortVersionString: the build alone", shown(info: ["CFBundleVersion": "1400"]) == "Sill (1400) | Sill, build 1400")
+check("an Info.plist without CFBundleVersion: the version alone", shown(info: ["CFBundleShortVersionString": "0.6.2"]) == "Bridge 0.6.2 | Bridge version 0.6.2")
+check("an Info.plist without CFBundleShortVersionString: the build alone", shown(info: ["CFBundleVersion": "1400"]) == "Bridge (1400) | Bridge, build 1400")
 check("no other key stands in: CFBundleName, CFBundleGetInfoString, DTPlatformVersion → no label",
       shown(info: ["CFBundleName": "Sill", "CFBundleGetInfoString": "0.6.2", "DTPlatformVersion": "27.1", "CFBundleDisplayName": "Sill"]) == "none")
 check("an empty Info.plist, and none at all: no label", shown(info: [:]) == "none" && shown(info: nil) == "none")
@@ -58,42 +58,42 @@ check("an empty Info.plist, and none at all: no label", shown(info: [:]) == "non
 // MARK: - The odd inputs
 
 check("a build that is not a number, as it is: 4a, 1.2.3, abc, 0.6.2b1",
-      shown("0.6.2", "4a") == "Sill 0.6.2 (4a) | Sill version 0.6.2, build 4a"
-      && shown("0.6.2", "1.2.3") == "Sill 0.6.2 (1.2.3) | Sill version 0.6.2, build 1.2.3"
-      && shown("0.6.2", "abc") == "Sill 0.6.2 (abc) | Sill version 0.6.2, build abc"
-      && shown("0.6.2b1", "1400") == "Sill 0.6.2b1 (1400) | Sill version 0.6.2b1, build 1400")
-check("white space around a value goes: \" 0.6.2 \\n\" and \"\\t1400\\r\\n\"", shown(" 0.6.2 \n", "\t1400\r\n") == "Sill 0.6.2 (1400) | Sill version 0.6.2, build 1400")
+      shown("0.6.2", "4a") == "Bridge 0.6.2 (4a) | Bridge version 0.6.2, build 4a"
+      && shown("0.6.2", "1.2.3") == "Bridge 0.6.2 (1.2.3) | Bridge version 0.6.2, build 1.2.3"
+      && shown("0.6.2", "abc") == "Bridge 0.6.2 (abc) | Bridge version 0.6.2, build abc"
+      && shown("0.6.2b1", "1400") == "Bridge 0.6.2b1 (1400) | Bridge version 0.6.2b1, build 1400")
+check("white space around a value goes: \" 0.6.2 \\n\" and \"\\t1400\\r\\n\"", shown(" 0.6.2 \n", "\t1400\r\n") == "Bridge 0.6.2 (1400) | Bridge version 0.6.2, build 1400")
 check("white space inside a value is one space: \"0.6  \\t .2\" → \"0.6 .2\", \"14\\n00\" → \"14 00\"",
-      shown("0.6  \t .2", "14\n00") == "Sill 0.6 .2 (14 00) | Sill version 0.6 .2, build 14 00")
+      shown("0.6  \t .2", "14\n00") == "Bridge 0.6 .2 (14 00) | Bridge version 0.6 .2, build 14 00")
 check("a no-break space, a line separator and a next line are white space too",
-      shown("\u{00A0}0.6.2\u{2028}", "1400\u{0085}\u{00A0}") == "Sill 0.6.2 (1400) | Sill version 0.6.2, build 1400")
+      shown("\u{00A0}0.6.2\u{2028}", "1400\u{0085}\u{00A0}") == "Bridge 0.6.2 (1400) | Bridge version 0.6.2, build 1400")
 check("an empty or blank value is none: \"\", \" \", \"\\n\\t\"",
-      shown("", "1400") == "Sill (1400) | Sill, build 1400" && shown("0.6.2", " ") == "Sill 0.6.2 | Sill version 0.6.2"
+      shown("", "1400") == "Bridge (1400) | Bridge, build 1400" && shown("0.6.2", " ") == "Bridge 0.6.2 | Bridge version 0.6.2"
       && shown("\n\t", "") == "none")
-check("control characters go: a NUL, a bell, an escape", shown("0.6.2\u{0}", "\u{7}14\u{1B}00") == "Sill 0.6.2 (1400) | Sill version 0.6.2, build 1400")
+check("control characters go: a NUL, a bell, an escape", shown("0.6.2\u{0}", "\u{7}14\u{1B}00") == "Bridge 0.6.2 (1400) | Bridge version 0.6.2, build 1400")
 check("format characters go: a zero-width space, a right-to-left override, a byte order mark, a soft hyphen",
-      shown("\u{202E}0.6.2\u{202C}", "\u{FEFF}14\u{200B}00\u{00AD}") == "Sill 0.6.2 (1400) | Sill version 0.6.2, build 1400")
+      shown("\u{202E}0.6.2\u{202C}", "\u{FEFF}14\u{200B}00\u{00AD}") == "Bridge 0.6.2 (1400) | Bridge version 0.6.2, build 1400")
 check("a zero-width space is no space (Foundation's whitespacesAndNewlines counts it as one): 14\\u{200B}00 → 1400, 0.6\\u{200B} .2 → 0.6 .2",
       VersionLabel.clean("14\u{200B}00") == "1400" && VersionLabel.clean("0.6\u{200B} .2") == "0.6 .2" && VersionLabel.clean("\u{200B}") == nil)
 check("an isolate and a pop go too: \\u{2066}0.6.2\\u{2069}", VersionLabel.clean("\u{2066}0.6.2\u{2069}") == "0.6.2")
 check("an ideographic space and a thin space are white space", VersionLabel.clean("0.6\u{3000}.2\u{2009}") == "0.6 .2")
-check("only those: letters, digits, punctuation and emoji stay", shown("0.6.2-β (ü)", "14🍎00") == "Sill 0.6.2-β (ü) (14🍎00) | Sill version 0.6.2-β (ü), build 14🍎00")
-check("a value of control and format characters only is none", shown("\u{200B}\u{202E}\u{0}", "1400") == "Sill (1400) | Sill, build 1400")
-check("an Int where a string belongs: its digits", shown(info: ["CFBundleShortVersionString": "0.6.2", "CFBundleVersion": 1400]) == "Sill 0.6.2 (1400) | Sill version 0.6.2, build 1400")
-check("an NSNumber and a Double: their digits", shown(NSNumber(value: 6), NSNumber(value: 1400)) == "Sill 6 (1400) | Sill version 6, build 1400"
-      && shown(0.5, 2) == "Sill 0.5 (2) | Sill version 0.5, build 2")
+check("only those: letters, digits, punctuation and emoji stay", shown("0.6.2-β (ü)", "14🍎00") == "Bridge 0.6.2-β (ü) (14🍎00) | Bridge version 0.6.2-β (ü), build 14🍎00")
+check("a value of control and format characters only is none", shown("\u{200B}\u{202E}\u{0}", "1400") == "Bridge (1400) | Bridge, build 1400")
+check("an Int where a string belongs: its digits", shown(info: ["CFBundleShortVersionString": "0.6.2", "CFBundleVersion": 1400]) == "Bridge 0.6.2 (1400) | Bridge version 0.6.2, build 1400")
+check("an NSNumber and a Double: their digits", shown(NSNumber(value: 6), NSNumber(value: 1400)) == "Bridge 6 (1400) | Bridge version 6, build 1400"
+      && shown(0.5, 2) == "Bridge 0.5 (2) | Bridge version 0.5, build 2")
 check("a Boolean is none, true or false, Swift's or Foundation's",
-      shown("0.6.2", true) == "Sill 0.6.2 | Sill version 0.6.2" && shown(false, "1400") == "Sill (1400) | Sill, build 1400"
+      shown("0.6.2", true) == "Bridge 0.6.2 | Bridge version 0.6.2" && shown(false, "1400") == "Bridge (1400) | Bridge, build 1400"
       && shown(NSNumber(value: true), kCFBooleanFalse as Any) == "none")
 check("other types are none: an array, a dictionary, data, a date, NSNull",
       shown(["0.6.2"], ["b": "1400"]) == "none" && shown(Data("0.6.2".utf8), Date(timeIntervalSince1970: 0)) == "none"
-      && shown(NSNull(), "1400") == "Sill (1400) | Sill, build 1400")
-check("an NSString is a string", shown(NSString(string: "0.6.2"), NSString(string: " 1400 ")) == "Sill 0.6.2 (1400) | Sill version 0.6.2, build 1400")
+      && shown(NSNull(), "1400") == "Bridge (1400) | Bridge, build 1400")
+check("an NSString is a string", shown(NSString(string: "0.6.2"), NSString(string: " 1400 ")) == "Bridge 0.6.2 (1400) | Bridge version 0.6.2, build 1400")
 let long = String(repeating: "1.", count: 100) + "0"
-check("a long value whole, never cut short (\(long.count) characters)", VersionLabel(version: long, build: "1400")?.text == "Sill \(long) (1400)")
-check("the name is not taken out of a version that has it: \"Sill 1.0\" → \"Sill Sill 1.0\"",
-      VersionLabel(version: "Sill 1.0", build: "1")?.text == "Sill Sill 1.0 (1)")
-check("parentheses in a build kept: \"(1400)\" → \"Sill 0.6.2 ((1400))\"", VersionLabel(version: "0.6.2", build: "(1400)")?.text == "Sill 0.6.2 ((1400))")
+check("a long value whole, never cut short (\(long.count) characters)", VersionLabel(version: long, build: "1400")?.text == "Bridge \(long) (1400)")
+check("the name is not taken out of a version that has it: \"Bridge 1.0\" → \"Bridge Bridge 1.0\"",
+      VersionLabel(version: "Bridge 1.0", build: "1")?.text == "Bridge Bridge 1.0 (1)")
+check("parentheses in a build kept: \"(1400)\" → \"Bridge 0.6.2 ((1400))\"", VersionLabel(version: "0.6.2", build: "(1400)")?.text == "Bridge 0.6.2 ((1400))")
 
 // MARK: - Random values against the invariants
 
@@ -144,8 +144,8 @@ for i in 0..<20_000 {
     ok = ok && (label == nil) == (cv == nil && cb == nil)
     if let label {
         ok = ok && label.version == cv && label.build == cb
-        ok = ok && label.text == "Sill" + (cv.map { " \($0)" } ?? "") + (cb.map { " (\($0))" } ?? "")
-        ok = ok && label.spoken == "Sill" + (cv.map { " version \($0)" } ?? "") + (cb.map { ", build \($0)" } ?? "")
+        ok = ok && label.text == "Bridge" + (cv.map { " \($0)" } ?? "") + (cb.map { " (\($0))" } ?? "")
+        ok = ok && label.spoken == "Bridge" + (cv.map { " version \($0)" } ?? "") + (cb.map { ", build \($0)" } ?? "")
         ok = ok && !label.text.contains("\n") && plain(label.text)
     }
     if !ok && broken.count < 5 { broken.append("#\(i) \(String(reflecting: v)) \(String(reflecting: b))") }

@@ -33,7 +33,7 @@ struct VersionLabel: Equatable {
     /// The words shown, and copied: "Sill 0.6.2 (1400)"; "Sill 0.6.2" without a build, "Sill (1400)"
     /// without a version.
     var text: String {
-        var words = "Sill"
+        var words = "Bridge"
         if let version { words += " \(version)" }
         if let build { words += " (\(build))" }
         return words
@@ -42,7 +42,7 @@ struct VersionLabel: Equatable {
     /// The words VoiceOver says: "Sill version 0.6.2, build 1400"; "Sill version 0.6.2" without a
     /// build, "Sill, build 1400" without a version.
     var spoken: String {
-        var words = "Sill"
+        var words = "Bridge"
         if let version { words += " version \(version)" }
         if let build { words += ", build \(build)" }
         return words

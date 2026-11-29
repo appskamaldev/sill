@@ -87,8 +87,8 @@
       "keyframe" : false,
       "kind" : 200,
       "name" : "offer",
-      "payload" : "7b226964223a312c2273697a65223a332c226e616d65223a22612e747874227d",
-      "serialized" : "c841da4a014020000000000000207b226964223a312c2273697a65223a332c226e616d65223a22612e747874227d",
+      "payload" : "7b226964223a312c226e616d65223a22612e747874222c2273697a65223a337d",
+      "serialized" : "c841da4a014020000000000000207b226964223a312c226e616d65223a22612e747874222c2273697a65223a337d",
       "timestampBits" : "41da4a0140200000"
     },
     {
@@ -103,8 +103,8 @@
       "keyframe" : false,
       "kind" : 202,
       "name" : "status done",
-      "payload" : "7b227374617465223a22646f6e65222c227265636569766564223a332c226964223a317d",
-      "serialized" : "ca41da4a014040000000000000247b227374617465223a22646f6e65222c227265636569766564223a332c226964223a317d",
+      "payload" : "7b226964223a312c227265636569766564223a332c227374617465223a22646f6e65227d",
+      "serialized" : "ca41da4a014040000000000000247b226964223a312c227265636569766564223a332c227374617465223a22646f6e65227d",
       "timestampBits" : "41da4a0140400000"
     },
     {
@@ -353,19 +353,19 @@
     ],
     "encode" : [
       {
-        "json" : "{\"name\":\"report.pdf\",\"size\":1048577,\"id\":7,\"type\":\"com.adobe.pdf\"}",
+        "json" : "{\"id\":7,\"name\":\"report.pdf\",\"size\":1048577,\"type\":\"com.adobe.pdf\"}",
         "name" : "with type",
         "sorted" : "{\"id\":7,\"name\":\"report.pdf\",\"size\":1048577,\"type\":\"com.adobe.pdf\"}",
         "type" : "FileOffer"
       },
       {
-        "json" : "{\"size\":0,\"id\":2147483649,\"name\":\"photo é.heic\"}",
+        "json" : "{\"id\":2147483649,\"name\":\"photo é.heic\",\"size\":0}",
         "name" : "no type",
         "sorted" : "{\"id\":2147483649,\"name\":\"photo é.heic\",\"size\":0}",
         "type" : "FileOffer"
       },
       {
-        "json" : "{\"name\":\"x\",\"size\":2147483648,\"id\":4294967295}",
+        "json" : "{\"id\":4294967295,\"name\":\"x\",\"size\":2147483648}",
         "name" : "max",
         "sorted" : "{\"id\":4294967295,\"name\":\"x\",\"size\":2147483648}",
         "type" : "FileOffer"
@@ -383,37 +383,37 @@
         "type" : "FileStatus"
       },
       {
-        "json" : "{\"state\":\"done\",\"id\":3}",
+        "json" : "{\"id\":3,\"state\":\"done\"}",
         "name" : "done",
         "sorted" : "{\"id\":3,\"state\":\"done\"}",
         "type" : "FileStatus"
       },
       {
-        "json" : "{\"state\":\"cancel\",\"id\":3}",
+        "json" : "{\"id\":3,\"state\":\"cancel\"}",
         "name" : "cancel",
         "sorted" : "{\"id\":3,\"state\":\"cancel\"}",
         "type" : "FileStatus"
       },
       {
-        "json" : "{\"state\":\"error\",\"id\":3}",
+        "json" : "{\"id\":3,\"state\":\"error\"}",
         "name" : "error",
         "sorted" : "{\"id\":3,\"state\":\"error\"}",
         "type" : "FileStatus"
       },
       {
-        "json" : "{\"received\":2097152,\"state\":\"progress\",\"id\":3}",
+        "json" : "{\"id\":3,\"received\":2097152,\"state\":\"progress\"}",
         "name" : "progress",
         "sorted" : "{\"id\":3,\"received\":2097152,\"state\":\"progress\"}",
         "type" : "FileStatus"
       },
       {
-        "json" : "{\"message\":\"Files larger than 2 GB can’t be sent.\",\"state\":\"error\",\"id\":3}",
+        "json" : "{\"id\":3,\"message\":\"Files larger than 2 GB can’t be sent.\",\"state\":\"error\"}",
         "name" : "error with message",
         "sorted" : "{\"id\":3,\"message\":\"Files larger than 2 GB can’t be sent.\",\"state\":\"error\"}",
         "type" : "FileStatus"
       },
       {
-        "json" : "{\"state\":\"cancel\",\"id\":0}",
+        "json" : "{\"id\":0,\"state\":\"cancel\"}",
         "name" : "pick closed",
         "sorted" : "{\"id\":0,\"state\":\"cancel\"}",
         "type" : "FileStatus"
@@ -425,19 +425,19 @@
         "type" : "FilePick"
       },
       {
-        "json" : "{\"protocol\":1,\"files\":1,\"appVersion\":\"1.0\"}",
+        "json" : "{\"appVersion\":\"1.0\",\"files\":1,\"protocol\":1}",
         "name" : "files",
         "sorted" : "{\"appVersion\":\"1.0\",\"files\":1,\"protocol\":1}",
         "type" : "Hello"
       },
       {
-        "json" : "{\"hostPlatform\":\"windows\",\"active\":{\"desktop\":{}},\"files\":1,\"windows\":[],\"macName\":\"PC\"}",
+        "json" : "{\"active\":{\"desktop\":{}},\"files\":1,\"hostPlatform\":\"windows\",\"macName\":\"PC\",\"windows\":[]}",
         "name" : "files on",
         "sorted" : "{\"active\":{\"desktop\":{}},\"files\":1,\"hostPlatform\":\"windows\",\"macName\":\"PC\",\"windows\":[]}",
         "type" : "WindowList"
       },
       {
-        "json" : "{\"hostPlatform\":\"windows\",\"active\":{\"desktop\":{}},\"files\":0,\"windows\":[],\"macName\":\"PC\"}",
+        "json" : "{\"active\":{\"desktop\":{}},\"files\":0,\"hostPlatform\":\"windows\",\"macName\":\"PC\",\"windows\":[]}",
         "name" : "files off",
         "sorted" : "{\"active\":{\"desktop\":{}},\"files\":0,\"hostPlatform\":\"windows\",\"macName\":\"PC\",\"windows\":[]}",
         "type" : "WindowList"

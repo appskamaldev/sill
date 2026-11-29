@@ -22,7 +22,7 @@ check(G.state(row(.network, .openDoor, saved: false)) == .notPaired(cable: false
 check(G.state(row(.network, .pairsOverCable, saved: false)) == .notPaired(cable: true), "the cable's unpaired row is Tap to pair, over the cable")
 check(G.state(row(.network, .notPaired, saved: true)) == .removed, "a saved row that reads Not paired is Removed")
 check(G.state(row(.network, .pairsOverCable, saved: true)) == .removed, "a saved row over the cable that reads Not paired is Removed")
-check(G.state(row(.network, .updateSill)) == .updateNeeded, "Update Sill")
+check(G.state(row(.network, .updateSill)) == .updateNeeded, "Update Bridge")
 check(G.state(row(.remote, .method(.unknown)), unanswered: true) == .offline(justFailed: false), "an unanswered row is offline")
 check(G.state(row(.network, .method(.wifi)), unanswered: true, justFailed: true) == .offline(justFailed: true), "the latest tap's unanswered row")
 
@@ -46,7 +46,7 @@ look(.away, "globe", .blue, "Away")
 look(.notPaired(cable: false), "key", .orange, "Tap to pair")
 look(.notPaired(cable: true), "cable.connector", .orange, "Tap to pair")
 look(.removed, "minus.circle", .red, "Removed")
-look(.updateNeeded, "arrow.down.circle", .orange, "Update Sill")
+look(.updateNeeded, "arrow.down.circle", .orange, "Update Bridge")
 look(.offline(justFailed: false), "moon.zzz", .tertiary, "Not available")
 look(.offline(justFailed: true), "moon.zzz", .tertiary, "Not answering. Tap to try again.")
 for s in all {
@@ -87,7 +87,7 @@ check(G.dialed("Connecting to Mac mini\u{2026}").map { $0.name == "Mac mini" && 
 check(G.dialed("Pairing with Mac mini over the cable\u{2026}").map { $0.name == "Mac mini" && $0.route == nil } == true, "the ask over the cable")
 check(G.dialed("Pairing with Mac mini\u{2026}").map { $0.name == "Mac mini" && $0.route == nil } == true, "the ask")
 check(G.dialed("Looking for computers on this network") == nil, "an idle line names nothing")
-check(G.dialed("Mac mini disconnected. Sill will reconnect when it can reach it.") == nil, "a loss names nothing")
+check(G.dialed("Mac mini disconnected. Bridge will reconnect when it can reach it.") == nil, "a loss names nothing")
 check(G.dialed("Connecting to \u{2026}") == nil, "no name, nothing")
 check(G.isDialing("Connecting to Mac mini remotely\u{2026}", name: "Mac mini", route: .remote), "the Remote card dials")
 check(!G.isDialing("Connecting to Mac mini remotely\u{2026}", name: "Mac mini", route: .network), "not its network card")
@@ -116,9 +116,9 @@ check(removed.title == "KAMALELTAYEB removed this iPhone", "removed: the mockup'
 check(removed.line == "Pair again to use it." && removed.actionTitle == "Pair Again", "removed: its line and Pair Again")
 check(removed.source == "KAMALELTAYEB removed this iPhone. To use it again, pair it again.", "the status line it stands for")
 check(removed.announcement == "KAMALELTAYEB removed this iPhone. Pair again to use it.", "what VoiceOver says")
-let update = G.goodbyeBanner(reason: "update", mac: "Mac mini", device: device, source: "s", storeAvailable: true, message: "Update Sill on your iPhone to keep using Mac mini.")!
+let update = G.goodbyeBanner(reason: "update", mac: "Mac mini", device: device, source: "s", storeAvailable: true, message: "Update Bridge on your iPhone to keep using Mac mini.")!
 check(update.action == .update && update.actionTitle == "Update", "update with the App Store: Update")
-check(update.line == "Update Sill on your iPhone to keep using Mac mini.", "update: the computer's own words")
+check(update.line == "Update Bridge on your iPhone to keep using Mac mini.", "update: the computer's own words")
 check(G.goodbyeBanner(reason: "update", mac: "Mac mini", device: device, source: "s")!.action == nil, "update without the App Store's address: no button")
 check(G.banner(.localNetwork, mac: "", device: device, source: "s").action == .openSettings, "Local Network: Open Settings")
 check(G.banner(.localNetwork, mac: "", device: device, source: "s").actionTitle == "Open Settings", "Open Settings' words")
