@@ -84,7 +84,6 @@ public partial class App : Application
 
     public void ShowMain(string? page = null)
     {
-        flyout?.Close();
         if (main is null)
         {
             main = new MainWindow();
@@ -92,6 +91,10 @@ public partial class App : Application
         }
         if (page is not null) main.Navigate(page);
         main.Show();
+        // The flyout goes only now: closed first, its Closed saw no window left and ended the app,
+        // and the new window was made in an exiting app, which crashed in Microsoft.UI.Xaml.dll
+        // (0xC0000005; the flyout's "Open Bridge", 2026-11-29).
+        flyout?.Close();
     }
 
     public void ShowFlyout()
