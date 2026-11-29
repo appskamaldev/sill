@@ -117,6 +117,7 @@ The other direction: the PC views and controls an unmodified Sill host as a devi
 | App's Computers page | implemented | checked with `--demo` |
 | Cursor shapes (kind 14) | tested | the Mac's shapes applied over the picture; kind 26 (someone else moving the Mac's pointer) not drawn |
 | Full screen (F11, the window menu's "Full screen  F11", the Computers page's "Start in full screen") | implemented | loopback (2026-11-29: started full screen, the 2 s hint "Full screen. Press F11 to exit." shown and gone, the menu item back to windowed). F11 is reserved for the viewer: its keyboard hook takes it while the viewer is in front, captured or not, and never sends it to the host, so F11 alone always exits; the key itself was not pressed (no injection) |
+| File transfer both ways (fork kinds 200–203, with the fork's Mac host) | tested by protocol | the window menu's "Send File to Mac…" and "Get File from Mac…" (shown only while the host says `files: 1`), files dropped on the window, a label at the bottom (a click cancels); received files in Downloads\Bridge as the PC host keeps them. 2026-11-29 on Kamal's MacBook Pro (Bridge 0.6.3): `sill-view files … send` / `get` (the window's own transfer code, no window), 5 MB each way; the window's menu, drop and label not yet used by hand |
 | Windows and apps, other displays, settings, audio, discovery | planned | Desktop only in v1 |
 
 ## 4. Compatibility rules the Windows host keeps (from upstream `docs/COMPATIBILITY.md`)

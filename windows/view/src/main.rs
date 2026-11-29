@@ -7,6 +7,8 @@ mod clipboard;
 #[cfg(windows)]
 mod cursor;
 #[cfg(windows)]
+mod files;
+#[cfg(windows)]
 mod input;
 #[cfg(windows)]
 mod video;
@@ -40,6 +42,9 @@ const USAGE: &str = "usage: sill-view <command>
                            a file transfer test over the session (kinds 200-202, its hello says
                            files 1): the Desktop streams while FILE goes over; prints the rate,
                            the frames that came meanwhile and the host's answer
+  files NAME send FILE [ADDRESS] | files NAME get [ADDRESS]
+                           the window's file transfer with no window: send FILE, or ask for files
+                           (someone picks at the host; they go to Downloads\\Bridge); prints SHA-256s
   probe NAME [ADDRESS] [SECONDS]
                            a session without a window: the Desktop, at 1280x800, for SECONDS (5);
                            prints what arrives
@@ -160,6 +165,19 @@ fn main() {
                 args.get(3).cloned().or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
             let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
             rt.block_on(send_file(&store, &mac, &host, port, PathBuf::from(&args[2])));
+        }
+        #[cfg(windows)]
+        Some("files") if (3..=5).contains(&args.len()) => {
+            let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
+            let mac = macs::find(&all, &args[1]).unwrap_or_else(|e| fail(&e)).clone();
+            let (send, address) = match args[2].as_str() {
+                "send" if args.len() >= 4 => (Some(PathBuf::from(&args[3])), args.get(4).cloned()),
+                "get" if args.len() <= 4 => (None, args.get(3).cloned()),
+                _ => fail("files NAME send FILE [ADDRESS], or files NAME get [ADDRESS]"),
+            };
+            let address = address.or_else(|| mac.addresses.first().cloned()).unwrap_or_else(|| fail("no address"));
+            let (host, port) = host_port(&address).unwrap_or_else(|| fail("not an address"));
+            rt.block_on(files_test(&store, &mac, &host, port, send));
         }
         Some("probe") if (2..=4).contains(&args.len()) => {
             let all = macs::load(&store).unwrap_or_else(|e| fail(&e.to_string()));
@@ -311,6 +329,73 @@ async fn send_file(store: &sill_store::Store, mac: &macs::PairedMac, host: &str,
                 }
             }
             _ => {}
+        }
+    }
+}
+
+/// The window's file transfer (`files::Transfers`, the same code) with no window: `send` a file to
+/// the host, or (None) ask it for files (kind 203: someone picks at the host) and keep what comes
+/// in Downloads\Bridge. Prints what the window's label would say, and each received file's SHA-256.
+#[cfg(windows)]
+async fn files_test(store: &sill_store::Store, mac: &macs::PairedMac, host: &str, port: u16, send: Option<PathBuf>) {
+    use sha2::{Digest, Sha256};
+    let hello = sill_wire::Hello { files: Some(1), ..session::hello(&device_name()) };
+    let mut s = session::open_with(store, mac, host, port, hello).await.unwrap_or_else(|e| fail(&e));
+    println!("Connected to {} at {}.", mac.name, s.address);
+    if let Some(p) = &send {
+        let data = std::fs::read(p).unwrap_or_else(|e| fail(&format!("{}: {e}", p.display())));
+        println!("Sending {} ({} bytes, SHA-256 {:x}).", p.display(), data.len(), Sha256::digest(&data));
+    }
+    let mut t = files::Transfers::new(0, &mac.name, std::sync::Arc::new(std::sync::atomic::AtomicU32::new(1)));
+    let (mut started, mut quiet_since) = (false, None::<Instant>);
+    let deadline = Instant::now() + Duration::from_secs(180);
+    loop {
+        if Instant::now() > deadline {
+            fail("not finished within 180 s");
+        }
+        // Done: idle for 2 s after it started (a pick may send several files).
+        if started && t.idle() {
+            let q = *quiet_since.get_or_insert_with(Instant::now);
+            if q.elapsed() >= Duration::from_secs(2) {
+                break;
+            }
+        } else {
+            quiet_since = None;
+        }
+        let m = match tokio::time::timeout(Duration::from_millis(250), s.events.recv()).await {
+            Ok(Some(session::Event::Message(m))) => m,
+            Ok(Some(session::Event::Closed(why))) => fail(&format!("closed: {why}")),
+            Ok(None) => fail("closed"),
+            Err(_) => continue,
+        };
+        match m.kind {
+            Kind::WindowList if !started => {
+                let l = decode::<WindowList>(&m.payload).unwrap_or_else(|| fail("a window list that does not decode"));
+                files::set_available(0, l.files == Some(1));
+                if l.files != Some(1) {
+                    fail(&format!("{} does not take files (files {:?})", mac.name, l.files));
+                }
+                started = true;
+                let _ = s.out.send(session::message(Kind::SelectSource, encode(&StreamSource::Desktop)));
+                let v = Viewport { width: 1280.0, height: 800.0, scale: None, local_cursor: None, fps: Some(30) };
+                let _ = s.out.send(session::message(Kind::Viewport, encode(&v)));
+                let cmd = match &send {
+                    Some(p) => files::Cmd::Send(vec![p.clone()]),
+                    None => files::Cmd::Get,
+                };
+                t.command(cmd, &s);
+            }
+            Kind::Unknown(k @ 200..=202) => t.message(k, &m.payload, &s),
+            _ => {}
+        }
+    }
+    let label = files::LABEL.lock().unwrap().clone().map(|l| l.0).unwrap_or_default();
+    println!("Last: {label}");
+    if send.is_none() {
+        if let Some(name) = label.strip_prefix("Saved ").and_then(|l| l.strip_suffix(" in Downloads\\Bridge.")) {
+            let path = files::received_dir().unwrap_or_default().join(name);
+            let data = std::fs::read(&path).unwrap_or_default();
+            println!("Received {} ({} bytes, SHA-256 {:x}).", name, data.len(), Sha256::digest(&data));
         }
     }
 }

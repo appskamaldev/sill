@@ -392,6 +392,7 @@ have 200–203: a peer that did not negotiate them skips them as unknown kinds.
   when empty; at most 255 UTF-8 bytes by whole characters, an extension of at most 16 bytes kept.
   Taken names get " (2)", " (3)"… before the extension. The Windows host also puts `_` before a
   reserved device name (CON, NUL, COM1…, with or without an extension).
+- **The Windows viewer (sill-view) as the device:** hello `files: 1`, its ids from 1, chunks of 64 KiB through a one-slot queue read only when no other message waits (input never waits behind more than one chunk); it receives as the Windows host does (below), into its own Downloads\Bridge.
 - **Windows host receiving:** `Downloads\Bridge\<name>` (the Downloads known folder) through a
   `.sill-<random>.part` file in the same folder, made the final name by a hard link (never
   replacing a file) when the last byte is in, deleted on cancel, error or disconnect; the mark of

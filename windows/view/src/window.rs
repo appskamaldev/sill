@@ -246,8 +246,129 @@ unsafe fn hide_hint() {
 }
 
 unsafe extern "system" fn hint_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    use windows::Win32::Graphics::Gdi::*;
     if msg == WM_PAINT {
+        paint_text(hwnd, HINT);
+        return LRESULT(0);
+    }
+    DefWindowProcW(hwnd, msg, wp, lp)
+}
+
+/// The file label: what is being sent or received, or how it ended; a click while a file goes
+/// cancels it (`files`).
+static LABEL_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+/// The timer that hides a finished file's label.
+const LABEL_TIMER: usize = 8;
+/// The window menu's file items, shown while the host takes files.
+const IDM_SEND: u32 = 0x0020;
+const IDM_GET: u32 = 0x0030;
+static FILE_ITEMS: AtomicBool = AtomicBool::new(false);
+
+unsafe extern "system" fn label_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match msg {
+        WM_PAINT => {
+            let text = crate::files::LABEL.lock().unwrap().as_ref().map(|l| l.0.clone()).unwrap_or_default();
+            paint_text(hwnd, &text);
+            LRESULT(0)
+        }
+        WM_LBUTTONUP => {
+            if crate::files::LABEL.lock().unwrap().as_ref().is_some_and(|l| l.1) {
+                if let Some(c) = crate::files::CMDS.get() {
+                    let _ = c.send(crate::files::Cmd::Cancel);
+                }
+            }
+            LRESULT(0)
+        }
+        WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        _ => DefWindowProcW(hwnd, msg, wp, lp),
+    }
+}
+
+/// The label over the bottom of `owner`'s client area, made, moved or hidden as `files::LABEL`
+/// says; the menu's file items as `files::AVAILABLE` says.
+unsafe fn files_changed(owner: HWND) {
+    let on = crate::files::AVAILABLE.load(Ordering::Relaxed);
+    if on != FILE_ITEMS.swap(on, Ordering::Relaxed) {
+        let menu = GetSystemMenu(owner, false);
+        if on {
+            let _ = AppendMenuW(menu, MF_STRING, IDM_SEND as usize, w!("Send File to Mac…"));
+            let _ = AppendMenuW(menu, MF_STRING, IDM_GET as usize, w!("Get File from Mac…"));
+        } else {
+            let _ = DeleteMenu(menu, IDM_SEND, MF_BYCOMMAND);
+            let _ = DeleteMenu(menu, IDM_GET, MF_BYCOMMAND);
+        }
+    }
+    let label = crate::files::LABEL.lock().unwrap().clone();
+    let mut h = HWND(LABEL_HWND.load(Ordering::Relaxed) as *mut _);
+    let Some((_, active)) = label else {
+        if !h.is_invalid() {
+            let _ = ShowWindow(h, SW_HIDE);
+        }
+        return;
+    };
+    if h.is_invalid() {
+        let instance = GetModuleHandleW(None).unwrap_or_default();
+        let class = w!("SillViewLabel");
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(label_proc),
+            hInstance: instance.into(),
+            lpszClassName: class,
+            hCursor: LoadCursorW(None, IDC_HAND).unwrap_or_default(),
+            hbrBackground: windows::Win32::Graphics::Gdi::CreateSolidBrush(windows::Win32::Foundation::COLORREF(
+                0x0020_2020,
+            )),
+            ..Default::default()
+        };
+        RegisterClassW(&wc);
+        let Ok(made) = CreateWindowExW(
+            WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED,
+            class,
+            w!("Bridge files"),
+            WS_POPUP,
+            0,
+            0,
+            1,
+            1,
+            Some(owner),
+            None,
+            Some(instance.into()),
+            None,
+        ) else {
+            return;
+        };
+        let _ = SetLayeredWindowAttributes(made, windows::Win32::Foundation::COLORREF(0), 235, LWA_ALPHA);
+        LABEL_HWND.store(made.0 as isize, Ordering::Relaxed);
+        h = made;
+    }
+    place_label(owner);
+    let _ = windows::Win32::Graphics::Gdi::InvalidateRect(Some(h), None, true);
+    let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
+    let _ = KillTimer(Some(owner), LABEL_TIMER);
+    if !active {
+        SetTimer(Some(owner), LABEL_TIMER, 5000, None);
+    }
+}
+
+/// The label at the bottom centre of `owner`'s client area.
+unsafe fn place_label(owner: HWND) {
+    let h = HWND(LABEL_HWND.load(Ordering::Relaxed) as *mut _);
+    if h.is_invalid() {
+        return;
+    }
+    let k = GetDpiForWindow(owner).max(96) as i32;
+    let mut c = RECT::default();
+    let _ = GetClientRect(owner, &mut c);
+    let mut origin = windows::Win32::Foundation::POINT::default();
+    let _ = windows::Win32::Graphics::Gdi::ClientToScreen(owner, &mut origin);
+    let (w, hgt) = ((560 * k / 96).min(c.right - 16), 36 * k / 96);
+    let x = origin.x + (c.right - w) / 2;
+    let y = origin.y + c.bottom - hgt - 16 * k / 96;
+    let _ = SetWindowPos(h, None, x, y, w, hgt, SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOOWNERZORDER);
+}
+
+/// White Segoe UI text centred in `hwnd`, cut with an ellipsis.
+unsafe fn paint_text(hwnd: HWND, text: &str) {
+    use windows::Win32::Graphics::Gdi::*;
+    {
         let mut ps = PAINTSTRUCT::default();
         let dc = BeginPaint(hwnd, &mut ps);
         let k = GetDpiForWindow(hwnd).max(96) as i32;
@@ -272,14 +393,19 @@ unsafe extern "system" fn hint_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM
         SetTextColor(dc, windows::Win32::Foundation::COLORREF(0x00FF_FFFF));
         let mut r = RECT::default();
         let _ = GetClientRect(hwnd, &mut r);
-        let mut text: Vec<u16> = HINT.encode_utf16().collect();
-        DrawTextW(dc, &mut text, &mut r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        r.left += 12;
+        r.right -= 12;
+        let mut text: Vec<u16> = text.encode_utf16().collect();
+        DrawTextW(dc, &mut text, &mut r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         SelectObject(dc, old);
         let _ = DeleteObject(font.into());
         let _ = EndPaint(hwnd, &ps);
-        return LRESULT(0);
     }
-    DefWindowProcW(hwnd, msg, wp, lp)
+}
+
+/// The viewer's window, for posting to it from the session.
+fn hwnd_of() -> isize {
+    crate::input::INPUT.get().map(|m| m.lock().unwrap().hwnd).unwrap_or(0)
 }
 
 /// The window thread makes the cursor (WIC and the HCURSOR live there).
@@ -336,6 +462,59 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             toggle_fullscreen(hwnd);
             LRESULT(0)
         }
+        WM_SYSCOMMAND if (wp.0 as u32 & 0xFFF0) == IDM_SEND => {
+            // This PC's file dialog on its own thread; what is picked goes to the session.
+            let owner = hwnd.0 as isize;
+            let _ = std::thread::Builder::new().name("sill-view-pick".into()).spawn(move || {
+                let paths = crate::files::pick(owner);
+                if let (false, Some(c)) = (paths.is_empty(), crate::files::CMDS.get()) {
+                    let _ = c.send(crate::files::Cmd::Send(paths));
+                }
+            });
+            LRESULT(0)
+        }
+        WM_SYSCOMMAND if (wp.0 as u32 & 0xFFF0) == IDM_GET => {
+            if let Some(c) = crate::files::CMDS.get() {
+                let _ = c.send(crate::files::Cmd::Get);
+            }
+            LRESULT(0)
+        }
+        WM_DROPFILES => {
+            use windows::Win32::UI::Shell::{DragFinish, DragQueryFileW, HDROP};
+            let drop = HDROP(wp.0 as *mut _);
+            let mut paths = Vec::new();
+            for i in 0..DragQueryFileW(drop, u32::MAX, None) {
+                let mut buf = vec![0u16; DragQueryFileW(drop, i, None) as usize + 1];
+                let n = DragQueryFileW(drop, i, Some(&mut buf)) as usize;
+                let p = std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n]));
+                if p.is_file() {
+                    paths.push(p);
+                }
+            }
+            DragFinish(drop);
+            if let Some(c) = crate::files::CMDS.get() {
+                let _ = c.send(crate::files::Cmd::Send(paths));
+            }
+            LRESULT(0)
+        }
+        crate::files::WM_FILES => {
+            files_changed(hwnd);
+            LRESULT(0)
+        }
+        WM_MOVE => {
+            place_label(hwnd);
+            DefWindowProcW(hwnd, msg, wp, lp)
+        }
+        WM_TIMER if wp.0 == LABEL_TIMER => {
+            let _ = KillTimer(Some(hwnd), LABEL_TIMER);
+            let mut label = crate::files::LABEL.lock().unwrap();
+            if label.as_ref().is_some_and(|l| !l.1) {
+                *label = None;
+                drop(label);
+                files_changed(hwnd);
+            }
+            LRESULT(0)
+        }
         WM_TIMER if wp.0 == HINT_TIMER => {
             let _ = KillTimer(Some(hwnd), HINT_TIMER);
             hide_hint();
@@ -383,6 +562,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             LRESULT(0)
         }
         WM_SIZE => {
+            place_label(hwnd);
             let (w, h) = ((lp.0 & 0xFFFF) as u32, ((lp.0 >> 16) & 0xFFFF) as u32);
             if let Some(s) = shared {
                 s.client.0.store(w, Ordering::Relaxed);
@@ -462,6 +642,12 @@ pub fn run(
         shared.dpi.load(Ordering::Relaxed)
     );
     crate::input::install(hwnd, send);
+    // Files dropped from Explorer go to the host (while it takes files).
+    unsafe { windows::Win32::UI::Shell::DragAcceptFiles(hwnd, true) };
+    let (cmd_tx, mut cmds) = tokio::sync::mpsc::unbounded_channel::<crate::files::Cmd>();
+    let _ = crate::files::CMDS.set(cmd_tx);
+    // This device numbers its files from 1, across reconnects.
+    let file_ids = Arc::new(AtomicU32::new(1));
     crate::clipboard::install(hwnd);
     let hwnd_raw = hwnd.0 as isize;
     unsafe { add_menu_item(hwnd) };
@@ -511,15 +697,20 @@ pub fn run(
                 let mut was_up = false;
                 let mut tries = 0usize;
                 loop {
-                    let why = match session::open(&store, &mac, &host, port, &device).await {
+                    // The hello says files 1 (fork extension, PROTOCOL.md §13).
+                    let hello = sill_wire::Hello { files: Some(1), ..session::hello(&device) };
+                    let why = match session::open_with(&store, &mac, &host, port, hello).await {
                         Err(e) if !was_up => return say(&s3, hwnd_raw, &format!("Could not connect to {name}: {e}")),
                         Err(e) => format!("Could not connect to {name}: {e}"),
                         Ok(sess) => {
                             was_up = true;
                             tracing::info!("Connected to {name} at {}.", sess.address);
                             let began = Instant::now();
-                            let end = run_session(sess, &s3, &vtx, &clip, &name).await;
+                            let mut files = crate::files::Transfers::new(hwnd_raw, &name, file_ids.clone());
+                            let end = run_session(sess, &s3, &vtx, &clip, &name, &mut cmds, &mut files).await;
                             // Nothing more goes to that session; what this viewer held is let go.
+                            files.end();
+                            crate::files::set_available(hwnd_raw, false);
                             *s3.out.lock().unwrap() = None;
                             crate::clipboard::stop_sharing();
                             crate::input::release_all();
@@ -568,10 +759,20 @@ async fn run_session(
     vtx: &mpsc::Sender<ToVideo>,
     clip: &tokio::sync::watch::Sender<Option<String>>,
     name: &str,
+    cmds: &mut tokio::sync::mpsc::UnboundedReceiver<crate::files::Cmd>,
+    files: &mut crate::files::Transfers,
 ) -> End {
     *s3.out.lock().unwrap() = Some(sess.out.clone());
     let mut picked = false;
-    while let Some(ev) = sess.events.recv().await {
+    loop {
+        let ev = tokio::select! {
+            ev = sess.events.recv() => ev,
+            Some(cmd) = cmds.recv() => {
+                files.command(cmd, &sess);
+                continue;
+            }
+        };
+        let Some(ev) = ev else { break };
         let m = match ev {
             session::Event::Message(m) => m,
             session::Event::Closed(why) => return End::Retry(format!("Disconnected from {name}: {why}")),
@@ -626,6 +827,9 @@ async fn run_session(
                     let _ = sess.out.send(session::message(Kind::Clipboard, encode(&stop)));
                     tracing::info!("Clipboard no longer shared with {name}.");
                 }
+                if let Some(l) = &list {
+                    crate::files::set_available(hwnd_of(), l.files == Some(1));
+                }
                 if !picked && list.is_some() {
                     picked = true;
                     let _ = sess.out.send(session::message(Kind::SelectSource, encode(&StreamSource::Desktop)));
@@ -639,6 +843,9 @@ async fn run_session(
                 };
                 let what = format!("{name} ended the session: {why}");
                 return if again { End::Retry(what) } else { End::Fatal(what) };
+            }
+            Kind::Unknown(k @ sill_wire::files::FILE_OFFER..=sill_wire::files::FILE_STATUS) => {
+                files.message(k, &m.payload, &sess);
             }
             _ => {}
         }

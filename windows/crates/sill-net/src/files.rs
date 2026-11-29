@@ -248,14 +248,21 @@ pub trait FileOut: Send + Sync {
     fn control(&self, bytes: Vec<u8>);
     /// Queues a chunk once the previous one is written (false: the session is gone).
     fn chunk(&self, bytes: Vec<u8>) -> impl std::future::Future<Output = bool> + Send;
+    /// A file was offered (`id`, its cleaned name and size).
+    fn started(&self, _id: u32, _name: &str, _size: u64) {}
+    /// The receiver confirmed this many bytes of it.
+    fn progress(&self, _confirmed: u64) {}
+    /// It ended: its size when the receiver said done, else why not, in words.
+    fn finished(&self, _name: &str, _result: Result<u64, String>) {}
 }
 
 /// The first id this host gives its files: the top half of the range, so a device counting
 /// from 1 never uses the same id for a file of its own at the same time.
 pub const FIRST_HOST_ID: u32 = 0x8000_0001;
 
-/// Sends `paths` one after another (one transfer each way at a time). `statuses` are the device's
-/// kind 202s; `ids` gives each file its id.
+/// Sends `paths` one after another (one transfer each way at a time). `statuses` are the other
+/// side's kind 202s; `ids` gives each file its id (a host's start at `FIRST_HOST_ID`, a device's
+/// at 1).
 pub async fn send_all<O: FileOut>(
     paths: Vec<PathBuf>,
     out: &O,
@@ -264,11 +271,20 @@ pub async fn send_all<O: FileOut>(
     who: &str,
 ) {
     for path in paths {
-        let id = ids.fetch_add(1, Ordering::Relaxed).max(FIRST_HOST_ID);
+        let id = ids.fetch_add(1, Ordering::Relaxed);
         match send_one(&path, id, out, statuses).await {
-            Ok((name, size)) => info!("File to {who}: {name} ({size} bytes) sent."),
-            Err(Ended::Session) => return,
-            Err(Ended::Refused(name, why)) => info!("File to {who}: {name} not sent ({why})."),
+            Ok((name, size)) => {
+                info!("File to {who}: {name} ({size} bytes) sent.");
+                out.finished(&name, Ok(size));
+            }
+            Err(Ended::Session) => {
+                out.finished("", Err("the connection ended".into()));
+                return;
+            }
+            Err(Ended::Refused(name, why)) => {
+                info!("File to {who}: {name} not sent ({why}).");
+                out.finished(&name, Err(why));
+            }
         }
     }
 }
@@ -300,13 +316,14 @@ async fn send_one<O: FileOut>(
         return Err(refuse("over 2 GB"));
     }
     out.control(offer_message(&FileOffer { id, name: name.clone(), size, kind: None }));
+    out.started(id, &name, size);
     // The answer: accept, or the reason it is not wanted.
     loop {
         let s = wait(statuses, id).await.map_err(|e| e.or(refuse("no answer"), out, id))?;
         match s.state() {
             FileState::Accept => break,
             FileState::Progress | FileState::Done => continue,
-            FileState::Cancel => return Err(refuse("cancelled on the device")),
+            FileState::Cancel => return Err(refuse("cancelled by the receiver")),
             FileState::Error => return Err(refuse(&safe_message(&s))),
         }
     }
@@ -326,9 +343,12 @@ async fn send_one<O: FileOut>(
                 Err(mpsc::error::TryRecvError::Disconnected) => return Err(Ended::Session),
             };
             match s.state() {
-                FileState::Progress | FileState::Accept => acked = acked.max(s.received.unwrap_or(0).min(sent)),
+                FileState::Progress | FileState::Accept => {
+                    acked = acked.max(s.received.unwrap_or(0).min(sent));
+                    out.progress(acked);
+                }
                 FileState::Done => {}
-                FileState::Cancel => return Err(refuse("cancelled on the device")),
+                FileState::Cancel => return Err(refuse("cancelled by the receiver")),
                 FileState::Error => return Err(refuse(&safe_message(&s))),
             }
         }
@@ -350,7 +370,7 @@ async fn send_one<O: FileOut>(
         match s.state() {
             FileState::Done => return Ok((name, size)),
             FileState::Accept | FileState::Progress => continue,
-            FileState::Cancel => return Err(refuse("cancelled on the device")),
+            FileState::Cancel => return Err(refuse("cancelled by the receiver")),
             FileState::Error => return Err(refuse(&safe_message(&s))),
         }
     }
@@ -390,9 +410,9 @@ async fn wait(statuses: &mut mpsc::UnboundedReceiver<FileStatus>, id: u32) -> Re
 pub fn safe_message(s: &FileStatus) -> String {
     let m = sill_pairing::safe_text::label64(s.message.as_deref().unwrap_or(""));
     if m.is_empty() {
-        "an error on the device".into()
+        "an error on the other side".into()
     } else {
-        format!("the device said: {m}")
+        format!("the other side said: {m}")
     }
 }
 

@@ -41,6 +41,9 @@ pub enum Event {
 pub struct Session {
     /// Serialized messages to send (`message`).
     pub out: mpsc::UnboundedSender<Vec<u8>>,
+    /// File chunks (kind 201): one waits at most, and it goes only when nothing in `out` waits, so
+    /// input never queues behind more than one chunk.
+    pub chunks: mpsc::Sender<Vec<u8>>,
     pub events: mpsc::UnboundedReceiver<Event>,
     /// Where it connected.
     pub address: String,
@@ -61,14 +64,20 @@ pub async fn open_with(store: &Store, mac: &PairedMac, host: &str, port: u16, he
     let (tx, events) = mpsc::unbounded_channel::<Event>();
     // The hello before anything else.
     out.send(message(Kind::Hello, encode(&hello))).map_err(|e| e.to_string())?;
+    let (chunks, mut chunk_rx) = mpsc::channel::<Vec<u8>>(1);
     let writer_events = tx.clone();
     tokio::spawn(async move {
-        while let Some(m) = outgoing.recv().await {
+        loop {
+            let m = tokio::select! {
+                biased;
+                m = outgoing.recv() => match m { Some(m) => m, None => break },
+                Some(m) = chunk_rx.recv() => m,
+            };
             if let Err(e) = wr.write_all(&m).await {
                 let _ = writer_events.send(Event::Closed(crate::tls::describe(&e)));
                 return;
             }
-            if outgoing.is_empty() && wr.flush().await.is_err() {
+            if outgoing.is_empty() && chunk_rx.is_empty() && wr.flush().await.is_err() {
                 return;
             }
         }
@@ -129,7 +138,7 @@ pub async fn open_with(store: &Store, mac: &PairedMac, host: &str, port: u16, he
             }
         }
     });
-    Ok(Session { out, events, address: crate::pair::format_address(host, port) })
+    Ok(Session { out, chunks, events, address: crate::pair::format_address(host, port) })
 }
 
 #[cfg(test)]
